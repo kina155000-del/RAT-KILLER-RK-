@@ -84,17 +84,18 @@ func run()->void:
 	var expanded:=0
 	var monotonic:=true
 	var physically_new:=false
-	for x in range(-19,20):
-		for z in range(-16,13):
-			var p:=Vector3(float(x)*.5,0,float(z)*.5)
+	for x in range(-38,39):
+		for z in range(-32,25):
+			var p:=Vector3(float(x)*.25,0,float(z)*.25)
 			var before:=stage.rat_clear_at(p,old,true)
 			var after:=stage.rat_clear_at(p,current,true)
 			if before and not after:monotonic=false
-			if after and not before:
-				expanded+=1
-				if not physically_new and free_shape(p,current) and not free_shape(p,old):physically_new=true
+			if after and not before:expanded+=1
+			# Navigation uses a conservative radial envelope while the
+			# actual collider is a box: sample both separately.
+			if after and not physically_new and free_shape(p,current) and not free_shape(p,old):physically_new=true
 	check(monotonic and expanded>0 and physically_new,"smaller clearance opens real navigable and physical floor positions")
-	print("RK SIZE NEW CLEAR POSITIONS ",expanded)
+	print("RK SIZE NEW CLEAR POSITIONS ",expanded," monotonic=",monotonic," physical_gain=",physically_new)
 	var mouse_size:float=RKRules.SPECIES.mouse.size
 	var hole:Dictionary=stage.rat_passages[0]
 	check(stage.rat_clear_at(hole.center,mouse_size) and not stage.clear_at(hole.center),"smaller mouse can use authored arch, player still blocked")
