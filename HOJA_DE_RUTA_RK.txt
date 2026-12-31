@@ -1337,3 +1337,6 @@ REGISTRO - Refugios discretos y bodega subterránea (31/12/2026)
   total del modo. Ratas y trampas por nivel, restos/bolsas respetan altura,
   se pueden recoger y subir con ellas a la camioneta. Sin pagos nuevos:
   solo las entregas. Séptimo circuito en partida; seis en lobby.
+  Pulido de escalera: se recorta también la malla visual de césped lejano
+  (sin tocar colisiones) para que ambos sentidos muestren los escalones.
+  Prueba explícita de apertura visual: 37/37 sótano.

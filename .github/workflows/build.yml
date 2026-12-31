@@ -79,7 +79,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_art_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_art.tscn 2>&1 | tee logs/house-art.log
           grep -Fx 'RK HOUSE ART 36/36' logs/house-art.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_basement_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/basement.tscn 2>&1 | tee logs/basement.log
-          grep -Fx 'RK BASEMENT 36/36' logs/basement.log
+          grep -Fx 'RK BASEMENT 37/37' logs/basement.log
           for mode in playing paused result crash; do
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- "$mode" 2>&1 | tee "logs/close-$mode.log"
             if [ "$mode" = crash ]; then

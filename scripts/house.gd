@@ -198,7 +198,7 @@ func build(lobby: bool, quality: int) -> void:
 		collider(Vector3(side*8.25,0.36,10.5),Vector3(1.58,0.72,0.65))
 	var decor := RKHouseDecor.new(self,quality)
 	decor.house_trim()
-	decor.street()
+	decor.street(RKBasement.APERTURE if not lobby else Rect2())
 	decor.living()
 	decor.kitchen()
 	decor.bedroom()

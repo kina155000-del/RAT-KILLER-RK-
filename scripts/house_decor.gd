@@ -504,12 +504,27 @@ func garden() -> void:
 	for x in [1.35,1.50]:piece(Vector3(x,2.26,6.283),Vector3(.07,.16,.025),IVORY)
 	for i in 9:piece(Vector3(-.72+.18*i,.055,6.54),Vector3(.05,.018,.69),Color(.47,.44,.35))
 
-func street() -> void:
+func street(stair_aperture: Rect2=Rect2()) -> void:
 	zone="Avenida"
 	var grass := Color(0.24,0.33,0.29)
 	var asphalt := Color(0.17,0.20,0.22)
 	var concrete := Color(0.42,0.45,0.44)
-	piece(Vector3(0,-0.37,4),Vector3(136,0.55,126),grass)
+	# This is a second, visual-only distant ground layer. Its opening must
+	# match the physical stair aperture too, otherwise the upper view shows
+	# a floating green sheet that the player walks through.
+	var large_ground:=Rect2(Vector2(-68,-59),Vector2(136,126))
+	if not stair_aperture.has_area() or not large_ground.intersects(stair_aperture):
+		piece(Vector3(0,-0.37,4),Vector3(136,0.55,126),grass)
+	else:
+		var cut:=large_ground.intersection(stair_aperture)
+		for strip in [
+			Rect2(large_ground.position,Vector2(cut.position.x-large_ground.position.x,large_ground.size.y)),
+			Rect2(Vector2(cut.end.x,large_ground.position.y),Vector2(large_ground.end.x-cut.end.x,large_ground.size.y)),
+			Rect2(Vector2(cut.position.x,large_ground.position.y),Vector2(cut.size.x,cut.position.y-large_ground.position.y)),
+			Rect2(Vector2(cut.position.x,cut.end.y),Vector2(cut.size.x,large_ground.end.y-cut.end.y))]:
+			if not strip.has_area():continue
+			var center:Vector2=strip.get_center()
+			piece(Vector3(center.x,-.37,center.y),Vector3(strip.size.x,.55,strip.size.y),grass)
 	piece(Vector3(0,-0.035,21.0),Vector3(125,0.08,9.6),asphalt)
 	for z in [15.15,26.85]:
 		piece(Vector3(0,0.035,z),Vector3(125,0.13,2.1),concrete)

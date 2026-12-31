@@ -54,6 +54,21 @@ func run()->void:
 	var p:RKPlayer=game.player
 	var b:RKBasement=game.stage.basement
 	check(is_instance_valid(b) and game.stage.room_lights.size()==7,"actual basement + seventh circuit present")
+	# The distant decorative grass is also split, rather than leaving a
+	# floating render-only sheet across an otherwise traversable aperture.
+	var visual_aperture_clear:=true
+	var grass_instances:=0
+	for batch in game.stage.get_node("DecoracionEstatica").get_children():
+		if not batch is MultiMeshInstance3D or not batch.name.begins_with("Avenida"):continue
+		var mat:StandardMaterial3D=batch.material_override as StandardMaterial3D
+		if mat==null or mat.albedo_texture==null or not mat.albedo_texture.resource_path.ends_with("garden_grass.png"):continue
+		for i in batch.multimesh.instance_count:
+			var tx:Transform3D=batch.multimesh.get_instance_transform(i)
+			var scale_v:=tx.basis.get_scale()
+			var footprint:=Rect2(Vector2(tx.origin.x-scale_v.x*.5,tx.origin.z-scale_v.z*.5),Vector2(scale_v.x,scale_v.z))
+			visual_aperture_clear=visual_aperture_clear and not footprint.intersects(RKBasement.APERTURE)
+			grass_instances+=1
+	check(visual_aperture_clear and grass_instances==4,"decorative street grass has a real render opening for stairs")
 	var low:=0
 	var upper:=0
 	var floors_ok:=true
