@@ -38,6 +38,25 @@ func inspect_item(item:Dictionary)->void:
 	# Small rooms have doors that can obscure attractive detail angles.
 	# Use verified in-room viewpoints for these two pieces, instead of
 	# accepting a tangent that crosses an open door's visual face.
+	# Keep the bedroom lamp bases and nearby accessories in unobstructed view.
+	if id=="mesilla_izq":
+		var a:=Vector3(-9.27,1.30,-1.48);var b:=Vector3(-9.18,1.34,-1.42)
+		var target:=Vector3(-8.86,.74,-2.47)
+		if rail_clear(a,b):
+			shot("furniture_"+id,"DORMITORIO · Mesilla izquierda",2.55,a,b,target,target,56)
+			return
+	if id=="comoda":
+		var a:=Vector3(-7.78,1.45,.04);var b:=Vector3(-7.64,1.45,.00)
+		var target:=Vector3(-8.70,1.02,.64)
+		if rail_clear(a,b):
+			shot("furniture_"+id,"DORMITORIO · Cómoda y accesorios",2.55,a,b,target,target,66)
+			return
+	if id=="biblioteca":
+		var a:=Vector3(-5.54,1.55,2.85);var b:=Vector3(-5.66,1.55,2.87)
+		var target:=Vector3(-6.60,1.35,1.85)
+		if rail_clear(a,b):
+			shot("furniture_"+id,"SALA · Biblioteca y adornos",2.55,a,b,target,target,67)
+			return
 	if id=="estante_invitados":
 		var a:=Vector3(-9.55,1.57,-6.25);var b:=Vector3(-9.45,1.57,-6.25)
 		var target:=Vector3(-9.35,.80,-5.30)

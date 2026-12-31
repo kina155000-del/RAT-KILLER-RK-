@@ -111,7 +111,7 @@ def bed(id,x,z,w,d,blank):
   for j in range(nz+1):
    v=j/nz
    for i in range(nx+1):
-    u=i/nx;vs.append((x+(u-.5)*(w-.15),.843+.018*sin(13*u+9*v)+.009*cos(30*u-9*v),z-d*.13+v*d*.56))
+    u=i/nx;vs.append((x+(u-.5)*(w-.15),.856+.010*sin(13*u+9*v)+.005*cos(30*u-9*v),z-d*.13+v*d*.56))
   for j in range(nz):
    for i in range(nx):
     k=j*(nx+1)+i;fs.append((k,k+nx+1,k+nx+2,k+1))
