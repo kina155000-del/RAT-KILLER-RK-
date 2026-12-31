@@ -63,5 +63,13 @@ func run()->void:
 	for item in house.picture_records:
 		if item.layer==2:lower+=1
 	verify(lower==3,"lower-storey art receives only lower-storey lighting")
+	var geo:Dictionary={}
+	for item in house.furniture_geometry:geo[item.id]=item
+	var f:Dictionary=geo["cuadro_bodega"];var rack:Dictionary=geo["perchero_bodega"]
+	verify(float(f.lo[1])>float(rack.hi[1])+.10,"stair-vestibule frame is physically above all coat hooks")
+	var g:Dictionary=geo["cuadro_invitados"]
+	var door:RKDoor=house.doors.invitados
+	var jamb_inner:=door.position.x+door.leaf_width+.085
+	verify(float(g.lo[0])>jamb_inner+.01 and float(g.hi[0])<-5.90,"guest picture clears door trim and adjacent wall")
 	print("RK HOUSE PICTURES ",checks-failures,"/",checks)
 	get_tree().quit(1 if failures else 0)

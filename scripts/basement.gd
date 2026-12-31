@@ -102,6 +102,13 @@ func build(quality:int)->void:
 		for i in 5:
 			var t:=float(i)/4.0
 			art.piece(Vector3(lerpf(STAIR_X0,STAIR_X1,t),-DEPTH*t+.35,rail_z),Vector3(.07,.80,.07),STEEL)
+	# Faced concrete on the exposed slab edges, so the garden's grass
+	# texture is never visible inside the stair opening. This is visual
+	# cladding only; preserve the exact stair and railing collision.
+	for edge:float in [-1.0,1.0]:
+		var edge_z:=APERTURE.get_center().y+edge*(APERTURE.size.y*.5-.012)
+		mesh(Vector3(APERTURE.get_center().x,-.286,edge_z),Vector3(APERTURE.size.x,.574,.025),Color(.52,.51,.47),"concrete_floor")
+	mesh(Vector3(APERTURE.end.x-.012,-.286,STAIR_Z),Vector3(.025,.574,APERTURE.size.y),Color(.52,.51,.47),"concrete_floor")
 	# Physical upper balustrade, open only at the top entrance. Guard rails
 	# prevent stepping sideways into the opening; lower landing is wide.
 	for z in [APERTURE.position.y-.045,APERTURE.end.y+.045]:

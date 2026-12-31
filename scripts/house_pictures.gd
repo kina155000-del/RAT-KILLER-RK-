@@ -104,8 +104,8 @@ func upper()->void:
 	# Reuse four real frames already modelled into the approved GLB assets.
 	picture("paisaje_andino","andes","sala",Vector3(-4.90,2.0,1.46),zplus,Vector2(.82,.60),Vector2(.455,.455),"existing")
 	picture("mar_dormitorio","mar","dormitorio",Vector3(-7.35,1.90,-2.96),zplus,Vector2(.82,.60),Vector2(.455,.455),"existing")
-	picture("calle_invitados","calle_lluvia","invitados",Vector3(-6.7,1.92,-5.04),zminus,Vector2(.82,.60),Vector2(.455,.455),"existing")
-	picture("abstracto_escalera","abstracto","bodega",Vector3(3.15,1.75,-8.55),zplus,Vector2(.82,.60),Vector2(.455,.455),"existing")
+	picture("calle_invitados","calle_lluvia","invitados",Vector3(-6.36,1.92,-5.04),zminus,Vector2(.82,.60),Vector2(.455,.455),"existing")
+	picture("abstracto_escalera","abstracto","bodega",Vector3(3.15,2.24,-8.55),zplus,Vector2(.82,.60),Vector2(.455,.455),"existing")
 	# New wall hangings: deliberate locations away from windows, doors,
 	# practical switches, real rodent passages and furniture envelopes.
 	picture("cuadro_calle_sala","calle_lluvia","sala",Vector3(-8.85,1.92,1.40),zplus,Vector2(.88,.72),Vector2(.59,.59))

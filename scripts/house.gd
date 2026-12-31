@@ -724,7 +724,10 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 		var hull:=PackedVector3Array()
 		for side in [-1.0,1.0]:
 			var shift: Vector3=normal*depth*side
-			arch_quad(masonry,low0+shift,low1+shift,top1+shift,top0+shift,normal*side)
+			# Only the visual cap is slightly proud of the wall. Keep the
+			# collision hull exact and stop its visible face at the header.
+			var front_shift:Vector3=shift+normal*side*.0015
+			arch_quad(masonry,low0+front_shift,low1+front_shift,top1+front_shift-Vector3.UP*.004,top0+front_shift-Vector3.UP*.004,normal*side)
 			for vertex in [low0,low1,top0,top1]:hull.append(vertex+shift)
 		var collision:=CollisionShape3D.new()
 		var shape:=ConvexPolygonShape3D.new();shape.points=hull
@@ -738,7 +741,11 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 		arch_quad(reveal,low0-normal*depth,low1-normal*depth,low1+normal*depth,low0+normal*depth,underside)
 	# Match the smooth existing wall surface exactly, using world-triplanar
 	# plaster instead of a contrasting white border.
-	var wall_mat: StandardMaterial3D=RKHouseMaterials.surface("wall_plaster",.8,Color(.96,.96,.93)).duplicate()
+	var wash:=Color(.94,.93,.89)
+	if color==Color(.66,.67,.61):wash=Color(.87,.90,.90)
+	elif c.x<-.20 and c.z<-.2:wash=Color(.94,.88,.81)
+	elif c.x>.20 and c.z<-.2:wash=Color(.86,.91,.90)
+	var wall_mat: StandardMaterial3D=RKHouseMaterials.surface("wall_plaster",.8,wash).duplicate()
 	wall_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	masonry.set_material(wall_mat)
 	# Deep shadow only on the true interior surfaces of the opening.
@@ -747,7 +754,7 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 	inner.cull_mode=BaseMaterial3D.CULL_DISABLED
 	reveal.set_material(inner)
 	for edge in [-1.0,1.0]:
-		var foot: Vector3=c+tangent*(w*.5*edge)
+		var foot: Vector3=c+tangent*(w*.5*edge-edge*.0025)
 		arch_quad(reveal,foot-normal*depth,foot+normal*depth,foot+normal*depth+Vector3.UP*shoulder,foot-normal*depth+Vector3.UP*shoulder,-tangent*edge)
 	var model:=MeshInstance3D.new()
 	model.name="RodentArchReveal"
@@ -757,7 +764,11 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 	add_child(model)
 
 func arch_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,n: Vector3) -> void:
-	for p in [a,b,c,a,c,d]:
+	# Godot expects clockwise front faces. Consistent winding avoids
+	# back-face normal flipping on the two masonry faces and jambs.
+	var corners:Array[Vector3]=[a,b,c,a,c,d]
+	if (b-a).cross(c-a).dot(n)>0.0:corners=[a,c,b,a,d,c]
+	for p in corners:
 		surface.set_normal(n)
 		surface.add_vertex(p)
 

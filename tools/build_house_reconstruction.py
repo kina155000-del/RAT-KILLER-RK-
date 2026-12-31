@@ -210,7 +210,7 @@ bed("cama_invitados",-8.45,-7.23,1.30,2.08,teal)
 credenza("mesilla_invitados",-6.30,-5.60,.53,.46,.52,oak,1,lambda x,y,z:lamp((x,y,z),.40))
 wardrobe("armario_invitados",-6.57,-7.84,1.10)
 shelf("estante_invitados",-9.35,-5.30,.95,1.48)
-wall_frame("cuadro_invitados",-6.7,-5.04,1.92,-1)
+wall_frame("cuadro_invitados",-6.36,-5.04,1.92,-1)
 endroom("rebuild_invitados")
 room="bano"
 # Three independent bathroom fixtures; shower occupies its own corner.
@@ -269,7 +269,7 @@ group("tendedero",drying_rack)
 endroom("rebuild_servicio")
 room="bodega"
 table("banco_acceso",3.15,-8.15,1.50,.50,.58,.09)
-wall_frame("cuadro_bodega",3.15,-8.55,1.75,1)
+wall_frame("cuadro_bodega",3.15,-8.55,2.24,1)
 def coats():
  box('Coat hook rail',(2.75,1.57,-8.55),(1.05,.13,.07),walnut,.018)
  for x in [2.43,2.75,3.07]:tube('Coat hook',[(x,1.58,-8.50),(x,1.47,-8.45),(x,1.47,-8.38),(x,1.54,-8.36)],.019,chrome)

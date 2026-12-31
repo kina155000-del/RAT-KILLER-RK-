@@ -35,6 +35,21 @@ func rail_clear(a:Vector3,b:Vector3)->bool:
 
 func inspect_item(item:Dictionary)->void:
 	var id:String=item.id
+	# Small rooms have doors that can obscure attractive detail angles.
+	# Use verified in-room viewpoints for these two pieces, instead of
+	# accepting a tangent that crosses an open door's visual face.
+	if id=="estante_invitados":
+		var a:=Vector3(-9.55,1.57,-6.25);var b:=Vector3(-9.45,1.57,-6.25)
+		var target:=Vector3(-9.35,.80,-5.30)
+		if rail_clear(a,b):
+			shot("furniture_"+id,"INVITADOS · Estante",2.55,a,b,target,target,64)
+			return
+	if id=="lavabo":
+		var a:=Vector3(-3.75,1.55,-6.75);var b:=Vector3(-3.61,1.55,-6.75)
+		var target:=Vector3(-3.75,.86,-5.39)
+		if rail_clear(a,b):
+			shot("furniture_"+id,"BAÑO · Lavabo",2.55,a,b,target,target,64)
+			return
 	var lo:=RKHouseLayout.vec(item.lo);var hi:=RKHouseLayout.vec(item.hi)
 	var target:Vector3=(lo+hi)*.5
 	target.y=maxf(.18,target.y)
@@ -107,8 +122,8 @@ func build_shots() -> void:
 		["sala",Vector3(-4.5,1.58,4.30),Vector3(-4.9,1.58,3.55),Vector3(-8.7,.95,3.65)],
 		["cocina",Vector3(2.8,1.58,3.55),Vector3(3.4,1.58,3.60),Vector3(7.8,1.05,3.8)],
 		["dormitorio",Vector3(-3.2,1.58,-.76),Vector3(-4.05,1.58,-.90),Vector3(-7.4,.95,-1.6)],
-		["invitados",Vector3(-7.05,1.53,-5.11),Vector3(-7.2,1.53,-5.42),Vector3(-8.45,.85,-7.23)],
-		["bano",Vector3(-2.25,1.53,-5.55),Vector3(-2.55,1.51,-6.0),Vector3(-4.45,1.02,-7.3)],
+		["invitados",Vector3(-7.10,1.53,-6.35),Vector3(-7.10,1.53,-6.50),Vector3(-8.45,.85,-7.23)],
+		["bano",Vector3(-2.35,1.53,-6.45),Vector3(-2.55,1.51,-6.65),Vector3(-4.45,1.02,-7.3)],
 		["servicio",Vector3(3.3,1.55,-1.8),Vector3(4.4,1.55,-1.8),Vector3(8.10,1.0,-3.82)],
 		["bodega",Vector3(2.6,1.55,-6.95),Vector3(4.35,1.55,-6.95),Vector3(7.2,-.7,-6.95)],
 		["patio",Vector3(-2.75,1.62,-10.9),Vector3(-3.2,1.62,-11.15),Vector3(-5.9,.9,-10.85)],
