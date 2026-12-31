@@ -237,7 +237,7 @@ func run()->void:
 		return
 	Profile._apply(Profile._defaults())
 	Profile.quality=1
-	Profile.violence=1 # Reduced, fictional stylized impact/death; no detached parts.
+	Profile.violence=2 # Review the existing full in-game effect setting without altering mechanics.
 	Profile.touch=false
 	Profile.coins=100000
 	Profile.total_kills=1000
