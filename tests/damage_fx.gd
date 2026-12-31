@@ -80,6 +80,24 @@ func run()->void:
 	for entry in fx.fragments:
 		if entry.owner==pulse and entry.node.get_meta("rk_abstract_piece",false):abstract_count+=1
 	check(abstract_count==8,"full mode includes simple non-anatomical arcade pieces")
+	var variants:Dictionary={}
+	var smooth_only:=true
+	for entry in fx.fragments:
+		if entry.owner!=pulse:continue
+		var meshes:Array[Node]=entry.node.find_children("*","MeshInstance3D",true,false)
+		smooth_only=smooth_only and meshes.size()==1 and meshes[0].mesh is ArrayMesh
+		if meshes.size()==1:
+			var token:MeshInstance3D=meshes[0]
+			var kind:int=int(token.get_meta("rk_soft_token_kind",-1))
+			variants[kind]=true
+			var data:Array=token.mesh.surface_get_arrays(0)
+			smooth_only=smooth_only and data[Mesh.ARRAY_VERTEX].size()>50 and data[Mesh.ARRAY_NORMAL].size()==data[Mesh.ARRAY_VERTEX].size()
+	check(smooth_only and variants.size()==4 and not variants.has(-1),"four smooth cached rounded token meshes, no cubic prisms")
+	var remnant:Node=game.cleanup.records[pulse].rat.get_node("ArcadeRemnant")
+	var remnant_smooth:=true
+	for token in remnant.find_children("*","MeshInstance3D",true,false):
+		remnant_smooth=remnant_smooth and token.mesh is ArrayMesh
+	check(remnant_smooth and remnant.get_child_count()==4,"rounded collectable remnant")
 	var stronger_burst:=false
 	for entry in fx.particles:
 		if entry.owner==pulse and entry.node.get_meta("rk_full_death_burst",false):

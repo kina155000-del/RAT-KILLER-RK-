@@ -54,7 +54,7 @@ jobs:
             if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
           done
           grep -Fx 'RK DAMAGE VISIBILITY 25/25' captures/qa-damage_fx_visibility.log
-          grep -Fx 'RK DAMAGE FX 21/21' captures/qa-damage_fx.log
+          grep -Fx 'RK DAMAGE FX 23/23' captures/qa-damage_fx.log
       - name: Grabar resultados reales del juego
         shell: bash
         run: |

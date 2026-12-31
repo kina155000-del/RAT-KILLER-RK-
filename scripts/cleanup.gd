@@ -74,7 +74,7 @@ func reduce_floor_detail() -> void:
 			var data:Dictionary=RKRules.SPECIES[rec.species]
 			var scale_body:=float(data.size)
 			if rec.get("total_burst",false):
-				RKVisuals.shape(proxy,"box",Vector3(0,.06,0)*scale_body,Vector3(.32,.13,.32)*scale_body,Color(.38,.11,.12),Vector3(0,.4,0))
+				RKVisuals.shape(proxy,"sphere",Vector3(0,.06,0)*scale_body,Vector3(.32,.13,.32)*scale_body,Color(.38,.11,.12),Vector3(0,.4,0))
 			else:
 				RKVisuals.shape(proxy,"sphere",Vector3(0,0.09,0)*scale_body,Vector3(0.42,0.20,0.70)*scale_body,data.color)
 				RKVisuals.shape(proxy,"sphere",Vector3(0.025,.08,-.36)*scale_body,Vector3(.22,.15,.34)*scale_body,data.color.darkened(.15))

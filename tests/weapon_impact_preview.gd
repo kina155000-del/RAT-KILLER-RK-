@@ -209,7 +209,15 @@ func weapon_demo(id:String,index:int)->void:
 		Mission.aim(game,center+Vector3.UP*.03)
 	elif is_instance_valid(stain):
 		Mission.aim(game,stain.global_position+Vector3.UP*.035)
-	await tick(58 if expected_abstract>0 else 33)
+	if expected_abstract>0:
+		await tick(27)
+		# A review-only close-up after the regular camera view. Keep the
+		# verified collectible pile at the centre rather than crop the spray.
+		p.camera.fov=55.0
+		Mission.aim(game,rat.global_position+Vector3.UP*.045)
+		await tick(40)
+	else:
+		await tick(33)
 	print_frame("END",id)
 	recorded.append(id)
 
@@ -274,7 +282,13 @@ func trap_demo(id:String,index:int)->void:
 		await tick(12)
 		game.hud_ui.cargo_action.modulate.a=0.0
 		Mission.aim(game,rat.global_position+Vector3.UP*.05)
-	await tick(65 if is_arcade else 45)
+	if id=="arcade_bomb":
+		await tick(33)
+		p.camera.fov=55.0
+		Mission.aim(game,rat.global_position+Vector3.UP*.045)
+		await tick(40)
+	else:
+		await tick(65 if is_arcade else 45)
 	print_frame("END",id)
 	recorded.append(id)
 

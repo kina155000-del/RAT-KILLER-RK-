@@ -10,8 +10,9 @@ var rng:=RandomNumberGenerator.new()
 var mark_material:StandardMaterial3D
 var full_mark_material:StandardMaterial3D
 var drop_mesh:SphereMesh
-var arcade_piece_mesh:PrismMesh
+var arcade_meshes:Array[ArrayMesh]=[]
 var arcade_piece_material:StandardMaterial3D
+var icon_materials:Array[StandardMaterial3D]=[]
 # Render-only floor finishes sit above the gameplay collision plane. Cache
 # measured horizontal receivers once per mission, not once per particle.
 var visual_receivers:Array[Dictionary]=[]
@@ -48,6 +49,54 @@ func receiver_y(p:Vector3,physical_y:float)->float:
 	return top
 
 
+# Tiny toy-like tokens: rounded irregular pebble, classic heart glyph,
+# scalloped cloud and curved bean. These are abstract arcade silhouettes,
+# deliberately without anatomical texture or internal detail.
+func make_soft_token(kind:int)->ArrayMesh:
+	var base:=SphereMesh.new()
+	base.radius=.5
+	base.height=1.0
+	base.radial_segments=20
+	base.rings=10
+	var data:Array=base.get_mesh_arrays()
+	var vertices:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var p:=vertices[i]
+		var a:=atan2(p.x,p.z)
+		var planar:=Vector2(p.x,p.z).length()
+		match kind:
+			0:
+				p*=1.0+.13*sin(a*3.0+p.y*4.0)+.07*cos(a*5.0-p.y*6.0)
+				p.x+=.10*(1.0-4.0*p.y*p.y)
+			1:
+				# The familiar flat Valentine pictogram, not an organ model.
+				# Narrow the meridians near the rounded top/bottom of the token.
+				var v:=planar*2.0
+				p.x=.5*pow(sin(a),3.0)*v
+				p.z=-(13.0*cos(a)-5.0*cos(2.0*a)-2.0*cos(3.0*a)-cos(4.0*a))*.031*v+.08*v
+				p.y*=.72
+			2:
+				# Scallops read as a cartoon bubble/cloud icon.
+				var wave:=1.0+.19*cos(5.0*a+.3)*minf(1.0,planar*2.0)
+				p.x*=wave
+				p.z*=wave
+				p.y*=.72+.12*cos(3.0*a)
+			_:
+				# A bent, asymmetric jellybean silhouette.
+				p.x*=.82
+				p.z*=1.10
+				p.x+=.20*(1.0-4.0*p.z*p.z)
+				p.y*=.75
+		vertices[i]=p
+	data[Mesh.ARRAY_VERTEX]=vertices
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	# Recompute normals once, using the deformed smooth surface.
+	var tool:=SurfaceTool.new()
+	tool.create_from(mesh,0)
+	tool.generate_normals()
+	return tool.commit()
+
 func _ready()->void:
 	rng.randomize()
 	mark_material=StandardMaterial3D.new()
@@ -66,11 +115,13 @@ func _ready()->void:
 	full_mark_material.emission_texture=MARK_TEXTURE
 	full_mark_material.emission=Color(.55,.1,.09)
 	full_mark_material.emission_energy_multiplier=.36
-	# Supplement the existing intact mesh pieces with a simple angular
-	# arcade debris asset, not anatomy or modeled internal organs.
-	arcade_piece_mesh=PrismMesh.new()
-	arcade_piece_mesh.size=Vector3.ONE
-	arcade_piece_material=RKVisuals.material(Color(.49,.095,.084),.85,.055)
+	# Cache four smooth token variants, never build geometry per impact.
+	for kind in 4:arcade_meshes.append(make_soft_token(kind))
+	arcade_piece_material=RKVisuals.material(Color(.49,.095,.084),.62,.055)
+	icon_materials=[arcade_piece_material,
+		RKVisuals.material(Color(.80,.20,.24),.58,.08),
+		RKVisuals.material(Color(.64,.38,.51),.65,.07),
+		RKVisuals.material(Color(.32,.25,.30),.72,.04)]
 	drop_mesh=SphereMesh.new()
 	drop_mesh.radius=.024
 	drop_mesh.height=.048
@@ -323,15 +374,15 @@ func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,fo
 		collider.shape=ball
 		body.add_child(collider)
 		var piece:=MeshInstance3D.new()
-		piece.mesh=arcade_piece_mesh
-		piece.material_override=arcade_piece_material
-		if burst_only and visual_pattern!="arcade_bomb" and i%3==0:
-			piece.material_override=RKVisuals.material(Color(.24,.25,.30),.85,.04)
+		var token_kind:=i%arcade_meshes.size()
+		piece.mesh=arcade_meshes[token_kind]
+		piece.material_override=icon_materials[token_kind]
+		piece.set_meta("rk_soft_token_kind",token_kind)
 		var dimensions:=Vector3(.30,.17,.24) if burst_only else Vector3(.15,.11,.14)
 		if visual_pattern=="precision":dimensions=Vector3(.34,.16,.20)
 		elif visual_pattern=="shotgun":dimensions=Vector3(.26,.19,.26)
-		piece.scale=dimensions*size*rng.randf_range(.87,1.16)
-		piece.rotation=Vector3(.2,float(i)*.85,.1)
+		piece.scale=dimensions*size*rng.randf_range(.96,1.20)
+		piece.rotation=Vector3(.10,float(i)*.85,.05)
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(piece)
 		add_child(body)
@@ -371,8 +422,15 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 		remnant.name="ArcadeRemnant"
 		rat.add_child(remnant)
 		for i in 4:
-			var piece:=RKVisuals.shape(remnant,"box",Vector3((float(i%2)-.5)*.15,.05,float(floori(float(i)*.5))*.15-.12)*size,Vector3(.19,.12,.20)*size,Color(.38,.11,.12),Vector3(.2,float(i)*.73,.12))
+			var piece:=MeshInstance3D.new()
+			piece.mesh=arcade_meshes[i%arcade_meshes.size()]
+			piece.material_override=icon_materials[i%icon_materials.size()]
+			piece.position=Vector3((float(i%2)-.5)*.15,.055,float(floori(float(i)*.5))*.15-.12)*size
+			piece.scale=Vector3(.21,.13,.22)*size
+			piece.rotation=Vector3(.06,float(i)*.73,.05)
+			piece.set_meta("rk_soft_token_kind",i)
 			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			remnant.add_child(piece)
 		floor_layer(remnant)
 	elif Profile.violence==2 and int(info.parts)>0:
 		detach(rat,owner,point,direction,int(info.parts),force)
