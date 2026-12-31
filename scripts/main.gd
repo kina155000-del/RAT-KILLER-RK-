@@ -26,6 +26,11 @@ var spawn_cooldown := 0.0
 var hud_tick := 0.0
 var clock := 0.0
 var settled := false
+var mission_id := 0
+var credited_rats: Dictionary = {}
+var pending_success := false
+var result_reason := ""
+var result_success := false
 var status_line := ""
 var status_time := 0.0
 var hud_info: Label
@@ -36,10 +41,20 @@ var hud_weapon: Label
 var hud_notice: Label
 var hud_gold: Label
 var hud_root: Control
+var tv_mode := OS.has_feature("android_tv")
+var attack_control: Button
+var reload_control: Button
+var pause_control: Button
+var attack_touch := -1
+var button_touches: Dictionary = {}
+var prior_focus_text := ""
 
 func _ready() -> void:
+	get_tree().auto_accept_quit=false
 	rng.randomize()
 	RKPlayer.bind_inputs()
+	Input.joy_connection_changed.connect(_joy_connection_changed)
+	get_tree().set_quit_on_go_back(false)
 	ui_theme = create_theme()
 	apply_quality()
 	layer = CanvasLayer.new()
@@ -110,7 +125,22 @@ func build_lobby() -> void:
 	lobby_camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func touch_controls_enabled() -> bool:
+	return Profile.touch and not tv_mode
+
+func reset_touch_controls() -> void:
+	attack_touch = -1
+	button_touches.clear()
+	attack_control = null
+	reload_control = null
+	pause_control = null
+	if is_instance_valid(player):
+		player.clear_touch()
+
 func new_screen() -> Control:
+	reset_touch_controls()
+	var old_focus := get_viewport().gui_get_focus_owner()
+	prior_focus_text = old_focus.text if old_focus is Button else ""
 	if is_instance_valid(screen):
 		screen.hide()
 		layer.remove_child(screen)
@@ -180,6 +210,9 @@ func header(parent: Control) -> void:
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stat := label(wallet,"%s bajas totales" % Profile.total_kills,14,MUTED)
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var warning: String = Profile.save_error if not Profile.save_error.is_empty() else Profile.profile_warning
+	if not warning.is_empty():
+		label(names,warning,13,GOLD)
 
 func page(title_text: String,subtitle: String = "") -> VBoxContainer:
 	state = "menu"
@@ -197,10 +230,34 @@ func page(title_text: String,subtitle: String = "") -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	outer.add_child(scroll)
 	var list := vbox(scroll,12)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return list
+
+func focus_menu(list: VBoxContainer) -> void:
+	# Prefer the control that was activated if a purchase/selection rebuilt this page.
+	# Never focus a disabled purchase or leave the gamepad trapped at the bottom.
+	var controls: Array[Control] = []
+	for node in list.find_children("*","Control",true,false):
+		if node.focus_mode != Control.FOCUS_NONE and node.is_visible_in_tree():
+			if not (node is BaseButton and node.disabled):
+				controls.append(node)
+	var target: Control = null
+	for node in controls:
+		if node is Button and node.text == prior_focus_text:
+			target = node
+			break
+	if target == null and not controls.is_empty():
+		target = controls[0]
+	if target == null:
+		for node in screen.find_children("*","Button",true,false):
+			if not node.disabled:
+				target = node
+				break
+	if target != null:
+		target.grab_focus()
 
 func show_lobby() -> void:
 	state = "lobby"
@@ -256,7 +313,8 @@ func show_match_setup() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"%s ratas iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
-	button(list,"INICIAR MISIÓN",start_match,true).grab_focus()
+	button(list,"INICIAR MISIÓN",start_match,true)
+	focus_menu(list)
 
 func refresh_avatar() -> void:
 	if is_instance_valid(lobby_avatar):
@@ -274,12 +332,13 @@ func show_armory() -> void:
 		var level: int = Profile.weapons[id]
 		var w := RKRules.weapon_stats(id,level)
 		var row := item_row(list,w.name,"Nivel %d/%d · Daño %d · Intervalo %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown])
-		var equip := button(row,"EQUIPADA" if Profile.equipped_weapon==id else "EQUIPAR",func(): Profile.equipped_weapon=id; Profile.save_profile(); refresh_avatar(); show_armory())
+		var equip := button(row,"EQUIPADA" if Profile.equipped_weapon==id else "EQUIPAR",func(): Profile.equip_weapon(id); refresh_avatar(); show_armory())
 		equip.disabled = Profile.equipped_weapon==id
 		var price := RKRules.upgrade_price(id,level)
-		var upgrade := button(row,"MÁXIMO" if level>=RKRules.MAX_WEAPON_LEVEL else "MEJORAR · %d" % price,func(): Profile.upgrade_weapon(id); show_armory(),true)
+		var upgrade := button(row,"MÁXIMO" if level>=RKRules.MAX_WEAPON_LEVEL else "MEJORAR · %d" % price,func(): Profile.upgrade_weapon(id,level); show_armory(),true)
 		upgrade.disabled = level>=RKRules.MAX_WEAPON_LEVEL or Profile.coins<price
-	button(list,"ABRIR TIENDA",show_shop).grab_focus()
+	button(list,"ABRIR TIENDA",show_shop)
+	focus_menu(list)
 
 func item_row(parent: Node,title_text: String,description: String) -> HBoxContainer:
 	var p := PanelContainer.new()
@@ -312,14 +371,14 @@ func show_shop() -> void:
 		var owned: bool = id in Profile.suits
 		var b := button(row,("EQUIPADO" if Profile.equipped_suit==id else "EQUIPAR") if owned else "COMPRAR · %s" % s.price,func(): 
 			if id in Profile.suits:
-				Profile.equipped_suit=id
-				Profile.save_profile()
+				Profile.equip_suit(id)
 			else:
 				Profile.buy_suit(id)
 			refresh_avatar()
 			show_shop(),true)
 		b.disabled = Profile.equipped_suit==id or (not owned and Profile.coins<s.price)
-	button(list,"ABRIR ARMERÍA",show_armory).grab_focus()
+	button(list,"ABRIR ARMERÍA",show_armory)
+	focus_menu(list)
 
 func show_stats() -> void:
 	var list := page("ESTADÍSTICAS","Tu historial local de exterminador.")
@@ -327,7 +386,8 @@ func show_stats() -> void:
 		var row := item_row(list,pair[0],str(pair[1]))
 		row.custom_minimum_size.y = 55
 	label(list,"Recompensa base: Común 1 · Veloz 5 · Mutante 30 · Radiactiva 50 · Tanque 75 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(list,"VOLVER AL LOBBY",show_lobby).grab_focus()
+	button(list,"VOLVER AL LOBBY",show_lobby)
+	focus_menu(list)
 
 func show_settings() -> void:
 	var list := page("CONFIGURACIÓN","Ajustes de rendimiento y controles.")
@@ -344,15 +404,28 @@ func show_settings() -> void:
 	list.add_child(slider)
 	var touch_toggle := CheckButton.new()
 	touch_toggle.text = "Controles táctiles"
-	touch_toggle.button_pressed = Profile.touch
+	touch_toggle.button_pressed = touch_controls_enabled()
+	touch_toggle.disabled = tv_mode
+	if tv_mode:
+		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F para atacar · R para recargar · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT o RB atacar · X recargar · Start pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque y recarga.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(list,"GUARDAR Y VOLVER",show_lobby,true).grab_focus()
+	button(list,"GUARDAR Y VOLVER",show_lobby,true)
+	focus_menu(list)
 
 func start_match() -> void:
+	if state in ["playing","paused"] or (state=="result" and not settled):
+		return
+	var new_id: int = Profile.begin_mission()
+	if new_id==0:
+		show_match_setup()
+		return
+	mission_id=new_id
+	credited_rats.clear()
+	pending_success=false
 	reset_world()
 	stage = RKHouse.new()
 	world.add_child(stage)
@@ -361,6 +434,8 @@ func start_match() -> void:
 	world.add_child(player)
 	player.position = Vector3(0,0.12,8.7)
 	player.setup()
+	player.touch_enabled=touch_controls_enabled()
+	player.resume_inputs()
 	player.defeated.connect(func(): finish_match(false,"El exterminador ha caído"))
 	player.health_changed.connect(update_hud)
 	player.weapon_changed.connect(update_hud)
@@ -378,7 +453,7 @@ func start_match() -> void:
 	for i in int(RKRules.DIFFICULTIES[difficulty].population):
 		spawn_rat()
 	build_hud()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Profile.touch else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
 
 func spawn_rat() -> RKRat:
 	var id := RKRules.roll_species(difficulty,rng)
@@ -393,8 +468,12 @@ func spawn_rat() -> RKRat:
 	return rat
 
 func on_rat_eliminated(rat: RKRat) -> void:
-	if state!="playing":
+	if state!="playing" or not is_instance_valid(rat) or not rat.dead or rat.get_parent()!=world:
 		return
+	var instance_id:=rat.get_instance_id()
+	if credited_rats.has(instance_id):
+		return
+	credited_rats[instance_id]=true
 	active_rats=maxi(0,active_rats-1)
 	kills+=1
 	var reward := RKRules.reward_for(rat.species,gold_time>0)
@@ -408,9 +487,11 @@ func on_rat_eliminated(rat: RKRat) -> void:
 	if mode==0:
 		respawn_queue+=1
 	elif mode==1 and kills>=RKRules.target(difficulty,mode):
-		call_deferred("finish_match",true,"Contrato completado")
+		pending_success=true
+		call_deferred("finish_if_current",mission_id,"Contrato completado")
 	elif mode==2 and active_rats==0:
-		call_deferred("finish_match",true,"Exterminio total completado")
+		pending_success=true
+		call_deferred("finish_if_current",mission_id,"Exterminio total completado")
 	update_hud()
 
 func build_hud() -> void:
@@ -445,7 +526,7 @@ func build_hud() -> void:
 	notice.offset_right=250
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hud_notice=notice
-	if Profile.touch:
+	if touch_controls_enabled():
 		var attack_button := Button.new()
 		attack_button.text="ATACAR"
 		r.add_child(attack_button)
@@ -458,8 +539,11 @@ func build_hud() -> void:
 		attack_button.offset_top=-250
 		attack_button.offset_bottom=-140
 		attack_button.focus_mode=Control.FOCUS_NONE
-		attack_button.button_down.connect(func(): player.touch_fire=true)
-		attack_button.button_up.connect(func(): player.touch_fire=false)
+		attack_control = attack_button
+		attack_button.button_down.connect(func():
+			if is_instance_valid(player) and state=="playing": player.touch_fire=true)
+		attack_button.button_up.connect(func():
+			if is_instance_valid(player): player.touch_fire=false)
 		var reload_button := button(r,"RECARGAR",func(): player.reload_weapon())
 		reload_button.anchor_left=1
 		reload_button.anchor_top=1
@@ -468,9 +552,11 @@ func build_hud() -> void:
 		reload_button.offset_right=-156
 		reload_button.offset_bottom=-150
 		reload_button.focus_mode=Control.FOCUS_NONE
+		reload_control = reload_button
 		var pause_button := button(r,"PAUSA",pause_match)
 		pause_button.position=Vector2(24,142)
 		pause_button.focus_mode=Control.FOCUS_NONE
+		pause_control = pause_button
 	update_hud()
 
 func update_hud() -> void:
@@ -510,18 +596,29 @@ func resume_match() -> void:
 		return
 	state="playing"
 	world.process_mode=Node.PROCESS_MODE_INHERIT
-	player.enabled=true
 	build_hud()
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Profile.touch else Input.MOUSE_MODE_CAPTURED
+	player.resume_inputs()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
+
+func finish_if_current(session_id: int, reason: String) -> void:
+	if session_id==mission_id:
+		finish_match(true,reason)
 
 func finish_match(success: bool, reason: String) -> void:
-	if settled or state not in ["playing","paused"]:
+	if settled or state not in ["playing","paused","result"]:
 		return
-	settled=true
+	if state=="result":
+		success=result_success
+		reason=result_reason
+	elif pending_success and not success:
+		success=true
+		reason="Objetivo completado"
+	result_success=success
+	result_reason=reason
 	state="result"
 	player.suspend()
 	world.process_mode=Node.PROCESS_MODE_DISABLED
-	Profile.settle(earned,kills,success)
+	settled=Profile.settle(earned,kills,success,mission_id)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var r := new_screen()
 	header(r)
@@ -529,18 +626,19 @@ func finish_match(success: bool, reason: String) -> void:
 	label(p,reason,30,GOLD)
 	label(p,"Ratas eliminadas: %d" % kills,23)
 	label(p,"Monedas obtenidas: +%d" % earned,26,GOLD)
-	label(p,"Saldo guardado: %d" % Profile.coins,18,MUTED)
-	button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
-	button(p,"REPETIR MISIÓN",start_match)
+	if settled:
+		label(p,"Saldo guardado: %d" % Profile.coins,18,MUTED)
+		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
+		button(p,"REPETIR MISIÓN",start_match)
+	else:
+		label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()
 
 func _process(delta: float) -> void:
 	clock+=delta
 	if is_instance_valid(lobby_avatar):
 		RKVisuals.animate_exterminator(lobby_avatar,clock)
 	if state=="playing":
-		if Input.is_action_just_pressed("rk_pause"):
-			pause_match()
-			return
 		gold_time=maxf(0.0,gold_time-delta)
 		status_time=maxf(0.0,status_time-delta)
 		if mode==0:
@@ -557,10 +655,71 @@ func _process(delta: float) -> void:
 		if hud_tick>=0.1:
 			hud_tick=0
 			update_hud()
-	elif state=="paused" and Input.is_action_just_pressed("rk_pause"):
-		resume_match()
+
+func _input(event: InputEvent) -> void:
+	# Route genuine multitouch independently of the mouse emulation used by menus.
+	if state != "playing" or not is_instance_valid(player) or not touch_controls_enabled():
+		return
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.canceled:
+			if is_instance_valid(attack_control) and attack_control.get_global_rect().has_point(event.position):
+				if attack_touch == -1:
+					attack_touch = event.index
+					player.touch_fire = true
+				button_touches[event.index] = true
+			elif is_instance_valid(reload_control) and reload_control.get_global_rect().has_point(event.position):
+				button_touches[event.index] = true
+				player.reload_weapon()
+			elif is_instance_valid(pause_control) and pause_control.get_global_rect().has_point(event.position):
+				pause_match()
+			else:
+				player.handle_touch(event)
+		else:
+			if event.index == attack_touch:
+				attack_touch = -1
+				player.touch_fire = false
+			button_touches.erase(event.index)
+			# A release must still reach the owner, even over another control.
+			player.handle_touch(event)
+	elif event is InputEventScreenDrag:
+		get_viewport().set_input_as_handled()
+		if not button_touches.has(event.index):
+			player.handle_touch(event)
+
+func handle_back() -> void:
+	match state:
+		"playing": pause_match()
+		"paused": resume_match()
+		"menu": show_lobby()
+		"result":
+			# A failed disk save must remain on the retry screen; returning
+			# to the lobby would discard the only pending mission result.
+			if settled:
+				build_lobby()
+				show_lobby()
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Popups consume ui_cancel themselves before the game receives unhandled input.
+	if not event.is_echo() and (event.is_action_pressed("rk_pause") or event.is_action_pressed("ui_cancel")):
+		if state != "lobby":
+			get_viewport().set_input_as_handled()
+			handle_back()
+
+func _joy_connection_changed(_device: int, connected: bool) -> void:
+	if not connected and state == "playing":
+		pause_match()
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and state in ["playing","paused"] and not settled:
-		Profile.settle(earned,kills,false)
-		settled=true
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and state=="playing":
+		pause_match()
+	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back()
+	elif what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if state in ["playing","paused","result"] and not settled:
+			finish_match(pending_success,"Misión cerrada")
+			if not settled:
+				return
+		get_tree().quit()

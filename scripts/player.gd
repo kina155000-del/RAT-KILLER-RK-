@@ -17,6 +17,8 @@ var cooldown := 0.0
 var reloading := 0.0
 var pitch := -0.13
 var enabled := true
+var touch_enabled := false
+var blocked_actions: Dictionary = {}
 var touch_move := Vector2.ZERO
 var touch_fire := false
 var move_touch := -1
@@ -26,31 +28,68 @@ var attack_anim := 0.0
 var gait := 0.0
 var rng := RandomNumberGenerator.new()
 
+static func add_binding(action: StringName, event: InputEvent) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	if not InputMap.action_has_event(action,event):
+		InputMap.action_add_event(action,event)
+
 static func bind_inputs() -> void:
 	var keys := {"rk_forward":KEY_W,"rk_back":KEY_S,"rk_left":KEY_A,"rk_right":KEY_D,"rk_attack":KEY_F,"rk_reload":KEY_R,"rk_pause":KEY_ESCAPE,"rk_sprint":KEY_SHIFT}
 	for id in keys:
-		if not InputMap.has_action(id):
-			InputMap.add_action(id)
-			var e := InputEventKey.new()
-			e.physical_keycode = keys[id]
-			InputMap.action_add_event(id,e)
-	var extras := {"rk_forward":KEY_UP,"rk_back":KEY_DOWN,"rk_left":KEY_LEFT,"rk_right":KEY_RIGHT}
+		var e := InputEventKey.new()
+		e.physical_keycode = keys[id]
+		add_binding(id,e)
+	var extras := {"rk_forward":KEY_UP,"rk_back":KEY_DOWN,"rk_left":KEY_LEFT,"rk_right":KEY_RIGHT,"rk_pause":KEY_BACKSPACE,"rk_attack":KEY_ENTER}
 	for id in extras:
 		var e := InputEventKey.new()
 		e.physical_keycode = extras[id]
-		InputMap.action_add_event(id,e)
+		add_binding(id,e)
 	var m := InputEventMouseButton.new()
 	m.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("rk_attack",m)
+	add_binding("rk_mouse_attack",m)
 	for pair in [["rk_attack",JOY_AXIS_TRIGGER_RIGHT,1.0],["rk_sprint",JOY_AXIS_TRIGGER_LEFT,1.0]]:
 		var e := InputEventJoypadMotion.new()
 		e.axis = pair[1]
 		e.axis_value = pair[2]
-		InputMap.action_add_event(pair[0],e)
-	for pair in [["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_attack",JOY_BUTTON_RIGHT_SHOULDER]]:
+		add_binding(pair[0],e)
+	for pair in [["rk_pad_left",JOY_AXIS_LEFT_X,-1.0,0.20],["rk_pad_right",JOY_AXIS_LEFT_X,1.0,0.20],["rk_pad_up",JOY_AXIS_LEFT_Y,-1.0,0.20],["rk_pad_down",JOY_AXIS_LEFT_Y,1.0,0.20],["rk_aim_left",JOY_AXIS_RIGHT_X,-1.0,0.18],["rk_aim_right",JOY_AXIS_RIGHT_X,1.0,0.18],["rk_aim_up",JOY_AXIS_RIGHT_Y,-1.0,0.18],["rk_aim_down",JOY_AXIS_RIGHT_Y,1.0,0.18]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = pair[1]
+		e.axis_value = pair[2]
+		add_binding(pair[0],e)
+		InputMap.action_set_deadzone(pair[0],pair[3])
+	for pair in [["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
-		InputMap.action_add_event(pair[0],e)
+		add_binding(pair[0],e)
+
+func block_held_inputs() -> void:
+	blocked_actions.clear()
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_attack","rk_mouse_attack","rk_reload","rk_sprint","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"]:
+		if Input.is_action_pressed(action):
+			blocked_actions[action] = true
+
+func action_strength_ready(action: StringName) -> float:
+	if blocked_actions.has(action):
+		if not Input.is_action_pressed(action):
+			blocked_actions.erase(action)
+		return 0.0
+	return Input.get_action_strength(action)
+
+func action_ready(action: StringName) -> bool:
+	return action_strength_ready(action) > 0.0
+
+func resume_inputs() -> void:
+	clear_touch()
+	block_held_inputs()
+	enabled = true
+
+func clear_touch() -> void:
+	touch_move = Vector2.ZERO
+	touch_fire = false
+	move_touch = -1
+	look_touch = -1
 
 func setup() -> void:
 	rng.randomize()
@@ -86,15 +125,19 @@ func setup() -> void:
 	RKVisuals.shape(weapon_model,"cylinder",Vector3(0.19,-0.23,0.10),Vector3(0.23,0.50,0.23),RKRules.SUITS[Profile.equipped_suit].color,Vector3(-1.0,0,-0.3))
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not enabled:
-		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if enabled and event is InputEventMouseMotion and not touch_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look(event.relative,0.0022*Profile.sensitivity)
-	elif event is InputEventScreenTouch and Profile.touch:
-		if event.pressed:
-			if event.position.x < get_viewport().get_visible_rect().size.x * 0.46 and move_touch == -1:
-				move_touch = event.index
-				move_origin = event.position
+
+# Main routes all gameplay touches, including releases on top of HUD controls.
+func handle_touch(event: InputEvent) -> void:
+	if not enabled or not touch_enabled:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and not event.canceled:
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.46:
+				if move_touch == -1:
+					move_touch = event.index
+					move_origin = event.position
 			elif look_touch == -1:
 				look_touch = event.index
 		else:
@@ -103,7 +146,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				touch_move = Vector2.ZERO
 			if event.index == look_touch:
 				look_touch = -1
-	elif event is InputEventScreenDrag and Profile.touch:
+	elif event is InputEventScreenDrag:
 		if event.index == move_touch:
 			touch_move = ((event.position-move_origin)/90.0).limit_length(1.0)
 		elif event.index == look_touch:
@@ -118,19 +161,19 @@ func _physics_process(delta: float) -> void:
 	if not enabled:
 		velocity = Vector3.ZERO
 		return
-	var move := Input.get_vector("rk_left","rk_right","rk_forward","rk_back")
-	var pads := Input.get_connected_joypads()
-	if not pads.is_empty():
-		var id: int = pads[0]
-		var stick := Vector2(Input.get_joy_axis(id,JOY_AXIS_LEFT_X),Input.get_joy_axis(id,JOY_AXIS_LEFT_Y))
-		if stick.length() > 0.20:
-			move = stick.limit_length(1.0)
-		var aim := Vector2(Input.get_joy_axis(id,JOY_AXIS_RIGHT_X),Input.get_joy_axis(id,JOY_AXIS_RIGHT_Y))
-		if aim.length() > 0.18:
-			look(aim,delta*2.4*Profile.sensitivity)
-	if touch_move.length() > 0.06:
+	for action in blocked_actions.keys():
+		if not Input.is_action_pressed(action):
+			blocked_actions.erase(action)
+	var move := Vector2(float(action_ready("rk_right"))-float(action_ready("rk_left")),float(action_ready("rk_back"))-float(action_ready("rk_forward"))).limit_length(1.0)
+	var stick := Vector2(action_strength_ready("rk_pad_right")-action_strength_ready("rk_pad_left"),action_strength_ready("rk_pad_down")-action_strength_ready("rk_pad_up"))
+	if stick.length() > 0.0:
+		move = stick.limit_length(1.0)
+	var aim := Vector2(action_strength_ready("rk_aim_right")-action_strength_ready("rk_aim_left"),action_strength_ready("rk_aim_down")-action_strength_ready("rk_aim_up"))
+	if aim.length() > 0.0:
+		look(aim.limit_length(1.0),delta*2.4*Profile.sensitivity)
+	if touch_enabled and touch_move.length() > 0.06:
 		move = touch_move
-	var pace := 5.0 if Input.is_action_pressed("rk_sprint") else 3.5
+	var pace := 5.0 if action_ready("rk_sprint") else 3.5
 	var local := Vector3(move.x,0,move.y)
 	var world := transform.basis * local
 	velocity.x = world.x * pace
@@ -145,9 +188,11 @@ func _physics_process(delta: float) -> void:
 		if reloading <= 0.0:
 			ammo = stats.mag
 			weapon_changed.emit()
-	elif Input.is_action_just_pressed("rk_reload"):
+	elif action_ready("rk_reload") and Input.is_action_just_pressed("rk_reload"):
 		reload_weapon()
-	if Input.is_action_pressed("rk_attack") or touch_fire:
+	var attack_ready := action_ready("rk_attack")
+	var mouse_ready := action_ready("rk_mouse_attack")
+	if attack_ready or (not touch_enabled and mouse_ready) or (touch_enabled and touch_fire):
 		attack()
 	var base := Vector3(0.30,-0.34+sin(gait)*0.016*move.length(),-0.38)
 	weapon_model.position = base + Vector3(0,-0.16 if reloading>0.0 else 0.0,attack_anim*0.10)
@@ -204,7 +249,6 @@ func attack() -> void:
 
 func suspend() -> void:
 	enabled = false
-	touch_move = Vector2.ZERO
-	touch_fire = false
-	move_touch = -1
-	look_touch = -1
+	velocity = Vector3.ZERO
+	clear_touch()
+	block_held_inputs()

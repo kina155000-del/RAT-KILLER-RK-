@@ -211,8 +211,15 @@ Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
           validación en Godot con render/dispositivos reales pendientes.
 [HECHO] Monedas, tienda/armería, mejoras de armas (10 niveles en v0.1),
         equipamiento, estadísticas y guardado local.
-[PARCIAL] Teclado/ratón, mando y controles táctiles en código; falta verificar
-          recorridos completos en dispositivos físicos (sobre todo TV).
+[HECHO] RK-016: migración de perfil al esquema 2, validación y recuperación
+        de archivos, copia anterior, compras transaccionales y liquidación de
+        misión idempotente. Una escritura fallida permite reintentar; no se
+        pierden las ganancias pendientes por volver, repetir o cerrar.
+[PARCIAL] RK-006: navegación, foco, mando, teclado y multitáctil revisados;
+          pruebas de entradas simuladas aprobadas, incluida pausa, liberación,
+          desconexión y Back. Controles táctiles desactivados en TV.
+          Pendiente comprobar dispositivos físicos; para apuntar, el mando TV
+          necesita el stick derecho.
 [PARCIAL] Calidad baja/media/alta, escala 3D; falta perfilar hardware real.
 [PARCIAL] GitHub Actions con cinco paquetes objetivo y publicación condicional.
 [HECHO] Importación y prueba integrada headless en Godot 4.8 local; también
@@ -1020,8 +1027,8 @@ RK-004  P0           PENDIENTE    Firma persistente RK: configuración segura
                                   por el propietario, sin secretos en repo.
 RK-005  P0           PARCIAL      Confirmar release completa de cinco archivos
                                   y pruebas básicas de instalación disponibles.
-RK-006  P1           PENDIENTE    Auditar navegación con mando/táctil en
-                                  todas las pantallas y añadir regresiones.
+RK-006  P1           PARCIAL      Regresiones de navegación/inputs 60/60;
+                                  pendiente hardware físico.
 RK-007  P1           PARCIAL      13 GLB originales integrados: exterminador,
                                   seis especies, seis variantes ligeras.
                                   Pendiente revisión artística y hardware.
@@ -1037,8 +1044,9 @@ RK-013  P1           PENDIENTE    Rifles, francotirador y explosivos de ficción
 RK-014  P1           PENDIENTE    IA avanzada, navegación y recuperación.
 RK-015  P1           PENDIENTE    Calidad final de La casa, interiores y
                                   juego de 15 combinaciones.
-RK-016  P1           PENDIENTE    Guardado robusto con migraciones, revisión
-                                  de compras, pagos y estadísticas.
+RK-016  P1           HECHO        Guardado esquema 2, migración y recuperación;
+                                  83/83 economía, cierre/reinicio 3/3.
+                                  Sin prueba de corte físico de alimentación.
 RK-017  P1           PENDIENTE    Profesión/rangos y catálogo de equipo
                                   (detalles sujetos a aprobación).
 RK-018  P1           PENDIENTE    Optimización medida de hordas y efectos
@@ -1192,6 +1200,18 @@ REGISTRO DE DESARROLLO - RK-007
   Siguiente paso: RK-008, pulir escoba y su animación; RK-009, trampas;
   RK-010/011, daño visual y desmembramiento ficticio. Mantener la firma
   Android persistente y pruebas de dispositivos como pendientes.
+
+REGISTRO DE DESARROLLO - RK-006 / RK-016 (estabilización)
+  Integración: controles UI y de partida, persistencia sin doble liquidación,
+  migración y recuperación, guardado fallido recuperable. No se cambian
+  recompensas, multiplicadores, modelos, estadísticas ni firma.
+  Godot 4.4.1 local headless sobre los modelos RK-007: smoke 48/48, controles
+  60/60, economía 83/83, cierre/reinicio de proceso en juego, pausa y resultado
+  3/3. Se incorporan estos casos a CI con perfiles de prueba aislados.
+  Límites: inputs y modo TV simulados; no acreditan hardware físico,
+  rendimiento gráfico ni recuperación de corte eléctrico.
+  Siguiente paso: validar instalación y mandos físicos, y mantener el backlog
+  artístico del RK-007/RK-008.
 
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.

@@ -1,6 +1,8 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
+const SCHEMA_VERSION = 2
+const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: int = 0
 var total_kills: int = 0
 var matches: int = 0
@@ -12,50 +14,198 @@ var equipped_suit: String = "basic"
 var sensitivity: float = 1.0
 var quality: int = 1
 var touch: bool = false
+var last_settled_session: int = 0
+var active_session: int = 0
+var profile_warning := ""
+var save_error := ""
+var write_blocked := false
 
 func _ready() -> void:
-	touch = DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv")
-	quality = 0 if OS.has_feature("mobile") else 1
 	load_profile()
 
-func load_profile() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+func _defaults() -> Dictionary:
+	return {"schema_version":SCHEMA_VERSION,"coins":0,"total_kills":0,"matches":0,"wins":0,
+		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
+		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
+		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0}
+
+func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUNTER) -> int:
+	if not (value is float or value is int) or not is_finite(float(value)):
+		return fallback
+	return int(clampf(float(value),float(lower),float(upper)))
+
+func _snapshot() -> Dictionary:
+	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
+		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
+		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session}
+
+func _apply(data: Dictionary) -> void:
+	coins=data.coins
+	total_kills=data.total_kills
+	matches=data.matches
+	wins=data.wins
+	weapons=data.weapons.duplicate(true)
+	suits=data.suits.duplicate(true)
+	equipped_weapon=data.equipped_weapon
+	equipped_suit=data.equipped_suit
+	sensitivity=data.sensitivity
+	quality=data.quality
+	touch=data.touch
+	last_settled_session=data.last_settled_session
+
+# Reject unreadable/future profiles without overwriting their bytes. V1 was the
+# original unversioned format; normalize fields independently and retain valid data.
+func _read_candidate(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"status":"missing"}
+	var reader:=JSON.new()
+	if reader.parse(FileAccess.get_file_as_string(path))!=OK:
+		return {"status":"invalid"}
+	var parsed: Variant=reader.data
 	if not parsed is Dictionary:
-		return
-	coins = maxi(0, int(parsed.get("coins",0)))
-	total_kills = maxi(0,int(parsed.get("total_kills",0)))
-	matches = maxi(0,int(parsed.get("matches",0)))
-	wins = maxi(0,int(parsed.get("wins",0)))
-	var loaded = parsed.get("weapons",{})
+		return {"status":"invalid"}
+	var raw: Dictionary=parsed
+	var raw_version: Variant=raw.get("schema_version",1)
+	if not (raw_version is float or raw_version is int) or not is_finite(float(raw_version)):
+		return {"status":"invalid"}
+	if float(raw_version)>SCHEMA_VERSION:
+		return {"status":"future"}
+	if floorf(float(raw_version))!=float(raw_version):
+		return {"status":"invalid"}
+	var version := _whole(raw_version,-1,-1,MAX_COUNTER)
+	if version>SCHEMA_VERSION:
+		return {"status":"future"}
+	if version<1 or not raw.has("coins") or not raw.has("weapons") or not raw.has("suits"):
+		return {"status":"invalid"}
+	if not (raw.coins is int or raw.coins is float) or not is_finite(float(raw.coins)) or not raw.weapons is Dictionary or not raw.suits is Array:
+		return {"status":"invalid"}
+	var data:=_defaults()
+	for name in ["coins","total_kills","matches","wins"]:
+		data[name]=_whole(raw.get(name,0),0)
+	data.wins=mini(data.wins,data.matches)
+	var loaded: Variant=raw.get("weapons",{})
 	if loaded is Dictionary:
 		for id in RKRules.WEAPON_ORDER:
-			if loaded.has(id):
-				weapons[id] = clampi(int(loaded[id]),1,RKRules.MAX_WEAPON_LEVEL)
-	var loaded_suits = parsed.get("suits",[])
+			if loaded.has(id) and (loaded[id] is int or loaded[id] is float) and is_finite(float(loaded[id])):
+				data.weapons[id]=_whole(loaded[id],1,1,RKRules.MAX_WEAPON_LEVEL)
+	var loaded_suits: Variant=raw.get("suits",[])
 	if loaded_suits is Array:
 		for id in RKRules.SUIT_ORDER:
-			if id in loaded_suits and id not in suits:
-				suits.append(id)
-	var weapon: String = str(parsed.get("equipped_weapon","broom"))
-	var suit: String = str(parsed.get("equipped_suit","basic"))
-	equipped_weapon = weapon if weapons.has(weapon) else "broom"
-	equipped_suit = suit if suit in suits else "basic"
-	sensitivity = clampf(float(parsed.get("sensitivity",1)),0.3,2.5)
-	quality = clampi(int(parsed.get("quality",1)),0,2)
-	touch = bool(parsed.get("touch",touch))
+			if id in loaded_suits and id not in data.suits:
+				data.suits.append(id)
+	var weapon: Variant=raw.get("equipped_weapon","broom")
+	var suit: Variant=raw.get("equipped_suit","basic")
+	data.equipped_weapon=weapon if weapon is String and data.weapons.has(weapon) else "broom"
+	data.equipped_suit=suit if suit is String and suit in data.suits else "basic"
+	var sens: Variant=raw.get("sensitivity",1.0)
+	if (sens is int or sens is float) and is_finite(float(sens)):
+		data.sensitivity=clampf(float(sens),0.3,2.5)
+	data.quality=_whole(raw.get("quality",data.quality),data.quality,0,2)
+	var tactile: Variant=raw.get("touch",data.touch)
+	data.touch=tactile if tactile is bool else data.touch
+	data.last_settled_session=_whole(raw.get("last_settled_session",0),0)
+	return {"status":"valid","data":data}
 
-func save_profile() -> void:
-	var data := {"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
-		"weapons":weapons,"suits":suits,"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
-		"sensitivity":sensitivity,"quality":quality,"touch":touch}
-	var temporary := SAVE_PATH + ".tmp"
-	var file := FileAccess.open(temporary,FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(data))
-		file.close()
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),ProjectSettings.globalize_path(SAVE_PATH))
+func load_profile() -> bool:
+	var primary:=_read_candidate(SAVE_PATH)
+	var temporary:=_read_candidate(SAVE_PATH+".tmp")
+	var backup:=_read_candidate(SAVE_PATH+".bak")
+	profile_warning=""
+	save_error=""
+	write_blocked=false
+	active_session=0
+	if primary.status=="future" or temporary.status=="future" or backup.status=="future":
+		write_blocked=true
+		profile_warning="Perfil de una versión más reciente. No se sobrescribirá."
+		push_warning(profile_warning)
+		return false
+	var selected:=primary
+	if selected.status!="valid":
+		# The temp is a fully written transaction if primary was rotated away.
+		selected=temporary if temporary.status=="valid" else backup
+		if selected.status=="valid":
+			profile_warning="Perfil recuperado de una copia local."
+		elif primary.status!="missing" or temporary.status!="missing" or backup.status!="missing":
+			write_blocked=true
+			profile_warning="Perfil dañado. Archivos conservados; guardado desactivado."
+			push_warning(profile_warning)
+			return false
+	if selected.status=="valid":
+		_apply(selected.data)
+	else:
+		_apply(_defaults())
+	if not profile_warning.is_empty():
+		push_warning(profile_warning)
+	return true
+
+func _fail(message: String) -> bool:
+	save_error=message
+	push_warning(message)
+	return false
+
+func _rename(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(from),ProjectSettings.globalize_path(to))
+
+func _remove(path: String) -> Error:
+	if not FileAccess.file_exists(path):
+		return OK
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func save_profile() -> bool:
+	if write_blocked:
+		return _fail(profile_warning)
+	var data:=_snapshot()
+	var primary:=_read_candidate(SAVE_PATH)
+	var backup:=_read_candidate(SAVE_PATH+".bak")
+	var pending:=_read_candidate(SAVE_PATH+".tmp")
+	if primary.status=="future" or backup.status=="future" or pending.status=="future":
+		write_blocked=true
+		return _fail("Perfil de una versión más reciente. No se sobrescribirá.")
+	# Preserve a recovered temp as the last good copy before reusing its path.
+	if primary.status!="valid" and pending.status=="valid":
+		if _remove(SAVE_PATH+".bak")!=OK or _rename(SAVE_PATH+".tmp",SAVE_PATH+".bak")!=OK:
+			return _fail("No se pudo conservar la copia recuperada.")
+	var temporary:=SAVE_PATH+".tmp"
+	var file:=FileAccess.open(temporary,FileAccess.WRITE)
+	if file==null:
+		return _fail("No se pudo escribir el perfil temporal.")
+	file.store_string(JSON.stringify(data))
+	file.flush()
+	var error:=file.get_error()
+	file.close()
+	var verified:=_read_candidate(temporary)
+	if error!=OK or verified.status!="valid" or verified.data!=data:
+		_remove(temporary)
+		return _fail("No se pudo verificar el perfil temporal.")
+	# Keep the previous valid profile until its replacement is safely written.
+	if primary.status=="valid":
+		if _remove(SAVE_PATH+".bak")!=OK or _rename(SAVE_PATH,SAVE_PATH+".bak")!=OK:
+			_remove(temporary)
+			return _fail("No se pudo conservar la copia del perfil.")
+	elif primary.status=="invalid":
+		# Retain corrupt bytes separately; don't replace a usable backup with them.
+		var damaged:=SAVE_PATH+".damaged"
+		var suffix:=0
+		while FileAccess.file_exists(damaged):
+			suffix+=1
+			damaged=SAVE_PATH+".damaged."+str(suffix)
+		if _rename(SAVE_PATH,damaged)!=OK:
+			_remove(temporary)
+			return _fail("No se pudo conservar el archivo de perfil dañado.")
+	if _rename(temporary,SAVE_PATH)!=OK:
+		_remove(temporary)
+		if not FileAccess.file_exists(SAVE_PATH) and _read_candidate(SAVE_PATH+".bak").status=="valid":
+			_rename(SAVE_PATH+".bak",SAVE_PATH)
+		return _fail("No se pudo confirmar el guardado. Inténtalo de nuevo.")
+	save_error=""
+	profile_warning=""
+	return true
+
+func _commit(before: Dictionary) -> bool:
+	if save_profile():
+		return true
+	_apply(before)
+	return false
 
 func buy_weapon(id: String) -> bool:
 	if not RKRules.WEAPONS.has(id) or weapons.has(id):
@@ -63,22 +213,24 @@ func buy_weapon(id: String) -> bool:
 	var cost: int = RKRules.WEAPONS[id].price
 	if coins < cost:
 		return false
+	var before:=_snapshot()
 	coins -= cost
 	weapons[id] = 1
 	equipped_weapon = id
-	save_profile()
-	return true
+	return _commit(before)
 
-func upgrade_weapon(id: String) -> bool:
-	if not weapons.has(id) or weapons[id] >= RKRules.MAX_WEAPON_LEVEL:
+func upgrade_weapon(id: String, expected_level: int = -1) -> bool:
+	if not RKRules.WEAPONS.has(id) or not weapons.has(id) or weapons[id] >= RKRules.MAX_WEAPON_LEVEL:
 		return false
+	if expected_level!=-1 and weapons[id]!=expected_level:
+		return false # A queued duplicate press cannot purchase the next level.
 	var cost := RKRules.upgrade_price(id,weapons[id])
 	if coins < cost:
 		return false
+	var before:=_snapshot()
 	coins -= cost
 	weapons[id] += 1
-	save_profile()
-	return true
+	return _commit(before)
 
 func buy_suit(id: String) -> bool:
 	if not RKRules.SUITS.has(id) or id in suits:
@@ -86,15 +238,42 @@ func buy_suit(id: String) -> bool:
 	var cost: int = RKRules.SUITS[id].price
 	if coins < cost:
 		return false
+	var before:=_snapshot()
 	coins -= cost
 	suits.append(id)
 	equipped_suit = id
-	save_profile()
-	return true
+	return _commit(before)
 
-func settle(earned: int, kills: int, success: bool) -> void:
-	coins += maxi(0,earned)
-	total_kills += maxi(0,kills)
-	matches += 1
-	wins += int(success)
-	save_profile()
+func equip_weapon(id: String) -> bool:
+	if not weapons.has(id) or not RKRules.WEAPONS.has(id):
+		return false
+	var before:=_snapshot()
+	equipped_weapon=id
+	return _commit(before)
+
+func equip_suit(id: String) -> bool:
+	if id not in suits or not RKRules.SUITS.has(id):
+		return false
+	var before:=_snapshot()
+	equipped_suit=id
+	return _commit(before)
+
+func begin_mission() -> int:
+	if write_blocked or active_session!=0 or last_settled_session>=MAX_COUNTER:
+		return 0
+	active_session=last_settled_session+1
+	return active_session
+
+func settle(earned: int, kills: int, success: bool, session_id: int) -> bool:
+	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
+		return false
+	var before:=_snapshot()
+	coins=mini(MAX_COUNTER,coins+clampi(earned,0,MAX_COUNTER))
+	total_kills=mini(MAX_COUNTER,total_kills+clampi(kills,0,MAX_COUNTER))
+	matches=mini(MAX_COUNTER,matches+1)
+	wins=mini(matches,wins+int(success))
+	last_settled_session=session_id
+	if not _commit(before):
+		return false
+	active_session=0
+	return true
