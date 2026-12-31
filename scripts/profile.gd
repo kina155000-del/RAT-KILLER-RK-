@@ -1,9 +1,9 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
-var coins: int = 0
+var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
@@ -24,7 +24,7 @@ func _ready() -> void:
 	load_profile()
 
 func _defaults() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":0,"total_kills":0,"matches":0,"wins":0,
+	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0}
@@ -33,6 +33,12 @@ func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUN
 	if not (value is float or value is int) or not is_finite(float(value)):
 		return fallback
 	return int(clampf(float(value),float(lower),float(upper)))
+
+# Monetary units are exact halves (binary floating point represents 0.5 exactly).
+func _half(value: float) -> float:
+	if not is_finite(value):
+		return 0.0
+	return floorf(clampf(value,0.0,float(MAX_COUNTER))*2.0)*0.5
 
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
@@ -80,7 +86,8 @@ func _read_candidate(path: String) -> Dictionary:
 	if not (raw.coins is int or raw.coins is float) or not is_finite(float(raw.coins)) or not raw.weapons is Dictionary or not raw.suits is Array:
 		return {"status":"invalid"}
 	var data:=_defaults()
-	for name in ["coins","total_kills","matches","wins"]:
+	data.coins=_half(float(raw.coins))
+	for name in ["total_kills","matches","wins"]:
 		data[name]=_whole(raw.get(name,0),0)
 	data.wins=mini(data.wins,data.matches)
 	var loaded: Variant=raw.get("weapons",{})
@@ -264,11 +271,11 @@ func begin_mission() -> int:
 	active_session=last_settled_session+1
 	return active_session
 
-func settle(earned: int, kills: int, success: bool, session_id: int) -> bool:
+func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
 		return false
 	var before:=_snapshot()
-	coins=mini(MAX_COUNTER,coins+clampi(earned,0,MAX_COUNTER))
+	coins=minf(float(MAX_COUNTER),coins+_half(earned))
 	total_kills=mini(MAX_COUNTER,total_kills+clampi(kills,0,MAX_COUNTER))
 	matches=mini(MAX_COUNTER,matches+1)
 	wins=mini(matches,wins+int(success))

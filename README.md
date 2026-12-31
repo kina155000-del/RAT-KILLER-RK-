@@ -27,14 +27,15 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 
 | Especie | Monedas |
 | --- | ---: |
+| Ratón | 0,5 |
 | Común | 1 |
-| Veloz | 5 |
-| Mutante | 30 |
-| Radiactiva | 50 |
-| Tanque | 75 |
+| Veloz | 2 |
+| Mutante | 5 |
+| Radiactiva | 10 |
+| Tanque | 20 |
 | Dorada | 500 |
 
-**Únicamente las ratas doradas activan multiplicadores de monedas.** En v0.1, una dorada otorga 500 monedas base y activa ×2 durante 30 s sobre las siguientes bajas no doradas. Una dorada posterior reinicia la duración; no se apilan. Su probabilidad inicial es 0,2% por aparición, ajustable. No hay multiplicadores por dificultad, traje, arma o modo.
+**Únicamente las ratas doradas activan multiplicadores de monedas.** En v0.1, una dorada otorga 500 monedas base y activa ×2 durante 30 s sobre las siguientes bajas no doradas. Una dorada posterior reinicia la duración; no se apilan. Su probabilidad inicial es 0,05% por aparición, ajustable. No hay multiplicadores por dificultad, traje, arma o modo. El ratón ocupa el 25 % de las tiradas restantes tras descartar doradas, mutantes y veloces; las ratas son aproximadamente un 25–28 % más pequeñas.
 
 ### Progresión más exigente (v0.2)
 
@@ -46,7 +47,7 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 | Traje reforzado | 180 | 900 |
 | Traje élite | 650 | 5.000 |
 
-Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(nivel actual - 1))`. La primera cuesta 50 para la escoba, 100 para la pistola y 350 para la escopeta. Cada aumento de nivel cuesta aproximadamente un 65 % más que el anterior; máximo nivel 10, sin cambios a las estadísticas de combate. Los precios solamente afectan compras/mejoras futuras: saldo, niveles y equipos ya adquiridos se conservan. Las seis recompensas base y el bono exclusivo de la dorada permanecen exactamente iguales. Balance provisional sujeto a pruebas de partidas reales.
+Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(nivel actual - 1))`. La primera cuesta 50 para la escoba, 100 para la pistola y 350 para la escopeta. Cada aumento de nivel cuesta aproximadamente un 65 % más que el anterior; máximo nivel 10, sin cambios a las estadísticas de combate. Los precios solamente afectan compras/mejoras futuras: saldo, niveles y equipos ya adquiridos se conservan. Las recompensas anteriores se han actualizado según el nuevo balance, sin cambiar el bono exclusivo de la dorada. Los saldos admiten medias monedas en el esquema 3 (migra perfiles anteriores). Balance provisional sujeto a pruebas de partidas reales.
 
 ## La casa — balance de v0.1
 
@@ -73,16 +74,19 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 | Recargar | R | X | Recargar |
 | Correr | Shift | LT | — |
 | Pausa | Esc | Start/B | Pausa |
-| Interruptor de luz cercano | E | Y | Botón contextual |
+| Interactuar con puerta o interruptor cercano | E | Y | Botón contextual |
+
+La casa tiene seis puertas funcionales y un vestíbulo separado por una pared transversal: la entrada empieza cerrada y el resto abiertas. Mira una puerta a corta distancia y usa el control contextual para abrirla/cerrarla.
 
 ## Estructura modular
 
 - `scripts/rules.gd`: especies, dificultad, economía y armas.
 - `scripts/profile.gd`: perfil persistente, compras y mejoras.
-- `scripts/house.gd`: geometría y colisiones del mapa, circuitos de luz, interruptores y neblina de distancia.
+- `scripts/house.gd`: geometría y colisiones del mapa, circuitos de luz, interruptores, vestíbulo con pared central y neblina de distancia.
+- `scripts/door.gd`: seis puertas con bisagras, colisión y detención temporal si hay un personaje en el recorrido.
 - `scripts/house_decor.gd`: mobiliario y exterior originales, geometría estática agrupada por área/material (MultiMesh), sin colisiones adicionales.
 - `scripts/visuals.gd`: instanciación de los modelos GLB y color del traje equipado; armas de prototipo procedurales.
-- `assets/characters/`: modelos GLB originales de RK (1 exterminador, 6 especies, 6 variantes ligeras).
+- `assets/characters/`: modelos GLB originales de RK (1 exterminador, 7 especies, 7 variantes ligeras).
 - `tools/art/build_rk_characters.py`: fuente reproducible en Blender 4.3.2, solo necesaria para regenerar el arte, no para ejecutar ni exportar el juego.
 - `scripts/rat.gd`: IA y animación de ratas.
 - `scripts/player.gd`: movimiento, puntería y combate.
@@ -106,7 +110,7 @@ No ejecutar la escena de pruebas sobre un perfil real: crea compras y monedas de
 
 La arquitectura usa Godot 4 Compatibility para facilitar Windows, Linux, Android y dispositivos Android TV/Google TV/Fire TV. Los controles están implementados en el código, pero todavía no se han probado los controles ni los instaladores/APK en dispositivos físicos.
 
-El prototipo ya incluye modelos 3D originales creados en Blender para el exterminador y las seis ratas, con mallas ligeras y articulaciones por pivotes; todavía falta aprobación artística final, rig esquelético avanzado y validación visual en dispositivos. Aún faltan explosivos, francotiradores, efectos de audio, navegación IA avanzada, destructibilidad, más mapas, calidad gráfica final y pruebas multiplataforma en hardware real. No se ha medido el rendimiento gráfico en hardware real; las pruebas realizadas son headless.
+El prototipo ya incluye modelos 3D originales creados en Blender para el exterminador y los siete roedores, con mallas ligeras y articulaciones por pivotes; todavía falta aprobación artística final, rig esquelético avanzado y validación visual en dispositivos. Aún faltan explosivos, francotiradores, efectos de audio, navegación IA avanzada, destructibilidad, más mapas, calidad gráfica final y pruebas multiplataforma en hardware real. No se ha medido el rendimiento gráfico en hardware real; las pruebas realizadas son headless.
 
 ## Compilación automática
 

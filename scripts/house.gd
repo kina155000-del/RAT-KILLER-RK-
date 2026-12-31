@@ -7,6 +7,7 @@ var lighting: DirectionalLight3D
 var environment_node: WorldEnvironment
 var room_lights: Dictionary = {}
 var switches: Dictionary = {}
+var doors: Dictionary = {}
 var light_prompt: Button
 var current_switch := ""
 var pending_light_toggle := false
@@ -72,12 +73,17 @@ func build(lobby: bool, quality: int) -> void:
 	window_wall(-9,-1,-5.6,wall); window_wall(1,9,5.6,wall)
 	wall_x(-9,5,-6,wall); wall_x(7,9,-6,wall)
 	wall_z(-6,6,-9,wall); wall_z(-6,6,9,wall)
-	wall_z(-6,-3,0,interior); wall_z(-1,2,0,interior); wall_z(4,6,0,interior)
+	wall_z(-6,-3,0,interior); wall_z(-1,2,0,interior); wall_z(3.8,4.25,0,interior)
+	# Transverse vestibule wall: entering the house now requires turning left or right.
+	wall_x(-1.35,1.35,4.25,interior)
 	wall_x(-9,-6,0,interior); wall_x(-4,0,0,interior)
 	wall_x(0,3,0,interior); wall_x(5,9,0,interior)
-	for x in [-1.05,1.05]:
-		box(Vector3(x,1.26,6.0),Vector3(0.12,2.52,0.37),trim,false,false)
-	box(Vector3(0,2.58,6),Vector3(2.2,0.20,0.36),trim,false,false)
+	add_door("entrada","entrada",Vector3(0,0,6),2.0,0.0,-1.0,false,trim)
+	add_door("patio","patio",Vector3(6,0,-6),2.0,0.0,1.0,true,trim)
+	add_door("dormitorio","dormitorio",Vector3(-5,0,0),2.0,0.0,1.0,true,trim)
+	add_door("servicio","servicio",Vector3(4,0,0),2.0,0.0,1.0,true,trim)
+	add_door("trasera","pasillo trasero",Vector3(0,0,-2),2.0,-PI/2,1.0,true,trim)
+	add_door("interior","sala y cocina",Vector3(0,0,2.9),1.8,-PI/2,1.0,true,trim)
 	for x in [-9.0,9.0]:
 		box(Vector3(x,3.08,0),Vector3(0.30,0.2,12.4),trim,false,false)
 	for z in [-6.0,6.0]:
@@ -131,8 +137,8 @@ func build(lobby: bool, quality: int) -> void:
 		RKVisuals.shape(self,"sphere",p+Vector3(0,2.75,0),Vector3(3,2.6,3),Color(0.28,0.43,0.25))
 		box(p+Vector3(0,0.6,0),Vector3(0.55,1.2,0.55),wood,true)
 	# Each independent circuit has a physical switch and emissive fixture.
-	add_room_light("sala","Sala",Vector3(-4.5,2.98,3),Vector3(-1.45,1.35,5.84),Vector3(0,0,-1))
-	add_room_light("cocina","Cocina",Vector3(4.5,2.98,3),Vector3(1.45,1.35,5.84),Vector3(0,0,-1))
+	add_room_light("sala","Sala",Vector3(-4.5,2.98,3),Vector3(-1.8,1.35,5.84),Vector3(0,0,-1))
+	add_room_light("cocina","Cocina",Vector3(4.5,2.98,3),Vector3(1.8,1.35,5.84),Vector3(0,0,-1))
 	add_room_light("dormitorio","Dormitorio",Vector3(-4.5,2.98,-3),Vector3(-3.65,1.35,-0.16),Vector3(0,0,-1))
 	add_room_light("servicio","Servicio",Vector3(4.5,2.98,-3),Vector3(2.65,1.35,-0.16),Vector3(0,0,-1))
 	add_porch_light()
@@ -142,6 +148,17 @@ func build(lobby: bool, quality: int) -> void:
 	else:
 		set_physics_process(false)
 		set_process(false)
+
+func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,swing: float,opened: bool,trim: Color) -> void:
+	var frame_basis:=Basis(Vector3.UP,yaw)
+	for side in [-1,1]:
+		box(center+frame_basis*Vector3(side*(width/2+0.035),1.22,0),Vector3(0.10,2.44,0.34),trim,false,false,Vector3(0,yaw,0))
+	box(center+Vector3(0,2.50,0),Vector3(width+0.17,0.16,0.34),trim,false,false,Vector3(0,yaw,0))
+	box(center+Vector3(0,2.81,0),Vector3(width,0.46,0.23),Color(0.62,0.65,0.60),false,false,Vector3(0,yaw,0))
+	var door:=RKDoor.new()
+	add_child(door)
+	door.setup(id,title,center,width,yaw,swing,opened)
+	doors[id]=door
 
 func box(pos: Vector3, size: Vector3, color: Color, collision: bool, obstacle: bool = true, rotation_value: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var m := RKVisuals.shape(self,"box",pos,size,color,rotation_value)
@@ -315,6 +332,16 @@ func nearby_switch(camera: Camera3D) -> String:
 		chosen=id
 	return chosen
 
+func nearby_interactable(camera: Camera3D) -> String:
+	if not is_instance_valid(camera):
+		return ""
+	var start:=camera.global_position
+	var query:=PhysicsRayQueryParameters3D.create(start,start-camera.global_basis.z*SWITCH_REACH,1)
+	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and hit.collider is RKDoor:
+		return "door:"+hit.collider.door_id
+	return nearby_switch(camera)
+
 func accepts_light_touch(at: Vector2) -> bool:
 	return is_instance_valid(light_prompt) and light_prompt.visible and is_instance_valid(resident) and resident.touch_enabled and light_prompt.get_global_rect().has_point(at)
 
@@ -326,8 +353,12 @@ func toggle_nearby_light() -> void:
 	var p := find_resident()
 	if not is_instance_valid(p) or not p.enabled or not can_process():
 		return
-	var id := nearby_switch(p.camera)
-	if id!="":
+	var id := nearby_interactable(p.camera)
+	if id.begins_with("door:"):
+		var door: RKDoor=doors[id.trim_prefix("door:")]
+		door.toggle()
+		update_light_prompt(id)
+	elif id!="":
 		set_room_light(id,not room_lights[id].on)
 		update_light_prompt(id)
 
@@ -336,21 +367,27 @@ func update_light_prompt(id: String) -> void:
 	if id=="":
 		light_prompt.hide()
 		return
-	var data: Dictionary=room_lights[id]
 	var touch := is_instance_valid(resident) and resident.touch_enabled
 	var control := "Toca" if touch else ("Y" if not Input.get_connected_joypads().is_empty() else "E")
-	light_prompt.text="%s · %s luz de %s" % [control,"Apagar" if data.on else "Prender",data.title.to_lower()]
+	if id.begins_with("door:"):
+		var door: RKDoor=doors[id.trim_prefix("door:")]
+		light_prompt.text="%s · %s puerta de %s" % [control,"Cerrar" if door.target_open else "Abrir",door.title]
+	else:
+		var data: Dictionary=room_lights[id]
+		light_prompt.text="%s · %s luz de %s" % [control,"Apagar" if data.on else "Prender",data.title.to_lower()]
 	light_prompt.mouse_filter=Control.MOUSE_FILTER_STOP if touch else Control.MOUSE_FILTER_IGNORE
 	light_prompt.show()
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if is_lobby:
 		return
+	for door in doors.values():
+		door.update_motion(delta)
 	var p := find_resident()
 	if not is_instance_valid(p) or not p.enabled:
 		update_light_prompt("")
 		return
-	update_light_prompt(nearby_switch(p.camera))
+	update_light_prompt(nearby_interactable(p.camera))
 	if pending_light_toggle or Input.is_action_just_pressed(LIGHT_ACTION):
 		pending_light_toggle=false
 		toggle_nearby_light()
@@ -384,6 +421,9 @@ func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 		return false
 	for r in blocked:
 		if r.grow(radius).has_point(Vector2(p.x,p.z)):
+			return false
+	for door in doors.values():
+		if door.blocks_point(p,radius):
 			return false
 	return true
 

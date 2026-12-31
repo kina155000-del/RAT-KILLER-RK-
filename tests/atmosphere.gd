@@ -65,7 +65,7 @@ func run() -> void:
 	var player: RKPlayer=game.player
 	for rat in get_tree().get_nodes_in_group("rats"):
 		rat.set_physics_process(false)
-	check(stage.blocked.size()==33 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-7.5,0,4.6)) and not stage.clear_at(Vector3(0,0,14)),"house footprints and playable boundary unchanged")
+	check(stage.blocked.size()==34 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-7.5,0,4.6)) and not stage.clear_at(Vector3(0,0,14)),"updated house footprints and playable boundary")
 	var all_on:=true
 	for id in stage.room_lights:
 		all_on=all_on and stage.room_lights[id].on and stage.room_lights[id].lights[0].visible

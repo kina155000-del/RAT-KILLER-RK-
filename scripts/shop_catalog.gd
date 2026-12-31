@@ -333,7 +333,7 @@ func _refresh() -> void:
 		cards[i].add_theme_stylebox_override("normal",frame)
 	var item:=entries[selected_index];var item_data:=_entry_data(item)
 	var owned:=_owned(item);var equipped:=_equipped(item)
-	balance.text="%d MONEDAS" % Profile.coins
+	balance.text="%s MONEDAS" % RKRules.money(Profile.coins)
 	code.text=("%02d / " % (selected_index+1))+("ARMA RK" if item.kind=="weapon" else "VESTUARIO RK")
 	title.text=item_data.name
 	ownership.text="EQUIPADO" if equipped else ("EN INVENTARIO" if owned else "DISPONIBLE")
@@ -362,9 +362,9 @@ func _refresh() -> void:
 	if Profile.write_blocked:
 		notice.text="Guardado local no disponible."
 	elif not owned and Profile.coins<item_data.price:
-		notice.text="Te faltan %d monedas." % (item_data.price-Profile.coins)
+		notice.text="Te faltan %s monedas." % RKRules.money(item_data.price-Profile.coins)
 	elif upgrade_action.visible and displayed_level<RKRules.MAX_WEAPON_LEVEL and Profile.coins<upgrade_cost:
-		notice.text="Te faltan %d monedas para mejorar." % (upgrade_cost-Profile.coins)
+		notice.text="Te faltan %s monedas para mejorar." % RKRules.money(upgrade_cost-Profile.coins)
 	elif not Profile.save_error.is_empty():
 		notice.text=Profile.save_error
 	else:

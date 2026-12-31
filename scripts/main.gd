@@ -18,7 +18,7 @@ var duration := 180
 var rng := RandomNumberGenerator.new()
 var active_rats := 0
 var kills := 0
-var earned := 0
+var earned := 0.0
 var remaining_time := 0.0
 var gold_time := 0.0
 var respawn_queue := 0
@@ -206,7 +206,7 @@ func header(parent: Control) -> void:
 	label(names,"RAT KILLER",25)
 	label(names,"División de exterminio · v0.1",14,MUTED)
 	var wallet := vbox(row,0)
-	var c := label(wallet,"%s MONEDAS" % Profile.coins,23,GOLD)
+	var c := label(wallet,"%s MONEDAS" % RKRules.money(Profile.coins),23,GOLD)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stat := label(wallet,"%s bajas totales" % Profile.total_kills,14,MUTED)
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -304,14 +304,14 @@ func show_match_setup() -> void:
 	if mode == 0:
 		label(list,"Duración",18,MUTED)
 		options(list,["3 minutos","5 minutos","10 minutos"],[180,300,600].find(duration),func(i: int): duration=[180,300,600][i]; show_match_setup())
-		description = "Extermina tantas ratas como puedas. Reaparecen hasta que se agote el tiempo."
+		description = "Extermina tantos roedores como puedas. Reaparecen hasta que se agote el tiempo."
 	elif mode == 1:
-		description = "Elimina %s ratas para completar el contrato." % RKRules.target(difficulty,mode)
+		description = "Elimina %s roedores para completar el contrato." % RKRules.target(difficulty,mode)
 	else:
-		description = "Elimina las %s ratas. No reaparecen." % d.population
+		description = "Elimina los %s roedores. No reaparecen." % d.population
 	var detail := label(list,description,20)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"%s ratas iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
+	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	button(list,"INICIAR MISIÓN",start_match,true)
 	focus_menu(list)
@@ -372,7 +372,7 @@ func show_shop() -> void:
 
 func show_stats() -> void:
 	var list := page("ESTADÍSTICAS","Tu historial local de exterminador.")
-	for pair in [["Monedas disponibles",Profile.coins],["Ratas eliminadas",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
+	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
 		var row := item_row(list,pair[0],str(pair[1]))
 		row.custom_minimum_size.y = 55
 	label(list,"Recompensa base: Común 1 · Veloz 5 · Mutante 30 · Radiactiva 50 · Tanque 75 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -431,7 +431,7 @@ func start_match() -> void:
 	player.weapon_changed.connect(update_hud)
 	settled=false
 	kills=0
-	earned=0
+	earned=0.0
 	gold_time=0
 	active_rats=0
 	respawn_queue=0
@@ -468,7 +468,7 @@ func on_rat_eliminated(rat: RKRat) -> void:
 	kills+=1
 	var reward := RKRules.reward_for(rat.species,gold_time>0)
 	earned+=reward
-	status_line="+%s  ·  %s" % [reward,rat.data.name]
+	status_line="+%s  ·  %s" % [RKRules.money(reward),rat.data.name]
 	status_time=1.8
 	if rat.species=="gold":
 		gold_time=RKRules.GOLD_DURATION
@@ -563,8 +563,8 @@ func update_hud() -> void:
 		1:
 			hud_info.text="%d / %d bajas" % [kills,RKRules.target(difficulty,mode)]
 		2:
-			hud_info.text="%d ratas restantes" % active_rats
-	hud_coins.text=str(earned)
+			hud_info.text="%d roedores restantes" % active_rats
+	hud_coins.text=RKRules.money(earned)
 	hud_gold.text="BONO DORADO ×2  ·  %ds" % ceili(gold_time) if gold_time>0 else ""
 	hud_health_label.text="SALUD  %d / %d" % [player.hp,player.max_hp]
 	hud_health.value=player.hp
@@ -618,10 +618,10 @@ func finish_match(success: bool, reason: String) -> void:
 	header(r)
 	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
 	label(p,reason,30,GOLD)
-	label(p,"Ratas eliminadas: %d" % kills,23)
-	label(p,"Monedas obtenidas: +%d" % earned,26,GOLD)
+	label(p,"Roedores eliminados: %d" % kills,23)
+	label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if settled:
-		label(p,"Saldo guardado: %d" % Profile.coins,18,MUTED)
+		label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
 		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
 		button(p,"REPETIR MISIÓN",start_match)
 	else:

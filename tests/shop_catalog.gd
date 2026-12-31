@@ -101,7 +101,7 @@ func run() -> void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1" or not OS.get_environment("XDG_DATA_HOME").contains("rk_catalog_qa"):
 		get_tree().quit(2)
 		return
-	var initial_coins:=100000
+	var initial_coins:=100000.5
 	var pistol_cost: int=RKRules.WEAPONS.pistol.price
 	var shotgun_cost: int=RKRules.WEAPONS.shotgun.price
 	var reinforced_cost: int=RKRules.SUITS.reinforced.price
@@ -159,7 +159,7 @@ func run() -> void:
 	await pad(JOY_BUTTON_A)
 	expected_balance-=upgrade_cost
 	check(Profile.weapons.broom==2 and Profile.coins==expected_balance and catalog.stats.text.contains(str(RKRules.weapon_stats("broom",2).damage)),"actual broom upgrade exact cost and live damage")
-	check(catalog.balance.text==("%d MONEDAS" % expected_balance),"header wallet updates on upgrade")
+	check(catalog.balance.text==("%s MONEDAS" % RKRules.money(expected_balance)),"header wallet updates on upgrade")
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	await axis(JOY_AXIS_LEFT_Y,0.85)
 	await axis(JOY_AXIS_LEFT_Y,0.0)
@@ -217,9 +217,9 @@ func run() -> void:
 	check(catalog.selected_index==5 and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite exact model and price")
 	check(catalog.scroll.scroll_vertical>0,"TV focus scroll follows last card")
 	check(catalog.turntable.get_child_count()==1,"only one preview model after six products")
-	Profile.coins=10
+	Profile.coins=elite_cost-0.5
 	catalog._refresh()
-	check(catalog.action.disabled and catalog.notice.text.contains(str(elite_cost-10)),"true insufficient suit funds shown")
+	check(catalog.action.disabled and catalog.notice.text.contains("0,5"),"true insufficient suit funds shown")
 	var preview_id:=catalog.preview.get_instance_id()
 	await pad(JOY_BUTTON_B)
 	await tick(6)

@@ -10,15 +10,17 @@ const DIFFICULTIES = [
 ]
 const MODES = ["Contrarreloj", "Contrato", "Exterminio total"]
 const SPECIES = {
-	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":1.0,"color":Color(0.43,0.38,0.31),"damage":0},
-	"fast":{"name":"Veloz","reward":5,"hp":20,"speed":4.4,"size":0.8,"color":Color(0.19,0.20,0.25),"damage":0},
-	"mutant":{"name":"Mutante","reward":30,"hp":110,"speed":2.5,"size":1.6,"color":Color(0.46,0.23,0.37),"damage":9},
-	"radio":{"name":"Radiactiva","reward":50,"hp":95,"speed":2.8,"size":1.4,"color":Color(0.40,0.75,0.14),"damage":13},
-	"tank":{"name":"Tanque","reward":75,"hp":210,"speed":1.7,"size":2.1,"color":Color(0.22,0.32,0.36),"damage":18},
-	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.9,"color":Color(1.0,0.72,0.12),"damage":0}
+	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37,"color":Color(0.64,0.59,0.54),"damage":0},
+	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":0.72,"color":Color(0.43,0.38,0.31),"damage":0},
+	"fast":{"name":"Veloz","reward":2,"hp":20,"speed":4.4,"size":0.60,"color":Color(0.19,0.20,0.25),"damage":0},
+	"mutant":{"name":"Mutante","reward":5,"hp":110,"speed":2.5,"size":1.16,"color":Color(0.46,0.23,0.37),"damage":9},
+	"radio":{"name":"Radiactiva","reward":10,"hp":95,"speed":2.8,"size":1.02,"color":Color(0.40,0.75,0.14),"damage":13},
+	"tank":{"name":"Tanque","reward":20,"hp":210,"speed":1.7,"size":1.52,"color":Color(0.22,0.32,0.36),"damage":18},
+	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.65,"color":Color(1.0,0.72,0.12),"damage":0}
 }
 # Only gold can grant a multiplier. The gold kill itself always pays its base 500.
-const GOLD_CHANCE = 0.002
+const GOLD_CHANCE = 0.0005
+const MOUSE_CHANCE = 0.25
 const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
@@ -62,12 +64,17 @@ static func roll_species(difficulty: int, rng: RandomNumberGenerator) -> String:
 		if difficulty >= 2 and n < 0.48:
 			return "radio"
 		return "mutant"
-	return "fast" if rng.randf() < 0.12 + difficulty * 0.035 else "common"
+	if rng.randf() < 0.12 + difficulty * 0.035:
+		return "fast"
+	return "mouse" if rng.randf() < MOUSE_CHANCE else "common"
 
 static func target(difficulty: int, mode: int) -> int:
 	var count: int = DIFFICULTIES[difficulty].population
 	return roundi(count * 0.75) if mode == 1 else count
 
-static func reward_for(id: String, multiplier_active: bool) -> int:
-	var base: int = SPECIES[id].reward
+static func reward_for(id: String, multiplier_active: bool) -> float:
+	var base: float = SPECIES[id].reward
 	return base * GOLD_MULTIPLIER if multiplier_active and id != "gold" else base
+
+static func money(amount: float) -> String:
+	return ("%.1f" % amount).trim_suffix(".0").replace(".",",")

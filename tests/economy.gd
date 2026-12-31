@@ -68,7 +68,7 @@ func run() -> void:
 	check(Profile.load_profile() and Profile.coins==12000 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
 	check(Profile.weapons=={"broom":2,"pistol":4} and Profile.suits==["basic","reinforced"],"owned inventory normalized, unknowns rejected")
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
-	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==2,"migration writes schema 2")
+	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==3,"migration writes schema 3")
 	check(FileAccess.file_exists(PATH+".bak"),"previous valid copy retained")
 	check(not Profile.buy_weapon("pistol") and not Profile.buy_suit("reinforced") and not Profile.buy_weapon("fake"),"existing and unknown purchases rejected")
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")
@@ -145,16 +145,18 @@ func run() -> void:
 	gold.hit(9999)
 	check(game.earned==501 and game.gold_time==RKRules.GOLD_DURATION,"gold gives exactly 500 and activates")
 	rat(game,"fast").hit(9999)
-	check(game.earned==511,"fast base 5 doubled only by active gold")
+	check(game.earned==505,"fast base 2 doubled only by active gold")
 	game.gold_time=5
 	rat(game,"gold").hit(9999)
 	rat(game,"tank").hit(9999)
-	check(game.earned==1161 and game.gold_time==RKRules.GOLD_DURATION,"second gold pays 500, resets not stacks")
+	check(game.earned==1045 and game.gold_time==RKRules.GOLD_DURATION,"second gold pays 500, resets not stacks")
 	game.gold_time=0.01
 	game._process(0.02)
 	rat(game,"radio").hit(9999)
-	check(game.earned==1211 and game.gold_time==0,"bonus expiry, base 50")
-	var mission_earned: int=game.earned
+	check(game.earned==1055 and game.gold_time==0,"bonus expiry, base 10")
+	rat(game,"mouse").hit(9999)
+	check(game.earned==1055.5,"mouse earns exactly half a coin")
+	var mission_earned: float=game.earned
 	var mission_kills: int=game.kills
 	before=Profile.coins
 	var matches_before: int=Profile.matches
@@ -194,10 +196,10 @@ func run() -> void:
 		game.difficulty=difficulty
 		game.mode=0
 		game.start_match()
-		var expected: int=0
-		for id in ["common","fast","mutant","radio","tank","gold"]:
+		var expected: float=0.0
+		for id in ["mouse","common","fast","mutant","radio","tank","gold"]:
 			rat(game,id).hit(9999)
-			expected+=int(RKRules.SPECIES[id].reward)
+			expected+=float(RKRules.SPECIES[id].reward)
 			check(game.earned==expected,"difficulty "+str(difficulty)+": base "+id)
 		game.finish_match(false,"test")
 	# Actual WM close (playing and paused variants are exercised in separate

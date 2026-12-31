@@ -118,11 +118,12 @@ Evitar que el ambiente realista exija un hardware incompatible con móvil/TV.
 =============================================================================
 
 RECOMPENSAS BASE OFICIALES — NO CAMBIAR SIN AUTORIZACIÓN
+  mouse   | Ratón       | 0,5 monedas
   common  | Común       | 1 moneda
-  fast    | Veloz       | 5 monedas
-  mutant  | Mutante     | 30 monedas
-  radio   | Radiactiva  | 50 monedas
-  tank    | Tanque      | 75 monedas
+  fast    | Veloz       | 2 monedas
+  mutant  | Mutante     | 5 monedas
+  radio   | Radiactiva  | 10 monedas
+  tank    | Tanque      | 20 monedas
   gold    | Dorada      | 500 monedas
 
 REGLA INVIOLABLE DE ECONOMÍA
@@ -134,7 +135,7 @@ rentables por mayor cantidad de ratas y frecuencia de especies valiosas,
 no mediante un multiplicador aplicado a su recompensa.
 
 Implementación provisional vigente en v0.1:
-- Tirada dorada: 0,2% por aparecer.
+- Tirada dorada: 0,05% por aparecer.
 - Al eliminar una dorada, se abonan sus 500 monedas base, incluso si hay un
   bono activo. Activa x2 durante 30 segundos sobre las siguientes bajas
   NO doradas. Otra dorada reinicia la duración; no se apilan bonos.
@@ -296,7 +297,7 @@ PROGRESIÓN (P1)
   pistola 250, escopeta 1500, traje reforzado 900, élite 5000.
   Escoba y traje básicos siguen gratuitos. Mejora: redondear((50 +
   0,20 * precio base) * 1,65^(nivel actual - 1)), hasta nivel 10.
-  No afecta saldos, inventarios, niveles ya adquiridos ni los pagos de ratas.
+  No afecta saldos, inventarios, niveles ya adquiridos ni cambia el bono dorado. El balance de pagos se actualizó posteriormente.
 - Armas con niveles propios, daño/cadencia/precisión/capacidad/recarga según tipo.
   La fórmula debe ser configurable y acotada. Mejorar una escoba debe aportar
   utilidad sin hacer obsoletos los restantes tipos.
@@ -399,13 +400,14 @@ TRAJES Y EQUIPO
 07. RATAS, INTELIGENCIA ARTIFICIAL Y JEFES
 =============================================================================
 
-LAS SEIS ESPECIES BASE
+LOS SIETE ROEDORES BASE
+Ratón: 0,5 moneda. Pequeño, rápido y con malla propia; cuenta para todos los modos.
 Común: 1 moneda. Frecuente, huye, busca cobertura, resistencia baja.
-Veloz: 5. Menor tamaño, más rápida, cambios de dirección, escapa.
-Mutante: 30. Mayor salud; detecta y persigue, ataques telegrafiados.
-Radiactiva: 50. Rasgos verdes/luminosos y conducta peligrosa; efecto de zona
+Veloz: 2. Menor tamaño, más rápida, cambios de dirección, escapa.
+Mutante: 5. Mayor salud; detecta y persigue, ataques telegrafiados.
+Radiactiva: 10. Rasgos verdes/luminosos y conducta peligrosa; efecto de zona
   propuesto, claramente indicado, no atraviesa paredes sin regla.
-Tanque: 75. Grande, resistente, lenta, golpes fuertes y pausas de recuperación.
+Tanque: 20. Grande, resistente, lenta, golpes fuertes y pausas de recuperación.
 Dorada: 500; rara, brillo/sonido reconocibles, huye; única fuente de bono.
 
 IA POR ESTADOS (P1)
@@ -605,7 +607,7 @@ CONFIGURACIÓN / ACCESIBILIDAD
 
 MODELOS Y ARTE (P1)
 - Sustituir gradualmente primitivas de prototipo por modelos 3D originales
-  coherentes con RK, empezando por exterminador, escoba, armas y seis ratas.
+  coherentes con RK, empezando por exterminador, escoba, armas y siete roedores.
 - Modelos GLB/glTF u otro formato compatible con Godot; escalas, pivotes,
   origen, huesos, colisiones simples y anclajes documentados.
 - Cada modelo debe incluir LOD o alternativa ligera; conservar legibilidad
@@ -857,7 +859,7 @@ si algún dispositivo no se ha probado, dejarlo explícito. No ocultar run falli
 FASE 2 — CALIDAD DEL NÚCLEO Y MODELOS (v0.2.x) | P1
 Objetivo: una casa divertida, reconocible y con combates que se sientan bien.
 [ ] Diseñar visual de avatar/trajes originales, manos/arma FPS y lobby.
-[ ] Mejorar seis modelos de ratas, rig, cola, movimiento y hitboxes.
+[ ] Mejorar siete modelos de roedores, rig, cola, movimiento y hitboxes.
 [ ] Corregir caminata, animaciones de ataque/recarga/impacto y feedback.
 [ ] Implementar primer módulo de daño visual/ragdoll con opciones de violencia.
 [ ] Añadir primera trampa funcional, bate u otra herramienta básica;
@@ -1090,9 +1092,9 @@ Una tarea puede marcarse [HECHO] cuando:
 - Cambios, limitaciones, commit y seguimiento documentados.
 
 MATRIZ MÍNIMA DE REGRESIÓN DE ECONOMÍA
-  Común sin bono = 1; Veloz = 5; Mutante = 30; Radiactiva = 50;
-  Tanque = 75; Dorada = 500.
-  Con bono vigente v0.1 (x2): 2, 10, 60, 100, 150 respectivamente;
+  Ratón = 0,5; Común = 1; Veloz = 2; Mutante = 5; Radiactiva = 10;
+  Tanque = 20; Dorada = 500.
+  Con bono vigente v0.1 (x2): 1, 2, 4, 10, 20, 40 respectivamente;
   dorada sigue 500 y reinicia temporizador; no acumula x4/x8.
   Cambiar dificultad sin dorada: mismos valores base.
   Pausar/terminar/abandonar: resultados consistentes; sin duplicar saldo.
@@ -1165,10 +1167,10 @@ REGISTRO DE DECISIONES (inicial)
   D-001 | CONFIRMADA | RK, 3D, lobby con exterminador/traje/arma y mapa.
   D-002 | CONFIRMADA | Progresión gradual, compra y mejora de equipo.
   D-003 | CONFIRMADA | La casa, cinco dificultades, tres modos.
-  D-004 | CONFIRMADA | Común 1, Veloz 5, Mutante 30, Radiactiva 50,
-                       Tanque 75 y Dorada 500 monedas.
+  D-004 | CONFIRMADA | Ratón 0,5, Común 1, Veloz 2, Mutante 5,
+                       Radiactiva 10, Tanque 20 y Dorada 500 monedas.
   D-005 | CONFIRMADA | Única fuente de multiplicadores: rata dorada.
-  D-006 | PROVISIONAL | Dorada 0,2%, x2 30 s, bono de bajas posteriores
+  D-006 | PROVISIONAL | Dorada 0,05%, x2 30 s, bono de bajas posteriores
                         sin apilar; valores del prototipo.
   D-007 | PROVISIONAL | Poblaciones 20/40/70/120/200 y probabilidades
                         mutantes 0/5/15/30/50%; velocidades ajustables.
@@ -1263,3 +1265,11 @@ REGISTRO DE DESARROLLO - Corrección de compatibilidad Godot 4.4.1
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.
 =============================================================================
+
+ACTUALIZACIÓN DE BALANCE Y CASA (30/12/2026)
+- Perfil esquema 3: medias monedas exactas; conserva saldos/inventarios de esquemas 1 y 2.
+- Ratón con malla normal y lite; 25% de las tiradas ordinarias restantes.
+- Ratas aproximadamente 25–28% más pequeñas (malla y colisión).
+- Seis puertas interactivas con colisión y giro; E/Y/botón táctil compartido con luces.
+- Vestíbulo con pared transversal y dos caminos laterales. Puerta principal cerrada al inicio.
+- Las puertas se detienen ante un roedor o el jugador y reanudan al despejarse.

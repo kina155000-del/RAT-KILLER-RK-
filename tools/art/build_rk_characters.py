@@ -172,6 +172,7 @@ class Mesh:
         return obj
 
 RAT={
+ "mouse":dict(base="#887d6f",top="#594f48",belly="#ded1b9",nose="#b48990",ear="#c9979f",eye="#21171c",w=.84,h=.84,l=.82,tail=1.18),
  "common":dict(base="#6f5946",top="#352e2b",belly="#c4aa89",nose="#a87376",ear="#bc8586",eye="#201719",w=1.0,h=1.0,l=1.0,tail=1.0),
  "fast":dict(base="#444650",top="#1c202a",belly="#a5a2a1",nose="#916f86",ear="#ae869e",eye="#c6dfeb",w=.82,h=.87,l=1.06,tail=1.15),
  "mutant":dict(base="#73515e",top="#37293e",belly="#b88e97",nose="#935665",ear="#ae6c81",eye="#ff761e",w=1.13,h=1.08,l=.98,tail=.89),
@@ -244,6 +245,7 @@ def build_rat(species, lite=False, name=None):
         if not lite:head.el(p(side*(eyex+.038),.439,.313),(.008,.010,.009),col("#e8e4da"),6,5)
         ear_w=(.09 if species not in ("fast","tank") else .105 if species=="fast" else .061)
         ear_h=(.105 if species not in ("fast","tank") else .12 if species=="fast" else .071)
+        if species=="mouse": ear_w,ear_h=.14,.145
         head.ear(side,p(side*.145,.286,.402),(ear_w*s,ear_h*h),base,ear,10 if lite else 16)
         if not lite:
             # Three sparse whiskers per side. They are mesh tubes, not hair particles.
@@ -440,12 +442,12 @@ def preview(path):
     tint_fabric(hero)
     for i,species in enumerate(RAT):
         root=build_rat(species,name="Preview_"+species)
-        root.location=(.80-(i%3)*1.78,1.0-(i//3)*1.83,0)
+        root.location=(1.03-(i%4)*1.48,1.0-(i//4)*1.83,0)
         root.rotation_euler.z=math.radians(-55)
-        root.scale=(1.14,)*3
+        root.scale=((.84 if species=="mouse" else 1.05),)*3
         # label on its own small pedestal.
         bpy.ops.object.text_add(location=(root.location.x,root.location.y+.66,.025))
-        t=bpy.context.object;t.data.body={"common":"COMÚN","fast":"VELOZ","mutant":"MUTANTE","radio":"RADIACTIVA","tank":"TANQUE","gold":"DORADA"}[species];t.data.size=.165;t.data.align_x="CENTER"
+        t=bpy.context.object;t.data.body={"mouse":"RATÓN","common":"COMÚN","fast":"VELOZ","mutant":"MUTANTE","radio":"RADIACTIVA","tank":"TANQUE","gold":"DORADA"}[species];t.data.size=.165;t.data.align_x="CENTER"
         t.rotation_euler=(0,0,math.pi)
         tm=bpy.data.materials.new("Label_"+species);tm.diffuse_color=(.8,.86,.82,1)
         t.data.materials.append(tm)
@@ -478,16 +480,19 @@ def preview(path):
 def main():
     args=argparse.ArgumentParser()
     args.add_argument("--preview",type=Path)
+    args.add_argument("--only",choices=[*RAT,"exterminator"])
     args.add_argument("--preview-only",action="store_true")
     opts=args.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     if opts.preview_only:
         if not opts.preview: raise ValueError("--preview-only requires --preview")
         preview(opts.preview)
         return
-    reset()
-    hero=build_exterminator()
-    export(hero,"exterminator.glb")
+    if opts.only in (None,"exterminator"):
+        reset()
+        hero=build_exterminator()
+        export(hero,"exterminator.glb")
     for species in RAT:
+        if opts.only not in (None,species): continue
         for lite in (False,True):
             reset()
             r=build_rat(species,lite)

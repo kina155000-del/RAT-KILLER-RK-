@@ -55,13 +55,22 @@ func check_character_models() -> void:
 
 func run() -> void:
 	check_character_models()
-	var expected := [1,5,30,50,75,500]
-	var ids := ["common","fast","mutant","radio","tank","gold"]
+	var expected := [0.5,1,2,5,10,20,500]
+	var ids := ["mouse","common","fast","mutant","radio","tank","gold"]
 	for i in ids.size():
 		check(RKRules.reward_for(ids[i],false)==expected[i],"base reward "+ids[i])
 		check(RKRules.reward_for(ids[i],true)==(expected[i]*2 if ids[i]!="gold" else 500),"gold-only bonus "+ids[i])
 	var random := RandomNumberGenerator.new()
 	random.seed=99
+	var gold_count:=0
+	var mouse_count:=0
+	for i in 100000:
+		var rolled:=RKRules.roll_species(0,random)
+		gold_count+=int(rolled=="gold")
+		mouse_count+=int(rolled=="mouse")
+	check(RKRules.GOLD_CHANCE==0.0005 and gold_count>20 and gold_count<90,"gold chance 0.05 percent per spawn")
+	check(mouse_count>20000 and mouse_count<24000,"mice appear in ordinary population")
+	check(RKRules.SPECIES.mouse.size<RKRules.SPECIES.fast.size and RKRules.SPECIES.common.size==0.72,"small rodents have smaller gameplay scale")
 	var mutant_counts := []
 	for difficulty in 5:
 		var count := 0
@@ -135,13 +144,13 @@ func run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(game.state=="result" and game.active_rats==0,"extermination ends with no rats")
-	var balance: int = Profile.coins
+	var balance: float = Profile.coins
 	game.finish_match(true,"duplicate")
 	check(Profile.coins==balance,"settlement is idempotent")
 	check(Profile.buy_weapon("pistol"),"buy pistol")
 	check(Profile.upgrade_weapon("pistol") and Profile.weapons.pistol==2,"weapon upgrade")
 	Profile.save_profile()
-	var saved_coins: int = Profile.coins
+	var saved_coins: float = Profile.coins
 	Profile.coins=0
 	Profile.load_profile()
 	check(Profile.coins==saved_coins and Profile.weapons.pistol==2,"save and reload")
