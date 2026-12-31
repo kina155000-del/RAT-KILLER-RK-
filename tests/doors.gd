@@ -58,7 +58,7 @@ func run() -> void:
 		rat.position=Vector3(-11,0,-8)
 		rat.set_physics_process(false)
 	var front: RKDoor=stage.doors.entrada
-	check(stage.doors.size()==6 and not front.target_open,"six doors, entrance starts closed")
+	check(stage.doors.size()==7 and not front.target_open,"seven doors, entrance starts closed")
 	check(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule wall with two unobstructed routes")
 	check(not stage.clear_at(Vector3(0,0,6)) and p.ray(Vector3(0,1,7.5),Vector3(0,1,5.5)).get("collider")==front,"closed door blocks movement and attacks")
 	await aim(p,Vector3(0,1.4,6),Vector3(0,0,7.5))

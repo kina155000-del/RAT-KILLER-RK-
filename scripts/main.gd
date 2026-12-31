@@ -17,6 +17,7 @@ var departure_confirmed:=false
 var paused_state:="playing"
 var interact_control: Button
 var drop_control: Button
+var crouch_control: Button
 var hud_trap: Label
 var trap_control: Button
 var trap_next_control: Button
@@ -151,6 +152,7 @@ func reset_touch_controls() -> void:
 	trap_next_control = null
 	interact_control=null
 	drop_control=null
+	crouch_control=null
 	if is_instance_valid(player):
 		player.clear_touch()
 
@@ -440,8 +442,8 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · T deja bolsa · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · L3 deja bolsa · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja bolsa · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 deja bolsa · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
@@ -590,7 +592,7 @@ func _on_departed() -> void:
 func _physics_process(_delta: float) -> void:
 	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION):
 		interact()
-	if state=="playing" and Input.is_action_just_pressed("rk_drop_bag"):
+	if state=="playing" and player.action_ready("rk_drop_bag") and Input.is_action_just_pressed("rk_drop_bag"):
 		cleanup.drop()
 
 func spawn_rat() -> RKRat:
@@ -654,6 +656,7 @@ func build_hud() -> void:
 	pause_control=hud_ui.pause
 	interact_control=hud_ui.cargo_action
 	drop_control=hud_ui.drop_action
+	crouch_control=hud_ui.crouch
 	update_hud()
 
 func update_hud() -> void:
@@ -752,6 +755,9 @@ func _input(event: InputEvent) -> void:
 			elif is_instance_valid(drop_control) and drop_control.visible and drop_control.get_global_rect().has_point(event.position):
 				button_touches[event.index]=drop_control
 				cleanup.drop()
+			elif state=="playing" and is_instance_valid(crouch_control) and crouch_control.visible and crouch_control.get_global_rect().has_point(event.position):
+				button_touches[event.index]=crouch_control
+				player.toggle_crouch()
 			elif state=="playing" and not cleanup_mode and is_instance_valid(attack_control) and attack_control.visible and attack_control.get_global_rect().has_point(event.position):
 				if attack_touch == -1:
 					attack_touch = event.index

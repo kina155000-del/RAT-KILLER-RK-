@@ -28,6 +28,7 @@ var reload: RKHudAction
 var place: RKHudAction
 var cycle: RKHudAction
 var pause: RKHudAction
+var crouch: RKHudAction
 var reticle_container: CenterContainer
 var interaction: Button
 var cargo_action: Button
@@ -87,6 +88,8 @@ func open(owner: Node, is_touch: bool) -> void:
 		place=make_action("place","TRAMPA")
 		cycle=make_action("cycle","CAMBIAR")
 		pause=make_action("pause","PAUSA")
+		crouch=make_action("crouch","")
+		crouch.tooltip_text="Agacharse / levantarse"
 		attack.button_down.connect(func():
 			if is_instance_valid(game.player) and game.state=="playing":
 				game.player.touch_fire=true
@@ -97,6 +100,8 @@ func open(owner: Node, is_touch: bool) -> void:
 		place.pressed.connect(func():game.trap_kit.place())
 		cycle.pressed.connect(func():game.trap_kit.cycle())
 		pause.pressed.connect(game.pause_match)
+		crouch.pressed.connect(func():
+			if game.state=="playing":game.player.toggle_crouch())
 	cargo_action=Button.new()
 	cargo_action.name="CargoInteract"
 	add_child(cargo_action)
@@ -187,6 +192,7 @@ func _layout() -> void:
 		place_rect(reload,_rect(w-252,h-120,82,82))
 		place_rect(place,_rect(w-130,h-253,82,82))
 		place_rect(cycle,_rect(w-227,h-212,66,66))
+		place_rect(crouch,_rect(w-321,h-208,70,70))
 		place_rect(pause,_rect(w*.5-25,66,50,50))
 	if interaction!=null and is_instance_valid(interaction):
 		interaction.anchor_left=1.0 if touch else 0.5
@@ -252,6 +258,7 @@ func refresh() -> void:
 			place.visible=attack.visible
 			cycle.visible=attack.visible
 			pause.visible=game.state in ["playing","driver"]
+			crouch.visible=game.state=="playing"
 	gold.text="BONO ×2  ·  %ds" % ceili(game.gold_time) if game.gold_time>0 else ""
 	health.max_value=p.max_hp
 	health.value=p.hp
@@ -331,6 +338,7 @@ func _process(_delta: float) -> void:
 	reload.indicate(reload in game.button_touches.values())
 	place.indicate(place in game.button_touches.values())
 	cycle.indicate(cycle in game.button_touches.values())
+	crouch.indicate(game.player.crouch_requested or game.player.is_crouching())
 	var state: bool=is_instance_valid(interaction) and interaction in game.button_touches.values()
 	if state!=pressed_interaction:
 		pressed_interaction=state

@@ -2,6 +2,15 @@ class_name RKHouse
 extends Node3D
 
 var blocked: Array[Rect2] = []
+# Navigation distinguishes true floor-level obstacles from overhead furniture.
+var rat_obstacles: Array[Dictionary]=[]
+var rat_passages: Array[Dictionary]=[]
+var rat_hideouts: Array[Dictionary]=[]
+var rat_navigation: RKRatNavigation
+const WALL_THICKNESS:=0.40
+const HALF_WIDTH:=10.4
+const FRONT_Z:=6.0
+const REAR_Z:=-8.8
 var rng := RandomNumberGenerator.new()
 var lighting: DirectionalLight3D
 var environment_node: WorldEnvironment
@@ -50,18 +59,19 @@ func build(lobby: bool, quality: int) -> void:
 	var wood := Color(0.40,0.29,0.20)
 	var concrete := Color(0.44,0.47,0.46)
 	box(Vector3(0,-0.3,0),Vector3(30,0.55,28),Color(0.25,0.36,0.26),true,false)
-	box(Vector3(0,-0.06,0),Vector3(18,0.12,12),concrete,true,false)
+	box(Vector3(0,-0.06,-1.4),Vector3(20.8,0.12,14.8),concrete,true,false)
 	box(Vector3(0,-0.02,9.8),Vector3(3.2,0.10,7.6),Color(0.53,0.53,0.48),false,false)
-	# Room floors, courtyard and boundaries.
-	for data in [[Vector3(-4.5,0.015,3),Vector3(8.6,0.03,5.7),Color(0.52,0.39,0.27)],
-		[Vector3(4.5,0.015,3),Vector3(8.6,0.03,5.7),Color(0.51,0.57,0.54)],
-		[Vector3(-4.5,0.015,-3),Vector3(8.6,0.03,5.7),Color(0.43,0.46,0.39)],
-		[Vector3(4.5,0.015,-3),Vector3(8.6,0.03,5.7),Color(0.39,0.40,0.37)]]:
+	# Five connected room zones; no dead-end vestibule.
+	for data in [[Vector3(-5.2,0.015,3),Vector3(10.0,0.03,5.7),Color(0.52,0.39,0.27)],
+		[Vector3(5.2,0.015,3),Vector3(10.0,0.03,5.7),Color(0.51,0.57,0.54)],
+		[Vector3(-5.2,0.015,-4.4),Vector3(10.0,0.03,8.5),Color(0.43,0.46,0.39)],
+		[Vector3(5.2,0.015,-2.85),Vector3(10.0,0.03,5.4),Color(0.39,0.40,0.37)],
+		[Vector3(5.2,0.015,-7.3),Vector3(10.0,0.03,2.7),Color(0.43,0.39,0.33)]]:
 		box(data[0],data[1],data[2],false,false)
-	for x in range(-8,9):
+	for x in range(-10,11):
 		box(Vector3(x,0.035,3),Vector3(0.025,0.008,5.7),Color(0.36,0.29,0.22),false,false)
 	for z in range(1,6):
-		box(Vector3(4.5,0.036,z),Vector3(8.6,0.008,0.025),Color(0.37,0.43,0.42),false,false)
+		box(Vector3(5.2,0.036,z),Vector3(10.0,0.008,0.025),Color(0.37,0.43,0.42),false,false)
 	for x in [-13.8,13.8]:
 		box(Vector3(x,0.58,0),Vector3(0.18,1.2,26.5),wood,true)
 	box(Vector3(0,0.58,-13.1),Vector3(27.8,1.2,0.18),wood,true)
@@ -80,32 +90,38 @@ func build(lobby: bool, quality: int) -> void:
 		# Prevent stepping sideways off the playable extension by the existing fence.
 		for side in [-1,1]:
 			collider(Vector3(side*3.80,0.60,13.25),Vector3(4.80,1.20,0.20),false)
-	# Front entry plus back exit. Clear door openings are 2.0 m wide.
-	window_wall(-9,-1,-5.6,wall); window_wall(1,9,5.6,wall)
-	wall_x(-9,5,-6,wall); wall_x(7,9,-6,wall)
-	wall_z(-6,6,-9,wall); wall_z(-6,6,9,wall)
-	wall_z(-6,-3,0,interior); wall_z(-1,2,0,interior); wall_z(3.8,4.25,0,interior)
-	# Transverse vestibule wall: entering the house now requires turning left or right.
+	# Thick masonry, real passages and a front vestibule that branches on both sides.
+	window_wall(-HALF_WIDTH,-1,-5.6,wall); window_wall(1,HALF_WIDTH,5.6,wall)
+	wall_x(-HALF_WIDTH,5,REAR_Z,wall); wall_x(7,HALF_WIDTH,REAR_Z,wall)
+	wall_z(REAR_Z,FRONT_Z,-HALF_WIDTH,wall); wall_z(REAR_Z,FRONT_Z,HALF_WIDTH,wall)
+	wall_z(-4.0,-2.9,0,interior); wall_z(-1.1,2.0,0,interior); wall_z(3.8,4.25,0,interior)
 	wall_x(-1.35,1.35,4.25,interior)
-	wall_x(-9,-6,0,interior); wall_x(-4,0,0,interior)
-	wall_x(0,3,0,interior); wall_x(5,9,0,interior)
+	# Holes are open collision geometry, not painted black decals.
+	wall_x_hole(-HALF_WIDTH,-6,0,-9.2,0.82,0.55,interior,"sala_dormitorio")
+	wall_x(-4,0,0,interior)
+	wall_x(0,3,0,interior)
+	wall_x_hole(5,HALF_WIDTH,0,8.0,0.82,0.55,interior,"cocina_servicio")
+	wall_z_hole(-8.8,-4.0,0,-6.8,0.42,0.27,interior,"raton_dormitorio_bodega")
+	# Storage annex creates a genuine fifth room, with an ordinary side door.
+	wall_x_hole(0,3.8,-5.6,2.8,0.82,0.55,interior,"servicio_bodega")
+	wall_x(5.6,HALF_WIDTH,-5.6,interior)
 	add_door("entrada","entrada",Vector3(0,0,6),2.0,0.0,-1.0,false,trim)
-	add_door("patio","patio",Vector3(6,0,-6),2.0,0.0,1.0,true,trim)
+	add_door("patio","patio",Vector3(6,0,REAR_Z),2.0,0.0,1.0,true,trim)
 	add_door("dormitorio","dormitorio",Vector3(-5,0,0),2.0,0.0,1.0,true,trim)
 	add_door("servicio","servicio",Vector3(4,0,0),2.0,0.0,1.0,true,trim)
-	add_door("trasera","pasillo trasero",Vector3(0,0,-2),2.0,-PI/2,1.0,true,trim)
+	add_door("trasera","pasillo trasero",Vector3(0,0,-2),1.8,-PI/2,1.0,true,trim)
 	add_door("interior","sala y cocina",Vector3(0,0,2.9),1.8,-PI/2,1.0,true,trim)
-	for x in [-9.0,9.0]:
-		box(Vector3(x,3.08,0),Vector3(0.30,0.2,12.4),trim,false,false)
-	for z in [-6.0,6.0]:
-		box(Vector3(0,3.08,z),Vector3(18.4,0.20,0.35),trim,false,false)
-	# Lobby roof is decorative and game ceiling is flat to avoid costly shadows.
+	add_door("bodega","bodega",Vector3(4.7,0,-5.6),1.8,0.0,1.0,true,trim)
+	for x in [-HALF_WIDTH,HALF_WIDTH]:
+		box(Vector3(x,3.08,-1.4),Vector3(0.40,0.2,15.1),trim,false,false)
+	for z in [REAR_Z,FRONT_Z]:
+		box(Vector3(0,3.08,z),Vector3(21.2,0.20,0.40),trim,false,false)
 	if lobby:
-		box(Vector3(-4.55,3.68,0),Vector3(10.6,0.20,12.7),Color(0.26,0.29,0.29),false,false,Vector3(0,0,0.17))
-		box(Vector3(4.55,3.68,0),Vector3(10.6,0.20,12.7),Color(0.26,0.29,0.29),false,false,Vector3(0,0,-0.17))
+		box(Vector3(-5.2,3.76,-1.4),Vector3(11.9,0.20,15.5),Color(0.26,0.29,0.29),false,false,Vector3(0,0,0.17))
+		box(Vector3(5.2,3.76,-1.4),Vector3(11.9,0.20,15.5),Color(0.26,0.29,0.29),false,false,Vector3(0,0,-0.17))
 	else:
-		var ceiling := box(Vector3(0,3.25,0),Vector3(18.25,0.14,12.25),Color(0.61,0.64,0.61),false,false)
-		ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ceiling := box(Vector3(0,3.25,-1.4),Vector3(21.2,0.14,15.2),Color(0.61,0.64,0.59),false,false)
+		ceiling.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Exterior detail: shutters, metal door frame, porch lights and planters.
 	for x in [-5.6,5.6]:
 		for dx in [-1.28,1.28]:
@@ -124,17 +140,42 @@ func build(lobby: bool, quality: int) -> void:
 	for x in [-2.0,2.0]:
 		box(Vector3(x,0.23,7.0),Vector3(0.9,0.44,0.7),wood,true)
 		RKVisuals.shape(self,"sphere",Vector3(x,0.61,7.0),Vector3(0.9,0.55,0.7),Color(0.28,0.54,0.25))
-	# Keep the exact original collision/spawn footprints; replace only the meshes.
+	# Furniture is arranged as functional groups. Collisions match their visible frame.
 	collider(Vector3(-7.5,0.38,4.6),Vector3(2.2,0.75,1.05))
-	collider(Vector3(-5.1,0.36,3.1),Vector3(1.55,0.68,0.85))
+	collider(Vector3(-7.25,0.615,3.1),Vector3(1.55,0.13,0.85))
+	for x in [-7.87,-6.63]:
+		for z in [2.81,3.39]:collider(Vector3(x,0.28,z),Vector3(0.11,0.56,0.11))
 	collider(Vector3(-7.25,0.42,1.05),Vector3(2.0,0.82,0.60))
-	collider(Vector3(7.7,0.49,4.55),Vector3(1.65,0.98,2.4))
-	collider(Vector3(7.6,0.98,1.1),Vector3(1.2,1.96,0.95))
-	collider(Vector3(3.45,0.38,4.15),Vector3(1.6,0.76,1.25))
-	collider(Vector3(-6.7,0.32,-4.15),Vector3(2.35,0.64,2.35))
-	collider(Vector3(-1.2,0.9,-5.0),Vector3(1.35,1.8,0.90))
-	for p in [Vector3(7.75,0.44,-4.5),Vector3(5.7,0.36,-4.85),Vector3(1.65,0.45,-4.5)]:
+	collider(Vector3(-4.60,0.39,3.75),Vector3(0.95,0.78,0.98))
+	collider(Vector3(-9.75,0.90,1.6),Vector3(0.58,1.8,1.45))
+	collider(Vector3(9.15,0.49,4.55),Vector3(1.65,0.98,2.4))
+	collider(Vector3(9.05,0.98,1.1),Vector3(1.2,1.96,0.95))
+	collider(Vector3(5.35,0.70,3.15),Vector3(1.6,0.12,1.25))
+	for x in [4.67,6.03]:
+		for z in [2.64,3.66]:collider(Vector3(x,0.31,z),Vector3(0.12,0.62,0.12))
+	for z in [1.95,4.35]:
+		collider(Vector3(5.35,0.46,z),Vector3(0.50,0.92,0.52))
+	# Bed platform has a 0.66m physical gap; rats can actually cross below it.
+	var bed:=Vector3(-7.55,0,-6.25)
+	collider(bed+Vector3(0,0.75,0),Vector3(2.35,0.18,2.35))
+	collider(bed+Vector3(0,1.0,0),Vector3(2.23,0.32,2.25))
+	collider(bed+Vector3(0,0.84,-1.16),Vector3(2.35,1.35,0.13))
+	for x in [-1.02,1.02]:
+		for z in [-0.99,0.99]:collider(bed+Vector3(x,0.33,z),Vector3(0.13,0.66,0.13))
+	rat_hideouts.append({"id":"cama","point":bed+Vector3(0,0,0.30),"height":0.66,"radius":0.65})
+	rat_hideouts.append({"id":"mesa_sala","point":Vector3(-7.25,0,3.1),"height":0.55,"radius":0.45})
+	rat_hideouts.append({"id":"mesa_cocina","point":Vector3(5.35,0,3.15),"height":0.64,"radius":0.46})
+	collider(Vector3(-1.7,0.90,-7.7),Vector3(2.1,1.8,0.92))
+	for p in [Vector3(8.9,0.48,-4.25),Vector3(7.45,0.49,-4.25),Vector3(1.65,0.45,-4.5)]:
 		collider(p,Vector3(1.12,p.y*2,1.05))
+	# Shelves and an accessible low storage alcove, clear at 1.18m height.
+	collider(Vector3(9.2,1.24,-7.15),Vector3(1.72,0.12,1.48))
+	collider(Vector3(9.2,1.92,-7.15),Vector3(1.72,0.12,1.48))
+	for x in [8.4,10.0]:
+		for z in [-7.78,-6.52]:collider(Vector3(x,1.06,z),Vector3(0.12,2.12,0.12))
+	rat_hideouts.append({"id":"estanteria","point":Vector3(9.2,0,-7.15),"height":1.18,"radius":0.55})
+	collider(Vector3(2.0,0.42,-7.68),Vector3(1.55,0.84,0.83))
+	collider(Vector3(3.75,0.31,-7.9),Vector3(1.0,0.62,0.72))
 	var decor := RKHouseDecor.new(self,quality)
 	decor.house_trim()
 	decor.street()
@@ -142,17 +183,20 @@ func build(lobby: bool, quality: int) -> void:
 	decor.kitchen()
 	decor.bedroom()
 	decor.utility()
+	decor.storage()
 	decor.finish()
-	for p in [Vector3(-10.9,0.0,2.7),Vector3(11.2,0.0,-4.2),Vector3(-11.2,0.0,-8.0)]:
+	for p in [Vector3(-12.0,0.0,2.7),Vector3(12.0,0.0,-4.2),Vector3(-12.0,0.0,-9.3)]:
 		RKVisuals.shape(self,"cylinder",p+Vector3(0,1.15,0),Vector3(0.40,2.3,0.40),wood)
 		RKVisuals.shape(self,"sphere",p+Vector3(0,2.75,0),Vector3(3,2.6,3),Color(0.28,0.43,0.25))
 		box(p+Vector3(0,0.6,0),Vector3(0.55,1.2,0.55),wood,true)
 	# Each independent circuit has a physical switch and emissive fixture.
-	add_room_light("sala","Sala",Vector3(-4.5,2.98,3),Vector3(-1.8,1.35,5.84),Vector3(0,0,-1))
-	add_room_light("cocina","Cocina",Vector3(4.5,2.98,3),Vector3(1.8,1.35,5.84),Vector3(0,0,-1))
-	add_room_light("dormitorio","Dormitorio",Vector3(-4.5,2.98,-3),Vector3(-3.65,1.35,-0.16),Vector3(0,0,-1))
-	add_room_light("servicio","Servicio",Vector3(4.5,2.98,-3),Vector3(2.65,1.35,-0.16),Vector3(0,0,-1))
+	add_room_light("sala","Sala",Vector3(-5.2,2.98,3),Vector3(-1.8,1.35,5.76),Vector3(0,0,-1))
+	add_room_light("cocina","Cocina",Vector3(5.2,2.98,3),Vector3(1.8,1.35,5.76),Vector3(0,0,-1))
+	add_room_light("dormitorio","Dormitorio",Vector3(-5.2,2.98,-4.4),Vector3(-3.65,1.35,-0.24),Vector3(0,0,-1))
+	add_room_light("servicio","Servicio",Vector3(5.2,2.98,-2.85),Vector3(2.65,1.35,-0.24),Vector3(0,0,-1))
+	add_room_light("bodega","Bodega",Vector3(5.2,2.98,-7.25),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
 	add_porch_light()
+	rat_navigation=RKRatNavigation.new(self)
 	if not lobby:
 		create_light_prompt()
 		bind_light_input()
@@ -163,9 +207,9 @@ func build(lobby: bool, quality: int) -> void:
 func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,swing: float,opened: bool,trim: Color) -> void:
 	var frame_basis:=Basis(Vector3.UP,yaw)
 	for side in [-1,1]:
-		box(center+frame_basis*Vector3(side*(width/2+0.035),1.22,0),Vector3(0.10,2.44,0.34),trim,false,false,Vector3(0,yaw,0))
-	box(center+Vector3(0,2.50,0),Vector3(width+0.17,0.16,0.34),trim,false,false,Vector3(0,yaw,0))
-	box(center+Vector3(0,2.81,0),Vector3(width,0.46,0.23),Color(0.62,0.65,0.60),false,false,Vector3(0,yaw,0))
+		box(center+frame_basis*Vector3(side*(width/2+0.035),1.22,0),Vector3(0.10,2.44,0.48),trim,false,false,Vector3(0,yaw,0))
+	box(center+Vector3(0,2.50,0),Vector3(width+0.17,0.16,0.48),trim,false,false,Vector3(0,yaw,0))
+	box(center+Vector3(0,2.81,0),Vector3(width,0.46,WALL_THICKNESS),Color(0.62,0.65,0.60),true,false,Vector3(0,yaw,0))
 	var door:=RKDoor.new()
 	add_child(door)
 	door.setup(id,title,center,width,yaw,swing,opened)
@@ -190,17 +234,19 @@ func collider(pos: Vector3,size: Vector3,obstacle: bool=true,rotation_value: Vec
 	body.add_child(col)
 	add_child(body)
 	if obstacle:
-		blocked.append(Rect2(Vector2(pos.x-size.x/2,pos.z-size.z/2),Vector2(size.x,size.z)))
+		var footprint:=Rect2(Vector2(pos.x-size.x/2,pos.z-size.z/2),Vector2(size.x,size.z))
+		blocked.append(footprint)
+		rat_obstacles.append({"rect":footprint,"bottom":pos.y-size.y*0.5,"top":pos.y+size.y*0.5})
 
 func window_wall(a: float,b: float,x: float,color: Color) -> void:
 	# The glass is visually translucent but retains the original collision wall.
-	collider(Vector3((a+b)/2,1.52,6),Vector3(b-a,3.04,0.23))
+	collider(Vector3((a+b)/2,1.52,6),Vector3(b-a,3.04,WALL_THICKNESS))
 	var left := x-1.29
 	var right := x+1.29
-	box(Vector3((a+left)/2,1.52,6),Vector3(left-a,3.04,0.23),color,false,false)
-	box(Vector3((right+b)/2,1.52,6),Vector3(b-right,3.04,0.23),color,false,false)
-	box(Vector3(x,0.55,6),Vector3(2.58,1.10,0.23),color,false,false)
-	box(Vector3(x,2.79,6),Vector3(2.58,0.50,0.23),color,false,false)
+	box(Vector3((a+left)/2,1.52,6),Vector3(left-a,3.04,WALL_THICKNESS),color,false,false)
+	box(Vector3((right+b)/2,1.52,6),Vector3(b-right,3.04,WALL_THICKNESS),color,false,false)
+	box(Vector3(x,0.55,6),Vector3(2.58,1.10,WALL_THICKNESS),color,false,false)
+	box(Vector3(x,2.79,6),Vector3(2.58,0.50,WALL_THICKNESS),color,false,false)
 
 func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector3,normal: Vector3) -> void:
 	var base := box(fixture+Vector3(0,0.08,0),Vector3(0.83,0.13,0.83),Color(0.25,0.29,0.29),false,false)
@@ -240,7 +286,7 @@ func add_porch_light() -> void:
 		add_child(light)
 		lamps.append(light)
 	room_lights["porche"]={"lights":lamps,"fixtures":glows,"on":true,"title":"Porche"}
-	add_switch("porche",Vector3(-1.44,1.35,6.16),Vector3(0,0,1))
+	add_switch("porche",Vector3(-1.44,1.35,6.25),Vector3(0,0,1))
 	set_room_light("porche",true)
 
 func add_switch(id: String,pos: Vector3,normal: Vector3) -> void:
@@ -407,7 +453,7 @@ func _process(delta: float) -> void:
 	if is_lobby or not is_instance_valid(resident):
 		return
 	var p := resident.position
-	var indoors := absf(p.x)<8.87 and absf(p.z)<5.87
+	var indoors := absf(p.x)<HALF_WIDTH-0.20 and p.z>REAR_Z+0.20 and p.z<FRONT_Z-0.20
 	indoor_blend=move_toward(indoor_blend,1.0 if indoors else 0.0,delta*2.2)
 	var env := environment_node.environment
 	# Soft twilight outdoors; dimmer interiors, without global fog in a small room.
@@ -422,10 +468,51 @@ func _notification(what: int) -> void:
 			light_prompt.hide()
 
 func wall_x(a: float,b: float,z: float,color: Color) -> void:
-	box(Vector3((a+b)/2,1.52,z),Vector3(b-a,3.04,0.23),color,true)
+	box(Vector3((a+b)/2,1.52,z),Vector3(b-a,3.04,WALL_THICKNESS),color,true)
 
 func wall_z(a: float,b: float,x: float,color: Color) -> void:
-	box(Vector3(x,1.52,(a+b)/2),Vector3(0.23,3.04,b-a),color,true)
+	box(Vector3(x,1.52,(a+b)/2),Vector3(WALL_THICKNESS,3.04,b-a),color,true)
+
+# Height-aware navigation: physical underpasses remain blocked to the player,
+# but a rodent fits only if its exact hitbox height and width fit the gap.
+func wall_x_hole(a: float,b: float,z: float,mid: float,width: float,height: float,color: Color,id: String) -> void:
+	var left:=mid-width*0.5
+	var right:=mid+width*0.5
+	wall_x(a,left,z,color)
+	wall_x(right,b,z,color)
+	box(Vector3(mid,(height+3.04)*0.5,z),Vector3(width,3.04-height,WALL_THICKNESS),color,true)
+	rat_passages.append({"id":id,"center":Vector3(mid,0,z),"a":Vector3(mid,0,z-0.85),"b":Vector3(mid,0,z+0.85),"width":width,"height":height})
+	# Broken plaster edges are shallow structural trim; the actual hole stays open.
+	for edge in [left,right]:
+		box(Vector3(edge,0.12,z),Vector3(0.035,0.24,WALL_THICKNESS+0.05),color.darkened(0.26),false,false)
+	box(Vector3(mid,height+0.018,z),Vector3(width,0.036,WALL_THICKNESS+0.045),color.darkened(0.22),false,false)
+
+func wall_z_hole(a: float,b: float,x: float,mid: float,width: float,height: float,color: Color,id: String) -> void:
+	var low:=mid-width*0.5
+	var high:=mid+width*0.5
+	wall_z(a,low,x,color)
+	wall_z(high,b,x,color)
+	box(Vector3(x,(height+3.04)*0.5,mid),Vector3(WALL_THICKNESS,3.04-height,width),color,true)
+	rat_passages.append({"id":id,"center":Vector3(x,0,mid),"a":Vector3(x-0.85,0,mid),"b":Vector3(x+0.85,0,mid),"width":width,"height":height})
+	for edge in [low,high]:
+		box(Vector3(x,0.09,edge),Vector3(WALL_THICKNESS+0.05,0.18,0.035),color.darkened(0.26),false,false)
+	box(Vector3(x,height+0.018,mid),Vector3(WALL_THICKNESS+0.045,0.036,width),color.darkened(0.22),false,false)
+
+func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bool:
+	if absf(p.x)>13.25 or absf(p.z)>12.50:return false
+	var radius:=0.30*rodent_size
+	var height:=0.455*rodent_size
+	var spot:=Vector2(p.x,p.z)
+	for obstacle in rat_obstacles:
+		if float(obstacle.bottom)>=height+0.015 or float(obstacle.top)<0.015:continue
+		if (obstacle.rect as Rect2).grow(radius).has_point(spot):return false
+	for value in doors.values():
+		var door: RKDoor=value
+		if predict_doors:
+			var local:=Basis(Vector3.UP,door.closed_y+(door.swing if door.target_open else 0.0)).inverse()*(p-door.global_position)
+			if local.x>=-radius and local.x<=door.leaf_width+radius and absf(local.z)<=RKDoor.THICKNESS*0.5+radius:return false
+		elif door.blocks_point(p,radius):return false
+	return true
 
 func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 	if absf(p.x) > 13.25 or absf(p.z) > 12.50:
@@ -440,7 +527,7 @@ func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 
 func spawn_point(away: Vector3, radius: float = 0.5, anywhere: bool = false) -> Vector3:
 	for i in 120:
-		var p := Vector3(rng.randf_range(-8.5,8.5),0.0,rng.randf_range(-5.5,5.5))
+		var p := Vector3(rng.randf_range(-9.9,9.9),0.0,rng.randf_range(-8.3,5.5))
 		if anywhere and rng.randf() < 0.25:
 			p = Vector3(rng.randf_range(-12.5,12.5),0,rng.randf_range(-12.0,12.0))
 		if clear_at(p,radius) and p.distance_to(away) > 3.0:

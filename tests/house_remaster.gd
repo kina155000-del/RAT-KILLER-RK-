@@ -1,0 +1,132 @@
+extends Node
+const Mission=preload("res://tests/mission_helper.gd")
+var game: Node
+var stage: RKHouse
+var p: RKPlayer
+var checks:=0
+var failures:=0
+func ck(ok: bool,message: String) -> void:
+	checks+=1
+	if ok:print("PASS: ",message)
+	else:
+		failures+=1
+		push_error("FAIL: "+message)
+func _ready() -> void:call_deferred("run")
+func ticks(n: int=4) -> void:
+	for i in n:await get_tree().physics_frame
+func ray(a: Vector3,b: Vector3) -> Dictionary:
+	return stage.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1))
+func make_rat(species: String,point: Vector3) -> RKRat:
+	var r:=RKRat.new()
+	game.world.add_child(r)
+	r.position=point
+	r.setup(species,stage,p,1.0)
+	r.add_to_group("rats")
+	return r
+func command_rat(r: RKRat,dest: Vector3,id: String,passage: bool) -> bool:
+	var route:=stage.rat_navigation.route(r.position,dest,float(r.data.size))
+	r.refuge_path.assign(route)
+	r.refuge_point=dest
+	r.refuge_id=id
+	r.refuge_is_passage=passage
+	r.hide_cooldown=20.0
+	return not route.is_empty()
+func run() -> void:
+	if OS.get_environment("RK_ISOLATED_TEST")!="1" or not OS.get_environment("XDG_DATA_HOME").contains("rk_house_qa"):
+		get_tree().quit(2);return
+	Profile.quality=0
+	Profile.touch=false
+	game=load("res://main.tscn").instantiate()
+	add_child(game)
+	await get_tree().process_frame
+	game.start_match()
+	await Mission.arrival(game)
+	stage=game.stage
+	p=game.player
+	p.position=Vector3(0,0.1,10)
+	for r in get_tree().get_nodes_in_group("rats"):
+		r.position=Vector3(-12.5,0,-11.8)
+		r.set_physics_process(false)
+	await ticks()
+	ck(RKHouse.HALF_WIDTH*2>20.0 and RKHouse.FRONT_Z-RKHouse.REAR_Z>14.5 and stage.doors.size()==7,"larger real footprint and fifth-room door")
+	ck(stage.room_lights.size()==6 and stage.room_lights.has("bodega"),"fifth room has independent light")
+	ck(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule has two side routes and solid central wall")
+	ck(stage.clear_at(Vector3(6.2,0,-7.5)) and stage.clear_at(Vector3(-9.7,0,-8.0)),"new rear area is actual supported and clear floor")
+	ck(stage.rat_passages.size()==4 and stage.rat_hideouts.size()==4,"four real passages and four refuge anchors")
+	for hole in stage.rat_passages:
+		var a: Vector3=hole.a
+		var b: Vector3=hole.b
+		a.y=0.12;b.y=0.12
+		ck(ray(a,b).is_empty(),"low ray passes genuine hole: "+str(hole.id))
+		a.y=1.0;b.y=1.0
+		ck(not ray(a,b).is_empty(),"upper masonry physically blocks: "+str(hole.id))
+		var center: Vector3=hole.center
+		ck(stage.rat_clear_at(center,0.37),"mouse collision fits "+str(hole.id))
+		if hole.height<0.30:
+			ck(not stage.rat_clear_at(center,0.72),"normal rat cannot fit narrow mouse hole")
+		else:
+			ck(stage.rat_clear_at(center,0.72) and not stage.rat_clear_at(center,1.52),"standard rat fits; tank cannot squeeze through")
+		ck(not stage.clear_at(center),"generic body/trap map never treats hole as player doorway")
+	# Closed ordinary door forces height-aware route via adjacent wall opening.
+	var door: RKDoor=stage.doors.dormitorio
+	door.target_open=false
+	await ticks(45)
+	var passage: Dictionary=stage.rat_passages[0]
+	var from:=Vector3(-8.05,0,0.1+2.2)
+	var goal:=Vector3(-9.2,0,-1.5)
+	var path:=stage.rat_navigation.route(from,goal,.72)
+	ck(not path.is_empty(),"cached route finds valid floor path through hole beside closed door")
+	var common:=make_rat("common",passage.a)
+	await ticks(2)
+	ck(command_rat(common,passage.b,"test_passage",true),"actual rat accepts route")
+	var crossed:=false
+	for i in 95:
+		await ticks(1)
+		if common.position.z>0.64:crossed=true;break
+	ck(crossed and common.position.x<-8.65 and common.position.x>-9.75,"common rat physically traverses thick wall opening")
+	common.queue_free()
+	var mouse_hole: Dictionary=stage.rat_passages[2]
+	var mouse:=make_rat("mouse",mouse_hole.a)
+	await ticks(2)
+	ck(command_rat(mouse,mouse_hole.b,"test_mouse",true),"actual mouse accepts narrow passage route")
+	var mouse_crossed:=false
+	for i in 95:
+		await ticks(1)
+		if mouse.position.x>0.64:mouse_crossed=true;break
+	ck(mouse_crossed and absf(mouse.position.z-float(mouse_hole.center.z))<0.55,"mouse physically traverses smaller hole")
+	mouse.queue_free()
+	var bed: Dictionary=stage.rat_hideouts[0]
+	var small:=make_rat("common",Vector3(-7.55,0,-4.65))
+	await ticks(2)
+	ck(command_rat(small,bed.point,"cama",false),"route reaches raised bed underside")
+	for i in 110:
+		await ticks(1)
+		if small.hiding:break
+	ck(small.hiding and small.position.distance_to(bed.point)<0.45,"actual rat moves underneath bed and hides")
+	ck(small.visible and small.collision_layer==4 and stage.rat_clear_at(bed.point,.72) and not stage.clear_at(bed.point),"hidden rat remains physical, visible, hittable; bed blocks player")
+	var hp:=small.hp
+	small.hit(1)
+	ck(small.hp==hp-1 and not small.hiding,"hiding never creates invulnerability")
+	small.queue_free()
+	var natural:=make_rat("common",Vector3(-7.55,0,-4.65))
+	p.position=Vector3(-7.55,0.1,-3.4)
+	await ticks(2)
+	# Use the same automatic threat behavior rather than assigning a synthetic route.
+	natural.hide_cooldown=0;natural.route_clock=0
+	for i in 120:
+		await ticks(1)
+		if natural.hiding:break
+	ck(natural.hiding and natural.refuge_id=="cama","fleeing rat independently chooses real nearby cover")
+	natural.queue_free()
+	var shelf:=Vector3(9.2,0,-7.15)
+	ck(ray(Vector3(7.8,0.75,-7.15),shelf+Vector3(0,0.75,0)).is_empty() and not ray(Vector3(7.8,1.24,-7.15),shelf+Vector3(0,1.24,0)).is_empty(),"storage shelf has real low crawl clearance")
+	var safe:=true
+	for i in 120:
+		var spot:=stage.spawn_point(Vector3(0,0,16.05),0.35,false)
+		safe=safe and stage.clear_at(spot,0.35) and spot.x>=-9.9 and spot.x<=9.9 and spot.z>=-8.3 and spot.z<=5.5
+	ck(safe,"expanded room spawning stays clear of all obstacles")
+	ck(not stage.clear_at(Vector3(0,0,16)),"rodents cannot navigate to vehicle road bay")
+	ck(stage.rat_navigation.grids.size()<=4,"shared navigation cache bounded per rodent size")
+	await Mission.depart(game)
+	print("RK HOUSE REMASTER: ",checks-failures,"/",checks)
+	get_tree().quit(1 if failures else 0)

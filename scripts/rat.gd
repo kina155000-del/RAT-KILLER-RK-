@@ -24,6 +24,14 @@ var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
 var retained := false
+var refuge_path: Array[Vector3]=[]
+var refuge_point:=Vector3.ZERO
+var refuge_id: String=""
+var refuge_is_passage:=false
+var hiding:=false
+var hide_time:=0.0
+var hide_cooldown:=0.0
+var route_clock:=0.0
 var rng := RandomNumberGenerator.new()
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
@@ -71,6 +79,8 @@ func _physics_process(delta: float) -> void:
 	recalc -= delta
 	bite_timer -= delta
 	lure_time = maxf(0.0, lure_time - delta)
+	hide_cooldown=maxf(0.0,hide_cooldown-delta)
+	route_clock=maxf(0.0,route_clock-delta)
 	if held_time > 0.0:
 		# Stuck or stunned: cannot move or bite, only struggles.
 		held_time -= delta
@@ -83,7 +93,42 @@ func _physics_process(delta: float) -> void:
 	var toward := player.global_position - global_position
 	toward.y = 0
 	var distance := toward.length()
-	if recalc <= 0.0:
+	if hiding:
+		hide_time-=delta
+		if hide_time<=0 or lure_time>0 or distance>9.0:
+			leave_refuge()
+		else:
+			# Remain physical, visible to a crouching player and vulnerable.
+			velocity=Vector3.ZERO
+			phase+=delta*2
+			if is_instance_valid(head):head.rotation.x=sin(phase)*0.025
+			return
+	if data.damage==0 and lure_time<=0 and distance<8.0 and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
+		route_clock=1.1+rng.randf_range(0.0,0.8)
+		seek_refuge()
+	if lure_time>0 and not refuge_path.is_empty():leave_refuge()
+	var following:=not refuge_path.is_empty()
+	if following:
+		while not refuge_path.is_empty() and global_position.distance_to(refuge_path[0])<0.22:refuge_path.pop_front()
+		if refuge_path.is_empty():
+			if refuge_is_passage:
+				leave_refuge()
+			elif global_position.distance_to(refuge_point)<0.38:
+				hiding=true
+				hide_time=rng.randf_range(2.0,4.2)
+				velocity=Vector3.ZERO
+				return
+			else:
+				leave_refuge()
+			following=false
+		else:
+			# Use at most three line-of-sight points to remove grid jitter.
+			for i in 3:
+				if refuge_path.size()<2 or not house.rat_navigation.segment_clear(global_position,refuge_path[1],float(data.size)):break
+				refuge_path.pop_front()
+			direction=(refuge_path[0]-global_position).normalized()
+			direction.y=0
+	if not following and recalc <= 0.0:
 		recalc = rng.randf_range(0.20,0.50)
 		var desired := direction.rotated(Vector3.UP,rng.randf_range(-0.85,0.85))
 		if distance < 8.0 and distance > 0.01:
@@ -98,7 +143,7 @@ func _physics_process(delta: float) -> void:
 		var viable := false
 		for offset in [0.0,0.7,-0.7,1.5,-1.5,2.3,-2.3,PI]:
 			var candidate := desired.rotated(Vector3.UP,offset)
-			if house.clear_at(global_position+candidate*0.85,0.32*float(data.size)):
+			if house.rat_clear_at(global_position+candidate*0.85,float(data.size)):
 				direction = candidate
 				viable = true
 				break
@@ -110,10 +155,16 @@ func _physics_process(delta: float) -> void:
 		if bite_timer <= 0.0:
 			bite_timer = 1.0
 			bite.emit(data.damage)
+	# Keep physical box aligned with narrow passages. Normal random motion
+	# retains the existing smoothing; deliberate routes face their next waypoint.
+	if following:rotation.y=atan2(-direction.x,-direction.z)
 	velocity = direction * pace
 	move_and_slide()
 	if get_slide_collision_count() > 0:
 		recalc = 0.0
+		if following:
+			# A moving door can invalidate the cached target. Retry without teleport.
+			leave_refuge(0.7)
 		direction = direction.rotated(Vector3.UP,1.5)
 	position.y = 0.0
 	rotation.y = lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
@@ -130,6 +181,26 @@ func _physics_process(delta: float) -> void:
 		head.rotation.x = sin(phase*2.0)*0.035*amplitude
 	model.position.y = absf(sin(phase))*0.018*amplitude
 
+func seek_refuge() -> bool:
+	if dead or data.damage>0 or not is_instance_valid(house) or house.rat_navigation==null:return false
+	var chosen:=house.rat_navigation.choose_refuge(global_position,player.global_position,float(data.size))
+	if chosen.is_empty():return false
+	refuge_id=chosen.id
+	refuge_point=chosen.point
+	refuge_is_passage=bool(chosen.passage)
+	refuge_path.assign(chosen.path)
+	hiding=false
+	return not refuge_path.is_empty()
+
+func leave_refuge(cooldown: float=3.2) -> void:
+	hiding=false
+	hide_time=0.0
+	refuge_path.clear()
+	refuge_id=""
+	refuge_is_passage=false
+	hide_cooldown=cooldown
+	recalc=0.0
+
 func hold(seconds: float) -> void:
 	if not dead:
 		held_time = maxf(held_time, seconds)
@@ -142,6 +213,7 @@ func hit(amount: int) -> void:
 	if dead:
 		return
 	hp -= amount
+	if hiding or not refuge_path.is_empty():leave_refuge()
 	if hp <= 0:
 		dead = true
 		set_physics_process(false)

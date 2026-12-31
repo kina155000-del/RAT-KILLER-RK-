@@ -67,9 +67,17 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([q+Vector2(15,-6)*k,q+Vector2(6,-12)*k,q+Vector2(6,0)*k]),ink)
 			draw_line(q+Vector2(15,6)*k,q+Vector2(-10,6)*k,ink,2.2,true)
 			draw_colored_polygon(PackedVector2Array([q+Vector2(-15,6)*k,q+Vector2(-6,12)*k,q+Vector2(-6,0)*k]),ink)
+		"crouch":
+			# Bent knee / lowered posture icon, without a message overlay.
+			q=c
+			draw_circle(q+Vector2(-7,-15)*k,4.8*k,ink)
+			draw_polyline(PackedVector2Array([q+Vector2(-6,-8)*k,q+Vector2(-1,2)*k,q+Vector2(10,5)*k,q+Vector2(7,14)*k,q+Vector2(15,14)*k]),ink,3.0*k,true)
+			draw_polyline(PackedVector2Array([q+Vector2(-1,2)*k,q+Vector2(-11,10)*k,q+Vector2(-16,10)*k]),ink,3.0*k,true)
+			draw_polyline(PackedVector2Array([q+Vector2(-5,-6)*k,q+Vector2(3,-2)*k,q+Vector2(12,0)*k]),ink,2.4*k,true)
 		"pause":
 			draw_rect(Rect2(q+Vector2(-7,-11)*k,Vector2(5,22)*k),ink)
 			draw_rect(Rect2(q+Vector2(2,-11)*k,Vector2(5,22)*k),ink)
 	var fs:=clampi(int(r*0.3),10,16)
 	var font:=get_theme_default_font()
-	draw_string(font,Vector2(0,c.y+r*0.55),caption,HORIZONTAL_ALIGNMENT_CENTER,size.x,fs,ink)
+	if not caption.is_empty():
+		draw_string(font,Vector2(0,c.y+r*0.55),caption,HORIZONTAL_ALIGNMENT_CENTER,size.x,fs,ink)

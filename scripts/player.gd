@@ -9,6 +9,17 @@ signal trap_cycle_requested
 
 var camera: Camera3D
 var pivot: Node3D
+var body_collision: CollisionShape3D
+const STANDING_HEIGHT:=1.68
+const CROUCH_HEIGHT:=1.05
+const BODY_RADIUS:=0.30
+const FOOT_CLEARANCE:=0.02
+const STANDING_EYE:=1.56
+const CROUCH_EYE:=0.94
+const POSTURE_SPEED:=2.9
+var crouch_requested:=false
+var crouch_height:=STANDING_HEIGHT
+var stand_clearance: CapsuleShape3D
 var weapon_model: Node3D
 var view_home := Vector3(0.30,-0.34,-0.38)
 var view_rotation := Vector3(-0.06,-0.10,0.0)
@@ -82,18 +93,18 @@ static func bind_inputs() -> void:
 		e.axis_value = pair[2]
 		add_binding(pair[0],e)
 		InputMap.action_set_deadzone(pair[0],pair[3])
-	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q]]:
+	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q],["rk_drop_bag",KEY_T],["rk_crouch",KEY_C],["rk_crouch",KEY_CTRL]]:
 		var e := InputEventKey.new()
 		e.physical_keycode = pair[1]
 		add_binding(pair[0],e)
-	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_drop_bag",JOY_BUTTON_LEFT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
+	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_drop_bag",JOY_BUTTON_LEFT_STICK],["rk_crouch",JOY_BUTTON_RIGHT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
 		add_binding(pair[0],e)
 
 func block_held_inputs() -> void:
 	blocked_actions.clear()
-	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_crouch","rk_drop_bag","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
 		if Input.is_action_pressed(action):
 			blocked_actions[action] = true
 
@@ -125,15 +136,20 @@ func setup() -> void:
 	rng.randomize()
 	collision_layer = 2
 	collision_mask = 1
-	var col := CollisionShape3D.new()
+	body_collision=CollisionShape3D.new()
+	body_collision.name="PlayerCapsule"
 	var capsule := CapsuleShape3D.new()
-	capsule.height = 1.68
-	capsule.radius = 0.30
-	col.shape = capsule
-	col.position.y = 0.86
-	add_child(col)
+	capsule.height=STANDING_HEIGHT
+	capsule.radius=BODY_RADIUS
+	body_collision.shape=capsule
+	body_collision.position.y=STANDING_HEIGHT*0.5+FOOT_CLEARANCE
+	add_child(body_collision)
+	# Use a distinct query shape so checking clearance never expands the live body.
+	stand_clearance=CapsuleShape3D.new()
+	stand_clearance.radius=BODY_RADIUS
+	stand_clearance.height=STANDING_HEIGHT
 	pivot = Node3D.new()
-	pivot.position.y = 1.56
+	pivot.position.y=STANDING_EYE
 	add_child(pivot)
 	camera = Camera3D.new()
 	camera.fov = 80
@@ -186,6 +202,11 @@ func queue_attack() -> void:
 func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
+	if not event.is_echo() and event.is_action_pressed("rk_crouch"):
+		if not blocked_actions.has("rk_crouch"):
+			toggle_crouch()
+		get_viewport().set_input_as_handled()
+		return
 	# Capture aim before GUI panels can eat mouse motion in gameplay.
 	if event is InputEventMouseMotion and not touch_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look(event.relative,0.0022*Profile.sensitivity)
@@ -225,6 +246,42 @@ func look(relative: Vector2,scale_factor: float) -> void:
 	pitch = clampf(pitch-relative.y*scale_factor,-1.40,1.35)
 	pivot.rotation.x = pitch
 
+func toggle_crouch() -> void:
+	if enabled:crouch_requested=not crouch_requested
+
+func is_crouching() -> bool:
+	return crouch_height<STANDING_HEIGHT-0.005
+
+func can_stand() -> bool:
+	if not is_instance_valid(body_collision) or not is_inside_tree():return false
+	# Check only the extension above the current capsule. The currently occupied
+	# shape remains collision-tested while moving. Avoid treating the floor or
+	# walls touching the unchanged lower body as an overhead obstruction.
+	var extension:=STANDING_HEIGHT-crouch_height
+	if extension<=0.005:return true
+	stand_clearance.height=2.0*BODY_RADIUS+extension
+	var center_y:=FOOT_CLEARANCE+crouch_height-BODY_RADIUS+extension*0.5
+	var query:=PhysicsShapeQueryParameters3D.new()
+	query.shape=stand_clearance
+	query.transform=Transform3D(Basis.IDENTITY,global_position+Vector3(0,center_y,0))
+	query.collision_mask=collision_mask
+	query.exclude=[get_rid()]
+	query.collide_with_areas=false
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func update_posture(delta: float) -> void:
+	var target:=CROUCH_HEIGHT if crouch_requested else STANDING_HEIGHT
+	if not crouch_requested and is_crouching() and not can_stand():
+		target=CROUCH_HEIGHT
+	var next_height:=move_toward(crouch_height,target,POSTURE_SPEED*delta)
+	if is_equal_approx(next_height,crouch_height):return
+	crouch_height=next_height
+	var capsule:=body_collision.shape as CapsuleShape3D
+	capsule.height=crouch_height
+	body_collision.position.y=crouch_height*0.5+FOOT_CLEARANCE
+	var amount:=inverse_lerp(CROUCH_HEIGHT,STANDING_HEIGHT,crouch_height)
+	pivot.position.y=lerpf(CROUCH_EYE,STANDING_EYE,amount)
+
 func _physics_process(delta: float) -> void:
 	if not enabled:
 		velocity = Vector3.ZERO
@@ -241,7 +298,8 @@ func _physics_process(delta: float) -> void:
 		look(aim.limit_length(1.0),delta*2.4*Profile.sensitivity)
 	if touch_enabled and touch_move.length() > 0.06:
 		move = touch_move
-	var pace := 5.0 if action_ready("rk_sprint") else 3.5
+	update_posture(delta)
+	var pace := 2.15 if crouch_requested or is_crouching() else (5.0 if action_ready("rk_sprint") else 3.5)
 	var local := Vector3(move.x,0,move.y)
 	var world := transform.basis * local
 	velocity.x = world.x * pace

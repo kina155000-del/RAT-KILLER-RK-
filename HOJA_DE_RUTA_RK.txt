@@ -1284,3 +1284,19 @@ REGISTRO - Circuito de llegada, recogida y extracción
   cobrar al salir; cierre inesperado recupera solo carga entregada una vez.
   Objetivo o tiempo agotado inicia recogida sin resultados automáticos.
   Subir al vehículo y confirmar PARTIR activa cinemática y resultados al final.
+
+REGISTRO - Casa ampliada, refugios y agacharse (30/12/2026)
+  Casa de 20,8 x 15 m frente a 18 x 12 m, conserva entrada y camioneta.
+  Paredes de 0,40 m; cuatro pasos físicos entre habitaciones, uno pequeño
+  reservado a ratones. Cada paso declara su centro y sus dos bocas como
+  dato de nivel para futuras interacciones del juego, no añade explosivos.
+  Dormitorio, sala y cocina redistribuidos; bodega diferenciada, 7 puertas
+  y 6 circuitos. Cama elevada, mesas y estantería con huecos efectivos según
+  tamaño del roedor. La IA busca cobertura, atraviesa pasos reales y sale
+  del refugio tras un tiempo o al detectar cebo. Los roedores siguen siendo
+  alcanzables; colisiones y pago por entrega conservados.
+  Jugador: C/Ctrl, R3 o icono táctil para agacharse, cámara y cápsula cambian
+  suavemente; velocidad reducida y levantarse bloqueado cuando falta altura.
+  Se mantiene movimiento con ataque, recarga, recogida, bolsa y camioneta.
+  Sin mensajes de tutorial adicionales. Pruebas nativas de casa (39) y
+  agacharse (32); escenas de captura separadas del punto de entrada normal.
