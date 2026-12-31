@@ -2,7 +2,7 @@
 
 Juego original 3D en primera persona de acción y progresión. Comienza como exterminador con una escoba y gana monedas para ampliar y mejorar tu equipo.
 
-**v0.2 en desarrollo — personajes 3D (RK-007), ambientación y luces de La casa (RK-015 parcial).**
+**v0.2 en desarrollo — carrera de exterminador, flota, equipo de combate y logística.**
 
 ## Abrir el juego
 
@@ -62,13 +62,15 @@ Se llevan 3 trampas a la casa, de los tipos desbloqueados. El mismo botón coloc
 
 ## Mejoras permanentes de equipo
 
-Disponibles en Armería → Mejoras de equipo (también desde el catálogo o antes de iniciar la misión). El esquema 7 conserva las compras y saldos anteriores; el equipo nuevo empieza en nivel 1.
+Disponibles en Armería → Mejoras de equipo (también desde el catálogo o antes de iniciar la misión). El esquema 8 conserva las compras y saldos anteriores; el equipo nuevo empieza en nivel 1.
 
 | Mejora | Niveles disponibles | Precios sucesivos (monedas) |
 | --- | --- | --- |
 | Capacidad por bolsa | 6 / 8 / 10 / 13 / 16 / 20 / 24 unidades | 40 / 90 / 190 / 400 / 850 / 1700 |
 | Arnés de múltiples bolsas | 1 / 2 / 3 / 4 / 5 bolsas simultáneas | 75 / 180 / 450 / 950 |
 | Asistente logístico | Sin asistente / Humano / Experto / Robot | 350 / 1100 / 3200 |
+| Ayudante exterminador | Sin ayudante / Humano / Experto / Robot | 450 / 1600 / 5400 |
+| Capacidad de camioneta | 8 / 12 / 18 / 26 / 38 / 55 bolsas | 150 / 420 / 1050 / 2500 / 5400 |
 | Soporte ergonómico de carga | Penalización de velocidad por bolsa adicional: 7% / 5,5% / 4% / 2,5% / 1% | 100 / 250 / 550 / 1200 |
 | Pinza telescópica | 2,5 / 2,75 / 3 / 3,25 / 3,5 m de alcance apuntado | 85 / 210 / 480 / 1000 |
 | Trampas en la mochila | 3 a 10 | 5 / 10 / 10 / 10 / 15 / 20 / 25 |
@@ -92,7 +94,44 @@ El máximo combinado es 5 bolsas × 24 unidades = 120 unidades (cada bolsa respe
 | Operario experto | 2 | 3,85 m/s | 1100 |
 | Robot logístico RK | 5 | 5,75 m/s | 3200 |
 
-Se contrata uno y se sustituye por su evolución. Aparece tras la llegada al contrato, recoge exclusivamente bolsas del suelo, busca rutas físicas por la casa, abre puertas cercanas y usa la escalera. No elimina ratas ni recoge cadáveres. La navegación se construye por lotes al aparecer la primera bolsa, sin cargar el grafo en el lobby. Las bolsas inaccesibles quedan recuperables; si se bloquea el transporte busca una salida o deja la carga en un lugar válido. Cuando lleva bolsas, no se permite iniciar la salida hasta que las entregue o suelte. El pago se registra en el mismo diario que la carga manual; la entrega simultánea es atómica y un fallo de guardado mantiene la carga. No cambia el precio de ninguna rata. Las mejoras se guardan en el esquema 7. Pruebas: `tests/logistics.tscn` (32), `tests/logistics_tiers.tscn` (20).
+Se contrata uno y se sustituye por su evolución. Aparece tras la llegada al contrato, recoge exclusivamente bolsas del suelo, busca rutas físicas por la casa, abre puertas cercanas y usa la escalera. No elimina ratas ni recoge cadáveres. La navegación se construye por lotes al aparecer la primera bolsa, sin cargar el grafo en el lobby. Las bolsas inaccesibles quedan recuperables; si se bloquea el transporte busca una salida o deja la carga en un lugar válido. Cuando lleva bolsas y aún hay espacio en la camioneta, no se permite iniciar la salida hasta que las entregue o suelte; si la camioneta está llena, se permite salir sin acreditar excedentes. El pago se registra en el mismo diario que la carga manual; la entrega simultánea es atómica y un fallo de guardado mantiene la carga. No cambia el precio de ninguna rata. Las mejoras se guardan en el esquema 8. Pruebas: `tests/logistics.tscn` (32), `tests/logistics_tiers.tscn` (23).
+
+## Carrera profesional, camioneta y arsenal ampliado (esquema 8)
+
+Las cinco dificultades se desbloquean en orden. Fácil y los tres modos están disponibles desde el inicio. No basta acumular bajas, poseer monedas o dejar pasar el reloj. Cada certificación requiere terminar con éxito, satisfacer el objetivo de bajas y entregar al menos la mitad de la población inicial. El contrarreloj también exige ese mínimo de bajas para ganar. Al menos una certificación por dificultad debe ser Contrato o Exterminio total.
+
+| Licencia nueva | Certificaciones en la dificultad anterior | Entregas mínimas por certificación |
+| --- | ---: | ---: |
+| Medio | 2 en Fácil | 10 |
+| Difícil | 3 en Medio | 20 |
+| Extremo | 3 en Difícil | 35 |
+| Infestación | 4 en Extremo | 60 |
+
+Las licencias se guardan en la misma transacción que el resultado. No se otorgan en cierre abrupto, derrota, abandono, resultado sin entregas suficientes ni fallo de guardado. Los perfiles anteriores no registraban victorias por dificultad: conservan monedas, armas, niveles, trajes y mejoras, y deben certificar desde Fácil. Los artículos ya adquiridos siguen equipables; nuevas armas avanzadas requieren también licencia. La tienda muestra los bloqueos.
+
+**Camioneta:** el límite se mide en bolsas completas o parciales, no en volumen de roedores. Empieza con 8; se mejora hasta 55. Los cinco precios y las licencias requeridas (Fácil a Infestación respectivamente) aparecen en la armería. Todos los depósitos manuales, lanzados y de asistentes comparten el límite y el diario. Cuando solo queda una plaza, se acepta una bolsa y se mantiene la restante en mano/ayudante. La carga que no cabe puede dejarse, recuperarse o abandonarse sin recompensa. El HUD señala ocupación y vehículo lleno; los niveles superiores incorporan refuerzos visuales en la caja. No existen multiplicadores nuevos.
+
+**Ayudante de combate** (independiente del logístico, uno a la vez):
+
+| Evolución | Licencia | Coste | Daño virtual | Velocidad | Alcance | Intervalo |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Humano con escoba | Medio | 450 | 30 | 2,8 | 2,2 | 1,30 s |
+| Humano experto | Difícil | 1600 | 55 | 3,9 | 7 | 0,84 s |
+| Robot exterminador | Extremo | 5400 | 90 | 5,4 | 10 | 0,58 s |
+
+Busca roedores vivos, usa soportes transitables, abre puertas cercanas, se orienta y ataca solo dentro del alcance y con línea de visión; no atraviesa paredes ni ataca otros pisos. Comparte el grafo de navegación de logística cuando existe. Sus bajas se registran por la misma señal y sus restos deben recogerse y entregarse como los del jugador; no genera monedas automáticamente. Se detiene en pausa, recogida y salida.
+
+**13 armas en el catálogo**: se conservan las ocho originales y se añaden cinco herramientas originales con modelos modulares, punto de agarre, animación de primera persona, compra/equipo/mejora y mecánica diferenciada:
+
+| Nueva arma | Precio | Licencia | Función |
+| --- | ---: | --- | --- |
+| Porra eléctrica | 130 | Fácil | Golpe que inmoviliza al superviviente |
+| Lanzarred | 1100 | Medio | Captura temporal de un objetivo |
+| Repetidor RK-3 | 2200 | Difícil | Tres impactos virtuales concentrados |
+| Proyector criogénico | 4500 | Extremo | Área ficticia que inmoviliza hasta cinco objetivos visibles |
+| Lanzagranadas Nova | 9500 | Infestación | Orbe ficticio con trayectoria visible e impacto en área, hasta ocho objetivos |
+
+Se conservan niveles 1–10 y rangos previos. Los precios, daño y requisitos nuevos son balance inicial; no son especificaciones de herramientas reales. Las pruebas de carrera y combate usan perfiles temporales. La calidad visual y el rendimiento en hardware físico están pendientes.
 
 ## La casa — balance de v0.1
 

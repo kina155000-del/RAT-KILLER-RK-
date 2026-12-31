@@ -139,7 +139,7 @@ func run()->void:
 	check(is_instance_valid(catalog) and game.state=="menu","real lobby opens live shop")
 	if not is_instance_valid(catalog):get_tree().quit(1);return
 	await tick(6)
-	check(RKRules.WEAPON_ORDER.size()==8 and catalog.entries.size()>=8,"all eight existing fictional weapon entries")
+	check(RKRules.WEAPON_ORDER.size()==13 and catalog.entries.size()>=13,"all thirteen fictional weapon entries")
 	print("ARSENAL_CLIP_START process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())
 	for index in RKRules.WEAPON_ORDER.size():
 		if index>0:

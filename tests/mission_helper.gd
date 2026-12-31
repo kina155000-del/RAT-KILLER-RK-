@@ -74,3 +74,10 @@ static func pending_reward(game: Node) -> float:
 	for rec in game.cleanup.records.values():
 		total+=float(rec.reward)
 	return total
+
+
+# Fixture for legacy integration suites that deliberately exercise late
+# contracts, not a production unlock path. The career suite tests actual wins.
+static func certify_qa_licenses()->void:
+	Profile.career=RKRules.career_empty()
+	for d in 4:Profile.career[d][1]=RKRules.CAREER_REQUIRED[d]

@@ -115,8 +115,8 @@ func run() -> void:
 	Engine.time_scale=10.0
 	while game.state=="departure":await get_tree().process_frame
 	Engine.time_scale=previous
-	check(game.state=="result" and game.settled and Profile.coins==start_coins+541.5+RKRules.CONTRACT_PAY[game.difficulty] and Profile.cargo_session==0,"departure signal settles only delivered cargo")
+	check(game.state=="result" and game.settled and Profile.coins==start_coins+541.5 and Profile.cargo_session==0 and not game.result_success,"under-target timeout pays delivered cargo only, no contract bonus")
 	game._on_departed()
-	check(Profile.coins==start_coins+541.5+RKRules.CONTRACT_PAY[game.difficulty],"duplicate departure rejected")
+	check(Profile.coins==start_coins+541.5,"duplicate departure rejected")
 	print("RK CLEANUP ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)

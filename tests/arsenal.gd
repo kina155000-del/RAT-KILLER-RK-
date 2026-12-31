@@ -64,8 +64,8 @@ func select_by_pad(id: String) -> void:
 	# All cards are actual focusable nodes; no direct selection mutation.
 	if get_viewport().gui_get_focus_owner()!=catalog.cards[catalog.selected_index]:
 		await pad(JOY_BUTTON_DPAD_LEFT)
-	var target:=ORDER.find(id)
-	for i in ORDER.size()+2:
+	var target:=RKRules.WEAPON_ORDER.find(id)
+	for i in RKRules.WEAPON_ORDER.size()+2:
 		if catalog.selected_index==target: break
 		await pad(JOY_BUTTON_DPAD_DOWN if catalog.selected_index<target else JOY_BUTTON_DPAD_UP)
 
@@ -137,11 +137,12 @@ func run() -> void:
 	# Start the next isolated test from defaults, never from a user profile.
 	Profile._apply(Profile._defaults())
 	Profile.save_profile()
-	check(RKRules.WEAPON_ORDER==ORDER and RKRules.WEAPONS.size()==8,"eight ordered weapons")
+	check(RKRules.WEAPON_ORDER.filter(func(id):return id in ORDER)==ORDER and RKRules.WEAPONS.size()==13,"all eight original weapons retain order within thirteen")
 	check(RKRules.WEAPONS.broom.damage==35 and RKRules.WEAPONS.broom.price==0 and is_equal_approx(RKRules.WEAPONS.broom.cooldown,0.70),"original broom exact")
 	check(RKRules.WEAPONS.pistol.damage==48 and RKRules.WEAPONS.pistol.price==200 and RKRules.WEAPONS.pistol.mag==12 and is_equal_approx(RKRules.WEAPONS.pistol.cooldown,0.32),"original pistol exact")
 	check(RKRules.WEAPONS.shotgun.damage==27 and RKRules.WEAPONS.shotgun.price==700 and RKRules.WEAPONS.shotgun.mag==5 and is_equal_approx(RKRules.WEAPONS.shotgun.cooldown,0.88),"original shotgun exact")
-	Profile.total_kills=1000 # Top rank: every item can be bought.
+	Profile.total_kills=1000 # Rank for the original eight.
+	Mission.certify_qa_licenses()
 	for i in NEW_ITEMS.size():
 		var id: String=NEW_ITEMS[i]
 		check(RKRules.WEAPONS[id].price==NEW_PRICES[i],"new item authored price "+id)
@@ -159,7 +160,7 @@ func run() -> void:
 	game.show_shop()
 	await tick(4)
 	catalog=game.screen.get_node("ShopCatalog")
-	check(catalog.entries.size()==16,"real catalog weapons, suits, traps and extra trap")
+	check(catalog.entries.size()==21,"real catalog weapons, suits, traps and extra trap")
 	# Upgrade every gun/tool, including original starter, through the actual
 	# showroom controls and exact current prices; no test profile mutations.
 	for id in ORDER:

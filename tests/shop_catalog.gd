@@ -123,6 +123,7 @@ func run() -> void:
 	var expected_balance:=initial_coins
 	Profile.coins=expected_balance
 	Profile.total_kills=1000
+	Profile.career[0][1]=RKRules.CAREER_REQUIRED[0]
 	Profile.quality=0
 	Profile.save_profile()
 	game=load("res://main.tscn").instantiate()
@@ -133,7 +134,7 @@ func run() -> void:
 	check(is_instance_valid(catalog) and game.state=="menu","lobby keyboard opens real showroom")
 	if not is_instance_valid(catalog):
 		get_tree().quit(1);return
-	check(catalog.entries.size()==16 and catalog.cards.size()==16,"eight weapons, three suits, four traps and extra trap")
+	check(catalog.entries.size()==21 and catalog.cards.size()==21,"thirteen weapons, three suits, four traps and extra trap")
 	check(catalog.preview.own_world_3d and catalog.preview_container.stretch_shrink==2,"isolated viewport reduced on low quality")
 	check(not game.world.visible and catalog.turntable.get_child_count()==1,"lobby hidden; exactly one live display model")
 	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled and not catalog.upgrade_action.disabled,"starter equipped with available upgrade")

@@ -269,8 +269,9 @@ func refresh() -> void:
 	coins.text=RKRules.money(game.earned)
 	if is_instance_valid(game.cleanup):
 		var units:float=float(game.cleanup.load_units())*0.5
-		cargo_label.text="BOLSAS %d/%d · %s/%s u.\nENTREGADOS %d" % [game.cleanup.hand.size(),game.cleanup.carry_limit,RKRules.money(units),RKRules.money(float(game.cleanup.capacity)*.5),game.cleanup.delivered]
-		if is_instance_valid(game.cleanup.assistant):cargo_label.text+=" · ASIST. %d bolsas" % game.cleanup.assisted_bags
+		cargo_label.text="BOLSAS %d/%d · %s/%s u.\nCAMIÓN %d/%d · ENTREGADOS %d" % [game.cleanup.hand.size(),game.cleanup.carry_limit,RKRules.money(units),RKRules.money(float(game.cleanup.capacity)*.5),game.vehicle.loaded_bags,game.vehicle.cargo_capacity,game.cleanup.delivered]
+		if game.vehicle.free_bags()==0:cargo_label.add_theme_color_override("font_color",Color(1,.5,.24))
+		else:cargo_label.add_theme_color_override("font_color",GOLD)
 		var action: Dictionary=game.interaction_action()
 		cargo_action.visible=not action.is_empty()
 		cargo_action.text=("%s · " % ("Toca" if touch else interact_hint))+str(action.get("label",""))

@@ -12,6 +12,7 @@ var player: RKPlayer
 var trap_kit: RKTrapKit
 var cleanup: RKCleanup
 var vehicle: RKExtractionVehicle
+var combat_helper:RKCombatAssistant
 var cleanup_mode:=false
 var mission_defeat:=false
 var departure_confirmed:=false
@@ -136,6 +137,7 @@ func reset_world() -> void:
 	world = Node3D.new()
 	add_child(world)
 	player = null
+	combat_helper=null
 	lobby_avatar = null
 
 func build_lobby() -> void:
@@ -335,10 +337,18 @@ func options(parent: Node,items: Array,selected: int,change: Callable) -> Option
 func show_match_setup() -> void:
 	var list := page("PREPARAR CONTRATO","La casa · Cocina, sala, dormitorio, cuarto de servicio y jardín")
 	label(list,"Dificultad",18,MUTED)
+	var highest:=Profile.unlocked_difficulty()
+	difficulty=clampi(difficulty,0,highest)
+	mode=clampi(mode,0,2)
 	var names: Array = []
-	for d in RKRules.DIFFICULTIES:
-		names.append(d.name)
-	options(list,names,difficulty,func(i: int): difficulty=i; show_match_setup())
+	for i in RKRules.DIFFICULTIES.size():
+		names.append(RKRules.DIFFICULTIES[i].name+(" · BLOQUEADO" if i>highest else ""))
+	var diff_select:=options(list,names,difficulty,func(i: int): difficulty=i; show_match_setup())
+	for i in range(highest+1,5):diff_select.set_item_disabled(i,true)
+	if highest<4:
+		var career_text:=label(list,RKRules.difficulty_requirement(Profile.career,highest+1),16,GOLD)
+		career_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	else:label(list,"Licencia máxima: Infestación",16,GOLD)
 	label(list,"Modo de juego",18,MUTED)
 	options(list,RKRules.MODES,mode,func(i: int): mode=i; show_match_setup())
 	var d: Dictionary = RKRules.DIFFICULTIES[difficulty]
@@ -346,7 +356,7 @@ func show_match_setup() -> void:
 	if mode == 0:
 		label(list,"Duración",18,MUTED)
 		options(list,["3 minutos","5 minutos","10 minutos"],[180,300,600].find(duration),func(i: int): duration=[180,300,600][i]; show_match_setup())
-		description = "Extermina tantos roedores como puedas. Reaparecen hasta que se agote el tiempo."
+		description = "Elimina al menos %d roedores y consigue más antes de que termine el tiempo. Reaparecen hasta agotar el reloj." % RKRules.career_goal(difficulty)
 	elif mode == 1:
 		description = "Elimina %s roedores para completar el contrato." % RKRules.target(difficulty,mode)
 	else:
@@ -356,7 +366,7 @@ func show_match_setup() -> void:
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
-	label(list,"%d bolsas simultáneas · %s" % [int(Profile.equipment_value("carry")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name],15,MUTED)
+	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name],15,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
@@ -400,16 +410,18 @@ func show_equipment_upgrades() -> void:
 		var level:=Profile.equipment_level(id)
 		var maximum: int=data.values.size()
 		var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
-		if id=="assistant":desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
+		if id in ["assistant","combat_assistant"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
 		var price: int=0
 		if level<maximum:
 			price=data.costs[level-1]
 			desc+=" → "+RKRules.equipment_description(id,level+1)
+		var lock:=Profile.equipment_lock(id,level) if level<maximum else ""
+		if not lock.is_empty():desc+=" · "+lock
 		var row:=item_row(list,data.name,desc)
-		var verb:="CONTRATAR" if id=="assistant" and level==1 else ("EVOLUCIONAR" if id=="assistant" else "MEJORAR")
+		var verb:="CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant"] else "MEJORAR")
 		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
 		RKCoin.mark_button(upgrade,level<maximum)
-		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked
+		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked or not lock.is_empty()
 	button(list,"VOLVER A ARMERÍA",show_armory)
 	focus_menu(list)
 
@@ -459,6 +471,12 @@ func show_stats() -> void:
 	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
 		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
+	label(list,"LICENCIAS DE CARRERA",19,GOLD)
+	for d in 5:
+		var total:=RKRules.career_total(Profile.career,d)
+		var progress:="%d misiones certificadas" % total
+		if d<4:progress+=" / %d para la licencia siguiente" % RKRules.CAREER_REQUIRED[d]
+		item_row(list,RKRules.DIFFICULTIES[d].name+(" · BLOQUEADA" if d>Profile.unlocked_difficulty() else " · DISPONIBLE"),progress)
 	coin_label(list,"Recompensa base: Ratón 0,5 · Común 1 · Veloz 2 · Mutante 5 · Radiactiva 10 · Tanque 20 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"VOLVER AL LOBBY",show_lobby)
 	focus_menu(list)
@@ -579,6 +597,9 @@ func capture_control(event:InputEvent)->bool:
 # The existing synchronous mission API remains deterministic for tests/tools.
 func request_match() -> void:
 	if state not in ["lobby","menu","result"] or (state=="result" and not settled):return
+	if not Profile.can_play(difficulty,mode):
+		show_match_setup()
+		return
 	state="loading"
 	var r:=new_screen()
 	var cover:=ColorRect.new()
@@ -594,6 +615,9 @@ func request_match() -> void:
 
 func start_match() -> void:
 	if state in ["arrival","playing","driver","departure","paused"] or (state=="result" and not settled):
+		return
+	if not Profile.can_play(difficulty,mode):
+		show_match_setup()
 		return
 	var new_id: int = Profile.begin_mission()
 	if new_id==0:
@@ -661,6 +685,11 @@ func _on_arrived() -> void:
 	state="playing"
 	player.resume_inputs()
 	cleanup.start_assistant()
+	var fighter_tier:=int(Profile.equipment_value("combat_assistant"))
+	if fighter_tier>0:
+		combat_helper=RKCombatAssistant.new()
+		world.add_child(combat_helper)
+		combat_helper.setup(self,fighter_tier)
 	var population:int=int(RKRules.DIFFICULTIES[difficulty].population)
 	var downstairs:int=roundi(population*.55)
 	for i in population:
@@ -680,6 +709,7 @@ func enter_cleanup(success: bool, reason: String) -> void:
 	player.combat_enabled=false
 	player.clear_touch()
 	trap_kit.process_mode=Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(combat_helper):combat_helper.cease()
 	# End scoring immediately, but retain every registered corpse and bag.
 	for rat in get_tree().get_nodes_in_group("rats"):
 		if rat.get_parent()==world and not rat.dead:
@@ -703,10 +733,13 @@ func interaction_action() -> Dictionary:
 		return {"kind":"blocked","label":"MANOS OCUPADAS" if item.kind=="pickup" else "BOLSAS LLENAS"}
 	var zone:=vehicle.aimed_zone(player.camera)
 	var point:=player.global_position
-	if cleanup.carried!=0 and zone=="cargo" and vehicle.can_load(point):
-		return {"kind":"deposit","label":"CARGAR" if cleanup.hand.size()==1 else "CARGAR %d BOLSAS" % cleanup.hand.size()}
+	if zone=="cargo" and vehicle.can_load(point):
+		if vehicle.free_bags()==0:return {"kind":"blocked","label":"CAMIONETA LLENA · %d/%d" % [vehicle.loaded_bags,vehicle.cargo_capacity]}
+		if cleanup.carried!=0:
+			var count:=mini(cleanup.hand.size(),vehicle.free_bags())
+			return {"kind":"deposit","label":"CARGAR %d/%d BOLSAS" % [count,cleanup.hand.size()] if cleanup.hand.size()>1 else "CARGAR"}
 	if cleanup.carried==0 and cleanup.flying.is_empty() and zone=="board" and vehicle.can_board(point):
-		return {"kind":"blocked","label":"ASISTENTE DESCARGANDO"} if cleanup.assistant_busy() else {"kind":"board","label":"SUBIR"}
+		return {"kind":"blocked","label":"ASISTENTE DESCARGANDO"} if cleanup.assistant_busy() and vehicle.free_bags()>0 else {"kind":"board","label":"SUBIR"}
 	return {}
 
 func interact() -> void:
@@ -715,6 +748,7 @@ func interact() -> void:
 		"deposit":cleanup.deposit()
 		"board":
 			if vehicle.board(player):
+				if is_instance_valid(combat_helper):combat_helper.cease()
 				player.suspend()
 				state="driver"
 				status_line=""
@@ -875,19 +909,26 @@ func finish_match(success: bool, reason: String) -> void:
 	var contract:=RKRules.contract_bonus(int(Profile.equipment_value("contract")),difficulty) if success else 0
 	earned+=contract
 	var rank_before:=RKRules.rank_index(Profile.total_kills)
-	settled=Profile.settle(earned,kills,success,mission_id)
+	var license_before:=Profile.unlocked_difficulty()
+	var completed_before:=RKRules.career_total(Profile.career,difficulty)
+	settled=Profile.settle(earned,kills,success,mission_id,difficulty,mode)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var r := new_screen()
 	header(r)
 	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
 	label(p,reason,30,GOLD)
 	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
-	if cleanup.assisted_bags>0:label(p,"Bolsas entregadas por asistente: %d" % cleanup.assisted_bags,17,MUTED)
+	if cleanup.assisted_bags>0 or is_instance_valid(combat_helper):
+		label(p,"Logística: %d bolsas · Ayudante combate: %d bajas" % [cleanup.assisted_bags,combat_helper.kills if is_instance_valid(combat_helper) else 0],17,MUTED)
 	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if contract>0:
 		coin_label(p,"Incluye pago por contrato: +%d" % contract,18,GOLD)
 	if settled:
-		label(p,"Siguiente rango: %s" % RKRules.next_rank_text(Profile.total_kills),16,MUTED)
+		var career_result:="Siguiente rango: "+RKRules.next_rank_text(Profile.total_kills)
+		if Profile.unlocked_difficulty()>license_before:career_result="NUEVA LICENCIA: "+RKRules.DIFFICULTIES[Profile.unlocked_difficulty()].name
+		elif RKRules.career_total(Profile.career,difficulty)>completed_before:career_result="Misión certificada · "+str(RKRules.career_total(Profile.career,difficulty))+" completadas en "+RKRules.DIFFICULTIES[difficulty].name
+		elif success:career_result="Sin certificación: entrega al menos %d roedores y cumple el objetivo." % RKRules.career_goal(difficulty)
+		label(p,career_result,16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if settled and RKRules.rank_index(Profile.total_kills)>rank_before:
 		var rank: Dictionary=RKRules.RANKS[RKRules.rank_index(Profile.total_kills)]
 		label(p,"Nuevo rango: %s (recompensa incluida en el saldo)" % rank.name,18,GOLD)
@@ -912,7 +953,8 @@ func _process(delta: float) -> void:
 		if state=="playing" and not cleanup_mode and mode==0:
 			remaining_time=maxf(0.0,remaining_time-delta)
 			if remaining_time<=0:
-				enter_cleanup(true,"Tiempo agotado")
+				var enough:=kills>=RKRules.career_goal(difficulty)
+				enter_cleanup(enough,"Tiempo agotado · objetivo cumplido" if enough else "Tiempo agotado · objetivo mínimo no alcanzado")
 				return
 			spawn_cooldown-=delta
 			if respawn_queue>0 and spawn_cooldown<=0:

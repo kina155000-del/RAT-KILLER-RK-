@@ -54,6 +54,7 @@ const WEAPON_ART_IDS = ["broom","bat","pistol","hammer","shotgun","carbine","pre
 static var weapon_scenes: Dictionary = {}
 
 static func weapon(parent: Node3D, id: String) -> Node3D:
+	if id in RKExpandedArsenal.IDS:return RKExpandedArsenal.build(parent,id)
 	if id in WEAPON_ART_IDS:
 		var path := "res://assets/arsenal/weapon_%s.glb" % id
 		if not weapon_scenes.has(id) and ResourceLoader.exists(path):

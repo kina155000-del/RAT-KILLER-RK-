@@ -262,7 +262,7 @@ func place_floor_bag(id:int,point:Vector3)->void:
 	for node in bag.object.find_children("*","VisualInstance3D",true,false):node.layers=2 if point.y < -1.60 else 1
 
 func assistant_pickup(id:int,who:Node3D)->bool:
-	if who!=assistant or not bags.has(id) or bags[id].state!="floor" or vehicle.state!="parked":return false
+	if who!=assistant or not bags.has(id) or bags[id].state!="floor" or vehicle.state!="parked" or vehicle.free_bags()<=who.cargo.size():return false
 	var bag:Dictionary=bags[id]
 	if who.global_position.distance_to(bag.position)>float(who.spec.get("reach",1.28)) or absf(who.global_position.y-bag.position.y)>1.0:return false
 	var query:=PhysicsRayQueryParameters3D.create(who.global_position+Vector3.UP*.50,bag.position+Vector3.UP*.23,1)
@@ -276,13 +276,17 @@ func assistant_pickup(id:int,who:Node3D)->bool:
 func assistant_return(id:int,point:Vector3,who:Node3D)->bool:
 	if who!=assistant or not bags.has(id) or bags[id].state!="assistant":return false
 	if not stage.clear_floor_item(point,.26,true) or not bag_space_clear(point,id):return false
+	var volume:=BoxShape3D.new();volume.size=Vector3(.40,.26,.40)
+	var q:=PhysicsShapeQueryParameters3D.new();q.shape=volume;q.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*.24);q.collision_mask=1
+	if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():return false
 	place_floor_bag(id,point)
 	changed.emit()
 	return true
 
 func assistant_deposit(ids:Array[int],who:Node3D)->bool:
 	if who!=assistant or not vehicle.can_load(who.global_position):return false
-	return _deposit_bags(ids,"assistant")
+	if vehicle.free_bags()==0:return false
+	return _deposit_bags(ids.slice(0,vehicle.free_bags()),"assistant")
 
 func pickup(id: int, require_aim: bool=false) -> bool:
 	if not can_pickup() or not bags.has(id):return false
@@ -392,7 +396,10 @@ func _physics_process(delta: float) -> void:
 
 func deposit() -> bool:
 	if hand.is_empty() or not is_instance_valid(vehicle) or not vehicle.can_load(player.global_position) or not player.enabled:return false
-	return _deposit_bags(hand.duplicate(),"carried")
+	if vehicle.free_bags()==0:
+		notice.emit("Camioneta llena. Regresa al volante para finalizar.")
+		return false
+	return _deposit_bags(hand.slice(0,vehicle.free_bags()),"carried")
 
 func _deposit_bag(bag_id:int)->bool:
 	return _deposit_bags([bag_id],"flying")
@@ -400,7 +407,7 @@ func _deposit_bag(bag_id:int)->bool:
 # One durable checkpoint for an entire delivered batch (player, assistant,
 # or thrown bag). No effect or new coin if the actual save fails.
 func _deposit_bags(ids:Array[int],source:String)->bool:
-	if ids.is_empty() or not is_instance_valid(vehicle) or vehicle.state!="parked":return false
+	if ids.is_empty() or not is_instance_valid(vehicle) or vehicle.state!="parked" or ids.size()>vehicle.free_bags():return false
 	var amount:=0.0
 	var count:=0
 	var manifest:Array[int]=[]

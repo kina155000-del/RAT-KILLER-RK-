@@ -1460,3 +1460,36 @@ REGISTRO 2026-12-31 — RK-018: salto, personalización de controles y optimizac
 - CI: player_controls (26 comprobaciones) y performance (6); 20.000
   decisiones equivalentes de navegación, incluidos obstáculos y puertas.
   Pendiente medir FPS y tiempos de fotograma en Windows/Android físicos.
+
+REGISTRO — RK-013 / RK-017: carrera con licencias, camioneta y ayudante de combate
+- Esquema 8: conserva saldo, rango, armas, niveles, compras, trajes y
+  mejoras. Los perfiles anteriores no tenían certificados por dificultad,
+  por lo que deben certificar desde Fácil; ninguna compra previa se pierde.
+- Desbloqueo secuencial: 2 certificaciones en Fácil -> Medio, 3 en Medio
+  -> Difícil, 3 en Difícil -> Extremo y 4 en Extremo -> Infestación.
+  Se requiere al menos un Contrato o Exterminio total por escalón, éxito
+  del objetivo y entrega >=50% de la población inicial (10/20/35/60/100).
+  Contrarreloj exige dicha cantidad de bajas para ganar. Salida sin
+  objetivo, derrota, cierre abrupto o guardado fallido no certifican.
+  Inicio directo y UI respetan las licencias, no basta riqueza ni rango.
+- Camioneta: 8/12/18/26/38/55 bolsas por contrato; compras 150/420/1050/
+  2500/5400 y licencias Fácil/Medio/Difícil/Extremo/Infestación. Incluye
+  refuerzos visibles y HUD de carga. Todos los orígenes de depósito comparten
+  slots, diario transaccional, aceptación parcial y conservación de excedente.
+  Si queda llena, se puede terminar sin acreditar las bolsas no entregadas.
+- Ayudante de combate, uno independiente del logístico: humano (450,
+  Medio), humano experto (1600, Difícil), robot (5400, Extremo). Daño
+  virtual 30/55/90; velocidad 2.8/3.9/5.4; alcance 2.2/7/10; intervalos
+  1.30/.84/.58. Navega sobre suelo real, comparte grafo del transportista,
+  usa puertas y respeta alcance y oclusión. Bajas registradas una vez; no
+  recoge ni deposita restos; no obtiene dinero sin entrega.
+- Arsenal de 8 a 13: porra eléctrica, lanzarred, repetidor de ráfagas,
+  proyector criogénico y lanzagranadas ficticio Nova. Modelos modulares
+  originales con agarres, animación, tienda y niveles; el Nova recorre
+  trayectoria e impacta en colisión. Las armas previas no cambian daño
+  ni precios; las nuevas compras avanzadas tienen requisitos de licencia.
+- Recompensas base y exclusividad de multiplicadores por dorada intactas.
+  Precios y requisitos nuevos son propuestas de balance implementadas.
+- Pruebas CI nuevas: career y combat_crew, regresiones de catálogo,
+  economía, logística, física, controles y 200 roedores. Pendiente
+  validación gráfica y de ritmo de progresión en partidas reales.

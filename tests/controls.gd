@@ -79,6 +79,7 @@ func focused() -> bool:
 
 func run() -> void:
 	Profile.touch = false
+	Mission.certify_qa_licenses()
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await tick(3)

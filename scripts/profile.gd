@@ -1,12 +1,13 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 7
+const SCHEMA_VERSION = 8
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
+var career:Array=RKRules.career_empty()
 var equipment: Dictionary = {}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
@@ -34,7 +35,7 @@ func _ready() -> void:
 	load_profile()
 
 func _defaults() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
+	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap","equipment":{},
 		"controls":{},"performance_mode":true,"fps_limit":60,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
@@ -52,7 +53,7 @@ func _half(value: float) -> float:
 	return floorf(clampf(value,0.0,float(MAX_COUNTER))*2.0)*0.5
 
 func _snapshot() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
+	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
 		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
@@ -62,6 +63,7 @@ func _apply(data: Dictionary) -> void:
 	total_kills=data.total_kills
 	matches=data.matches
 	wins=data.wins
+	career=data.get("career",RKRules.career_empty()).duplicate(true)
 	weapons=data.weapons.duplicate(true)
 	suits=data.suits.duplicate(true)
 	equipped_weapon=data.equipped_weapon
@@ -112,6 +114,14 @@ func _read_candidate(path: String) -> Dictionary:
 	for name in ["total_kills","matches","wins"]:
 		data[name]=_whole(raw.get(name,0),0)
 	data.wins=mini(data.wins,data.matches)
+	# Prior saves never stored wins by difficulty; retain every purchase and
+	# rank, but require genuine new certifications rather than guessing them.
+	var saved_career:Variant=raw.get("career",[])
+	if saved_career is Array:
+		for d in mini(5,saved_career.size()):
+			if not saved_career[d] is Array:continue
+			for m in mini(3,saved_career[d].size()):
+				data.career[d][m]=_whole(saved_career[d][m],0,0,1000000)
 	var loaded: Variant=raw.get("weapons",{})
 	if loaded is Dictionary:
 		for id in RKRules.WEAPON_ORDER:
@@ -296,6 +306,16 @@ func reset_controls()->bool:
 	RKInputBindings.install(controls)
 	return true
 
+func unlocked_difficulty()->int:
+	return RKRules.unlocked_difficulty(career)
+
+func can_play(difficulty:int,mode:int)->bool:
+	return difficulty>=0 and difficulty<=unlocked_difficulty() and mode>=0 and mode<RKRules.MODES.size()
+
+func equipment_lock(id:String,level:int)->String:
+	var target:=RKRules.equipment_license(id,level)
+	return "Requiere licencia "+RKRules.DIFFICULTIES[target].name if unlocked_difficulty()<target else ""
+
 func equipment_level(id: String) -> int:
 	return int(equipment.get(id,1))
 
@@ -306,7 +326,7 @@ func upgrade_equipment(id: String, expected_level: int=-1) -> bool:
 	if not RKRules.EQUIPMENT_UPGRADES.has(id):return false
 	var level:=equipment_level(id)
 	var costs: Array=RKRules.EQUIPMENT_UPGRADES[id].costs
-	if level>costs.size() or (expected_level!=-1 and level!=expected_level):return false
+	if level>costs.size() or (expected_level!=-1 and level!=expected_level) or not equipment_lock(id,level).is_empty():return false
 	var cost: int=costs[level-1]
 	if coins<cost:return false
 	var before:=_snapshot()
@@ -318,7 +338,7 @@ func buy_weapon(id: String) -> bool:
 	if not RKRules.WEAPONS.has(id) or weapons.has(id):
 		return false
 	var cost: int = RKRules.WEAPONS[id].price
-	if not RKRules.locked_by(RKRules.WEAPONS[id],total_kills).is_empty():
+	if not RKRules.locked_by(RKRules.WEAPONS[id],total_kills,unlocked_difficulty()).is_empty():
 		return false
 	if coins < cost:
 		return false
@@ -403,7 +423,7 @@ func checkpoint_cargo(session_id: int, reward: float, delivered: int) -> bool:
 	cargo_delivered=delivered
 	return _commit(before)
 
-func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
+func settle(earned: float, kills: int, success: bool, session_id: int, difficulty:int=-1, mode:int=-1) -> bool:
 	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
 		return false
 	var before:=_snapshot()
@@ -413,6 +433,11 @@ func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 	total_kills=mini(MAX_COUNTER,total_kills+clampi(kills,0,MAX_COUNTER))
 	matches=mini(MAX_COUNTER,matches+1)
 	wins=mini(matches,wins+int(success))
+	# Certify only an authorized, successful mission with real journaled
+	# cargo and a meaningful objective. A close/crash does not certify.
+	if success and can_play(difficulty,mode) and cargo_session==session_id and cargo_delivered>=RKRules.career_goal(difficulty) and cargo_delivered<=kills:
+		var objective:=RKRules.career_goal(difficulty) if mode==0 else RKRules.target(difficulty,mode)
+		if kills>=objective:career[difficulty][mode]=mini(1000000,int(career[difficulty][mode])+1)
 	last_settled_session=session_id
 	cargo_session=0
 	cargo_reward=0.0

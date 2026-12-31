@@ -172,6 +172,7 @@ func run() -> void:
 	check(game.state=="playing" and game.cleanup_mode,"contract enters cleanup")
 	await Mission.depart(game)
 	game.mode=0
+	Mission.certify_qa_licenses()
 	game.difficulty=4
 	Profile.quality=0
 	game.start_match()

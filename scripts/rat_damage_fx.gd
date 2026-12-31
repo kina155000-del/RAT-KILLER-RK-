@@ -27,12 +27,12 @@ func _ready()->void:
 
 func style(source:String)->Dictionary:
 	match source:
-		"cage","shock":return {"radius":0.0,"parts":0,"drops":0,"force":.12}
+		"cage","shock","shock_baton","net_launcher","cryo_projector":return {"radius":0.0,"parts":0,"drops":0,"force":.12}
 		"broom","snap":return {"radius":.10,"parts":0,"drops":0,"force":.16}
 		"bat","hammer":return {"radius":.18,"parts":0,"drops":3,"force":.30}
-		"pistol","carbine":return {"radius":.31,"parts":1,"drops":8,"force":.54}
+		"pistol","carbine","burst_repeater":return {"radius":.31,"parts":1,"drops":8,"force":.54}
 		"shotgun","precision":return {"radius":.41,"parts":2,"drops":12,"force":.75}
-		"pulse_launcher","blast":return {"radius":.50,"parts":3,"drops":14,"force":1.0}
+		"pulse_launcher","blast","nova_launcher":return {"radius":.50,"parts":3,"drops":14,"force":1.0}
 		_:return {"radius":.12,"parts":0,"drops":0,"force":.18}
 
 func budget(kind:String)->int:

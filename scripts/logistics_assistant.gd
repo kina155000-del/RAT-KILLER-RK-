@@ -125,7 +125,7 @@ func build_robot()->void:
 
 # Magnetic arm: the robot takes any visible bag within its reach while passing.
 func grab_nearby()->void:
-	if not spec.has("reach") or action_delay>0.0 or cargo.size()>=int(spec.bags):return
+	if not spec.has("reach") or action_delay>0.0 or cargo.size()>=mini(int(spec.bags),vehicle.free_bags()):return
 	for id in cleanup.bags:
 		var bag:Dictionary=cleanup.bags[id]
 		if bag.state!="floor" or float(retry.get(id,0))>clock:continue
@@ -167,8 +167,12 @@ func plan(to:Vector3,kind:String,id:int=0)->bool:
 
 func choose_work()->void:
 	if action_delay>0.0:return
+	if vehicle.free_bags()==0:
+		if not cargo.is_empty():return_cargo()
+		destination="idle";path.clear();decide_in=.55
+		return
 	var candidates:Array[Dictionary]=[]
-	if cargo.size()<int(spec.bags):
+	if cargo.size()<mini(int(spec.bags),vehicle.free_bags()):
 		for id in cleanup.bags:
 			var bag:Dictionary=cleanup.bags[id]
 			if bag.state!="floor" or float(retry.get(id,0))>clock:continue
@@ -194,7 +198,7 @@ func choose_work()->void:
 
 func return_cargo()->void:
 	for id in cargo.duplicate():
-		for offset:Vector3 in [Vector3.ZERO,Vector3(.48,0,0),Vector3(-.48,0,0),Vector3(0,0,.48),Vector3(0,0,-.48),Vector3(.72,0,.48),Vector3(-.72,0,-.48)]:
+		for offset:Vector3 in [Vector3.ZERO,Vector3(.48,0,0),Vector3(-.48,0,0),Vector3(0,0,.48),Vector3(0,0,-.48),Vector3(.72,0,.48),Vector3(-.72,0,-.48),Vector3(1.0,0,0),Vector3(-1.0,0,0),Vector3(0,0,1.0),Vector3(0,0,-1.0),Vector3(.9,0,.9),Vector3(-.9,0,-.9)]:
 			var point:=stage.ground_support(global_position+offset,global_position.y,global_position)
 			if not point.is_finite():continue
 			var q:=PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.5,point+Vector3.UP*.25,1)
@@ -244,7 +248,7 @@ func _physics_process(delta:float)->void:
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
 	grab_nearby()
 	if is_instance_valid(beacon):beacon.visible=fmod(clock,.7)<.45
-	if destination=="bag" and (not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor"):
+	if destination=="bag" and (vehicle.free_bags()<=cargo.size() or not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor"):
 		destination="idle"
 		path.clear()
 	if destination=="idle" and decide_in<=0.0:choose_work()
@@ -275,11 +279,19 @@ func _physics_process(delta:float)->void:
 			elif destination=="truck":
 				if cleanup.assistant_deposit(cargo,self):
 					completed_trips+=1
-					cargo.clear()
+					# A simultaneous player delivery may leave fewer free
+					# slots than our load. Keep undelivered manifests intact.
+					for id in cargo.duplicate():
+						if cleanup.bags[id].state=="delivered":cargo.erase(id)
 					refresh_cargo()
 					action_delay=float(spec.delay)
 					destination="idle"
 					path.clear()
+				elif vehicle.free_bags()==0:
+					return_cargo()
+					destination="idle"
+					path.clear()
+					decide_in=.55
 				else:
 					# Failed durable save retains cargo and retries.
 					action_delay=.8

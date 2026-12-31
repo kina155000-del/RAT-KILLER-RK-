@@ -28,12 +28,17 @@ const WEAPONS = {
 	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":60,"rank":0,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
 	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":200,"rank":1,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
 	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":400,"rank":1,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
-	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":700,"rank":2,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
-	"carbine":{"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":3000,"rank":3,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
-	"precision":{"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":1500,"rank":3,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
-	"pulse_launcher":{"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6000,"rank":4,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
+	"shotgun":{"license":1,"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":700,"rank":2,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
+	"carbine":{"license":2,"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":3000,"rank":3,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
+	"precision":{"license":2,"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":1500,"rank":3,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
+	"shock_baton":{"name":"Porra eléctrica RK","description":"Golpe cercano de contacto. Inmoviliza brevemente a un roedor que sobreviva.","price":130,"rank":0,"damage":30,"range":2.3,"cooldown":0.60,"mag":0,"reload":0.0,"color":Color(.3,.9,1),"type":"melee","arc_cos":.82,"max_targets":1,"hold":2.2},
+	"net_launcher":{"name":"Lanzarred RK","description":"Red energética de captura: daño bajo, inmoviliza un objetivo durante varios segundos.","price":1100,"rank":2,"license":1,"damage":24,"range":12.0,"cooldown":1.0,"mag":6,"reload":1.6,"color":Color(.2,.85,.48),"type":"ranged","hold":5.0},
+	"burst_repeater":{"name":"Repetidor RK-3","description":"Tres impactos virtuales concentrados por ráfaga; eficaz contra variantes resistentes.","price":2200,"rank":3,"license":2,"damage":34,"range":26.0,"cooldown":.48,"mag":15,"reload":1.6,"color":Color(.96,.69,.22),"type":"burst","pellets":3},
+	"cryo_projector":{"name":"Proyector criogénico RK","description":"Pulso ficticio de frío que inmoviliza a varios roedores visibles.","price":4500,"rank":3,"license":3,"damage":55,"range":11.0,"cooldown":1.10,"mag":5,"reload":2.0,"color":Color(.47,.83,1),"type":"pulse","area_radius":2.6,"max_targets":5,"hold":4.0},
+	"nova_launcher":{"name":"Lanzagranadas Nova RK","description":"Granada de energía ficticia con trayectoria visible y efecto en área al impactar; pocos usos antes de recargar.","price":9500,"rank":5,"license":4,"damage":180,"range":19.0,"cooldown":1.65,"mag":3,"reload":2.8,"color":Color(1,.47,.17),"type":"grenade","area_radius":3.4,"max_targets":8},
+	"pulse_launcher":{"license":3,"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6000,"rank":4,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
 }
-const WEAPON_ORDER = ["broom", "bat", "pistol", "hammer", "shotgun", "precision", "carbine", "pulse_launcher"]
+const WEAPON_ORDER = ["broom","bat","shock_baton","pistol","hammer","shotgun","net_launcher","precision","burst_repeater","carbine","cryo_projector","pulse_launcher","nova_launcher"]
 const MAX_WEAPON_LEVEL = 10
 # Price-only progression: the agreed rat payouts and the gold bonus are unchanged.
 # Each level costs a share of the weapon itself and grows gently, so maxing a
@@ -62,6 +67,8 @@ const EQUIPMENT_UPGRADES = {
 	"bag":{"name":"Capacidad por bolsa","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
 	"carry":{"name":"Arnés de múltiples bolsas","values":[1,2,3,4,5],"costs":[75,180,450,950]},
 	"assistant":{"name":"Asistente de logística","values":[0,1,2,3],"costs":[350,1100,3200]},
+	"truck":{"name":"Capacidad de camioneta","values":[8,12,18,26,38,55],"costs":[150,420,1050,2500,5400],"licenses":[0,1,2,3,4]},
+	"combat_assistant":{"name":"Ayudante exterminador","values":[0,1,2,3],"costs":[450,1600,5400],"licenses":[1,2,3]},
 	"handling":{"name":"Soporte ergonómico de carga","values":[0.07,0.055,0.04,0.025,0.01],"costs":[100,250,550,1200]},
 	"reach":{"name":"Pinza telescópica de recogida","values":[2.5,2.75,3.0,3.25,3.5],"costs":[85,210,480,1000]},
 	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
@@ -75,6 +82,44 @@ const ASSISTANTS=[
 	{"name":"Operario experto","speed":3.85,"bags":2,"delay":0.38},
 	{"name":"Robot logístico RK","speed":7.2,"bags":5,"delay":0.06,"reach":2.2}
 ]
+
+# A separate career licence is earned by delivering work, not merely farming kills.
+# Each counted contract must return at least half of its initial population.
+const CAREER_REQUIRED=[2,3,3,4,0]
+const COMBAT_ASSISTANTS=[
+	{"name":"Sin ayudante de combate","speed":0.0,"damage":0,"range":0.0,"interval":0.0,"source":"broom"},
+	{"name":"Exterminador humano","speed":2.8,"damage":30,"range":2.2,"interval":1.30,"source":"broom"},
+	{"name":"Exterminador experto","speed":3.9,"damage":55,"range":7.0,"interval":.84,"source":"pistol"},
+	{"name":"Robot exterminador RK","speed":5.4,"damage":90,"range":10.0,"interval":.58,"source":"pulse_launcher"}
+]
+
+static func career_empty()->Array:
+	return [[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]]
+
+static func career_total(career:Array,difficulty:int)->int:
+	if difficulty<0 or difficulty>=career.size():return 0
+	var row:Array=career[difficulty]
+	return int(row[0])+int(row[1])+int(row[2])
+
+static func career_goal(difficulty:int)->int:
+	return ceili(float(DIFFICULTIES[difficulty].population)*.5)
+
+static func unlocked_difficulty(career:Array)->int:
+	var highest:=0
+	for d in 4:
+		if career_total(career,d)<CAREER_REQUIRED[d] or int(career[d][1])+int(career[d][2])==0:break
+		highest=d+1
+	return highest
+
+static func difficulty_requirement(career:Array,difficulty:int)->String:
+	if difficulty<=unlocked_difficulty(career):return ""
+	var previous:=unlocked_difficulty(career)
+	return "%s: %d/%d misiones certificadas (al menos un contrato o exterminio total). Entrega como mínimo %d roedores por misión." % [DIFFICULTIES[previous].name,mini(career_total(career,previous),CAREER_REQUIRED[previous]),CAREER_REQUIRED[previous],career_goal(previous)]
+
+static func equipment_license(id:String,level:int)->int:
+	var row:Dictionary=EQUIPMENT_UPGRADES.get(id,{})
+	var licenses:Array=row.get("licenses",[])
+	return int(licenses[level-1]) if level>0 and level<=licenses.size() else 0
 
 # Career ranks by total kills. Each one pays once, when the match that reaches it settles.
 const RANKS = [
@@ -115,6 +160,11 @@ static func equipment_description(id: String, level: int) -> String:
 		"trap_power":return "+%d usos en pegamento y placa" % int(value)
 		"bag":return "%s unidades por bolsa" % money(value*.5)
 		"carry":return "%d bolsas simultáneas" % int(value)
+		"truck":return "%d bolsas por viaje" % int(value)
+		"combat_assistant":
+			var fighter:Dictionary=COMBAT_ASSISTANTS[int(value)]
+			if value==0:return fighter.name
+			return "%s · %d daño · %.1f m alcance · %.2f s/ataque" % [fighter.name,fighter.damage,fighter.range,fighter.interval]
 		"assistant":
 			var worker:Dictionary=ASSISTANTS[int(value)]
 			if value==0:return worker.name
@@ -148,9 +198,11 @@ static func upgrade_price(id: String, level: int) -> int:
 const CONTRACT_PAY = [15, 35, 80, 180, 400]
 
 # Rank still missing for an item, or empty when it can be bought.
-static func locked_by(item: Dictionary, total_kills: int) -> String:
+static func locked_by(item: Dictionary, total_kills: int, license:int=-1) -> String:
 	var needed := int(item.get("rank",0))
 	if rank_index(total_kills) >= needed:
+		var required:int=item.get("license",0)
+		if license>=0 and license<required:return "Requiere licencia "+DIFFICULTIES[required].name
 		return ""
 	return "Rango %s: faltan %d bajas" % [RANKS[needed].name, RANKS[needed].kills - total_kills]
 

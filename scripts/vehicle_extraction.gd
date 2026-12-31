@@ -31,6 +31,8 @@ var throw_collision: StaticBody3D
 var camera: Camera3D
 var wheels: Array[Node3D]=[]
 var loaded_bags:=0
+var cargo_capacity:=8
+var truck_level:=1
 var progress:=0.0
 var boarding_progress:=0.0
 var boarding_from: Transform3D
@@ -61,6 +63,9 @@ func configure(stage: RKHouse,p: RKPlayer) -> void:
 	cargo=Node3D.new()
 	cargo.name="CargoBags"
 	truck.add_child(cargo)
+	truck_level=Profile.equipment_level("truck")
+	cargo_capacity=int(Profile.equipment_value("truck"))
+	build_capacity_upgrade()
 	collision=StaticBody3D.new()
 	collision.name="ParkedPickupCollider"
 	collision.collision_layer=0
@@ -88,6 +93,31 @@ func configure(stage: RKHouse,p: RKPlayer) -> void:
 	truck.global_position=ENTRY
 	old_position=ENTRY
 	set_process(false)
+
+func build_capacity_upgrade()->void:
+	# The vehicle keeps the same accessible loading footprint. Higher tiers
+	# gain visible reinforced bed rails, straps and a cargo-capacity placard.
+	if truck_level<=1:return
+	var frame:=Node3D.new()
+	frame.name="CargoUpgrade"
+	truck.add_child(frame)
+	var steel:=Color(.16,.22,.25)
+	var trim:=Color(.93,.65,.15)
+	var h:=.13+.075*float(truck_level-1)
+	for x in [-.92,.92]:
+		RKVisuals.shape(frame,"box",Vector3(x,1.56+h*.5,1.60),Vector3(.085,h,2.12),steel)
+		RKVisuals.shape(frame,"box",Vector3(x,1.58+h,1.60),Vector3(.13,.065,2.22),trim)
+		for z in [.65,1.62,2.55]:
+			RKVisuals.shape(frame,"box",Vector3(x,1.52+h*.45,z),Vector3(.14,h+.13,.11),steel)
+	var plate:=Label3D.new()
+	plate.text="RK · "+str(cargo_capacity)+" BOLSAS"
+	plate.font_size=28;plate.pixel_size=.0045;plate.modulate=Color(.98,.81,.38)
+	plate.position=Vector3(0,1.36,2.73)
+	frame.add_child(plate)
+	for mesh in frame.find_children("*","MeshInstance3D",true,false):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func free_bags()->int:
+	return maxi(0,cargo_capacity-loaded_bags)
 
 func _throw_box(at: Vector3, dimensions: Vector3) -> void:
 	var col:=CollisionShape3D.new()
@@ -176,12 +206,13 @@ func _start_departure() -> void:
 	_follow_departure(0)
 	set_process(true)
 
-func add_cargo(count: int) -> void:
-	if count<=0 or state!="parked":return
+func add_cargo(count: int) -> bool:
+	if count<=0 or state!="parked" or count>free_bags():return false
 	loaded_bags+=count
 	# A limited representative physical stack bounds GPU cost regardless of mission length.
 	while cargo.get_child_count()<mini(loaded_bags,MAX_VISIBLE_BAGS):
 		_make_bag(cargo.get_child_count())
+	return true
 
 func _make_bag(i: int) -> void:
 	if bag_material==null:

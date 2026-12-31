@@ -12,6 +12,7 @@ func check(ok:bool,label:String)->void:
 func run()->void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
 	Profile.quality=0;Profile.touch=false;Profile.equipped_weapon="broom"
+	Mission.certify_qa_licenses()
 	game=load("res://main.tscn").instantiate();add_child(game)
 	await get_tree().process_frame
 	game.mode=0;game.duration=180

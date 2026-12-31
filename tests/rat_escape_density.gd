@@ -10,6 +10,7 @@ func check(ok:bool,label:String)->void:
 func run()->void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
 	Profile.quality=0;Profile.touch=false
+	Mission.certify_qa_licenses()
 	var game:Node=load("res://main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame

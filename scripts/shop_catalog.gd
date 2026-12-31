@@ -287,7 +287,7 @@ func _slot_price() -> int:
 
 func _lock(item: Dictionary) -> String:
 	if item.kind in ["weapon","suit"]:
-		return RKRules.locked_by(_entry_data(item),Profile.total_kills)
+		return RKRules.locked_by(_entry_data(item),Profile.total_kills,Profile.unlocked_difficulty())
 	return ""
 
 func _entry_data(item: Dictionary) -> Dictionary:

@@ -39,6 +39,11 @@ const VIEW_PROFILES = {
 	"shotgun":{"home":Vector3(0.27,-0.39,-0.47),"scale":0.57,"duration":0.43,"pitch":0.48,"yaw":0.03,"roll":0.055,"kick":0.14,"reload_drop":0.22,"support":Vector3(0,-0.03,-0.65)},
 	"carbine":{"home":Vector3(0.25,-0.36,-0.45),"scale":0.58,"duration":0.17,"pitch":0.21,"yaw":0.015,"roll":0.015,"kick":0.055,"reload_drop":0.20,"support":Vector3(0,-0.03,-0.53)},
 	"precision":{"home":Vector3(0.24,-0.38,-0.50),"scale":0.54,"duration":0.53,"pitch":0.54,"yaw":0.025,"roll":0.02,"kick":0.16,"reload_drop":0.24,"support":Vector3(0,-0.03,-0.70)},
+	"shock_baton":{"home":Vector3(.30,-.39,-.42),"scale":.60,"duration":.40,"pitch":-.75,"yaw":-.30,"roll":-.19,"kick":.06,"reload_drop":0.0},
+	"net_launcher":{"home":Vector3(.27,-.35,-.44),"scale":.62,"duration":.35,"pitch":.23,"yaw":.03,"roll":.025,"kick":.07,"reload_drop":.20,"support":Vector3(0,-.065,-.44)},
+	"burst_repeater":{"home":Vector3(.25,-.36,-.48),"scale":.62,"duration":.25,"pitch":.32,"yaw":.04,"roll":.02,"kick":.11,"reload_drop":.20,"support":Vector3(0,-.065,-.44)},
+	"cryo_projector":{"home":Vector3(.25,-.36,-.44),"scale":.59,"duration":.47,"pitch":.31,"yaw":.02,"roll":.08,"kick":.09,"reload_drop":.20,"support":Vector3(0,-.065,-.44)},
+	"nova_launcher":{"home":Vector3(.23,-.37,-.47),"scale":.59,"duration":.62,"pitch":.63,"yaw":.05,"roll":.08,"kick":.18,"reload_drop":.26,"support":Vector3(0,-.065,-.44)},
 	"pulse_launcher":{"home":Vector3(0.23,-0.41,-0.49),"scale":0.54,"duration":0.58,"pitch":0.23,"yaw":-0.04,"roll":0.08,"kick":0.12,"reload_drop":0.25,"support":Vector3(0,-0.05,-0.48)}
 }
 var cargo_speed_factor:=1.0
@@ -62,6 +67,7 @@ var move_origin := Vector2.ZERO
 # Store at most one pending press; the existing cooldown/ammunition rules still apply.
 const ATTACK_ACTIONS = ["rk_attack","rk_attack_enter","rk_attack_pad_a","rk_attack_pad_rb","rk_attack_trigger","rk_mouse_attack"]
 var pending_attack := 0.0
+var virtual_grenades:Array[Dictionary]=[]
 var fire_input_armed := false
 var attack_anim := 0.0
 var gait := 0.0
@@ -274,6 +280,7 @@ func _physics_process(delta: float) -> void:
 	for action in blocked_actions.keys():
 		if not Input.is_action_pressed(action):
 			blocked_actions.erase(action)
+	update_virtual_grenades(delta)
 	var move := Vector2(float(action_ready("rk_right"))-float(action_ready("rk_left")),float(action_ready("rk_back"))-float(action_ready("rk_forward"))).limit_length(1.0)
 	var stick := Vector2(action_strength_ready("rk_pad_right")-action_strength_ready("rk_pad_left"),action_strength_ready("rk_pad_down")-action_strength_ready("rk_pad_up"))
 	if stick.length() > 0.0:
@@ -382,7 +389,7 @@ func attack() -> void:
 	cooldown = stats.cooldown
 	attack_anim = 1.0
 	# Scoped game-world alarm, emitted only for a real, accepted attack.
-	var noise_radius:=3.6 if stats.type=="melee" else (11.0 if stats.type=="pulse" else 9.5)
+	var noise_radius:=3.6 if stats.type=="melee" else (11.0 if stats.type in ["pulse","grenade"] else 9.5)
 	set_meta("rk_rat_noise",{"position":global_position,"radius":noise_radius,"frame":Engine.get_physics_frames()})
 	var start := camera.global_position
 	var forward := -camera.global_basis.z
@@ -397,7 +404,7 @@ func attack() -> void:
 				var hit_data := ray(start,start+aim)
 				if hit_data.get("collider") == obj:
 					if not stats.has("max_targets"):
-						obj.hit(stats.damage,weapon_id,hit_data.position,aim.normalized())
+						apply_weapon_hit(obj,int(stats.damage),hit_data.position,aim.normalized())
 					else:
 						candidates.append({"target":obj,"distance":aim.length_squared(),"angle":aim.normalized().dot(forward),"point":hit_data.position,"direction":aim.normalized()})
 		var clustered: bool=stats.has("cluster_radius")
@@ -409,22 +416,30 @@ func attack() -> void:
 			var obj: RKRat=candidate.target
 			if is_instance_valid(obj) and not obj.dead:
 				if clustered and obj.global_position.distance_to(primary)>float(stats.cluster_radius):continue
-				obj.hit(mini(obj.hp,int(stats.damage)),weapon_id,candidate.point,candidate.direction)
+				apply_weapon_hit(obj,mini(obj.hp,int(stats.damage)),candidate.point,candidate.direction)
 				hits+=1
 	elif stats.type == "pulse":
 		emit_virtual_pulse(start,forward)
+	elif stats.type=="grenade":
+		launch_virtual_grenade(start,forward)
 	else:
 		# Existing pistol and original five virtual shotgun strikes retain
 		# the exact previous hit selection and damage values.
-		var pellets := 5 if stats.type == "spread" else 1
+		var pellets := int(stats.get("pellets",5 if stats.type=="spread" else 1))
 		for i in pellets:
 			var direction := forward
 			if i > 0:
-				direction = (forward+camera.global_basis.x*rng.randf_range(-0.075,0.075)+camera.global_basis.y*rng.randf_range(-0.075,0.075)).normalized()
+				var spread:=.025 if stats.type=="burst" else .075
+				direction = (forward+camera.global_basis.x*rng.randf_range(-spread,spread)+camera.global_basis.y*rng.randf_range(-spread,spread)).normalized()
 			var hit_data := ray(start,start+direction*float(stats.range))
 			if hit_data.get("collider") is RKRat:
-				hit_data.collider.hit(stats.damage,weapon_id,hit_data.position,direction)
+				apply_weapon_hit(hit_data.collider,int(stats.damage),hit_data.position,direction)
 	weapon_changed.emit()
+
+func apply_weapon_hit(rat:RKRat,damage:int,point:Vector3,direction:Vector3)->void:
+	rat.hit(damage,weapon_id,point,direction)
+	if not rat.dead and stats.has("hold"):
+		rat.hold(float(stats.hold)*(.6 if rat.species=="tank" else 1.0))
 
 # A bounded, fictional energy pulse. No physical projectile or real explosive
 # model: one virtual collision point, visible targets, and a fixed game cap.
@@ -433,6 +448,39 @@ func emit_virtual_pulse(start: Vector3, forward: Vector3) -> void:
 	var point: Vector3=contact.get("position",start+forward*float(stats.range))
 	var source:=point-forward*0.025
 	var direct: Variant=contact.get("collider")
+	apply_virtual_area(point,source,direct)
+
+func launch_virtual_grenade(start:Vector3,forward:Vector3)->void:
+	var orb:=RKVisuals.shape(get_parent(),"sphere",Vector3.ZERO,Vector3(.16,.16,.16),Color(1,.45,.12),Vector3.ZERO,1.8)
+	orb.name="RKNovaOrb"
+	orb.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.global_position=start+forward*.18
+	virtual_grenades.append({"node":orb,"velocity":forward*14.0,"remaining":1.35})
+
+func update_virtual_grenades(delta:float)->void:
+	for i in range(virtual_grenades.size()-1,-1,-1):
+		var f:Dictionary=virtual_grenades[i]
+		var orb:Node3D=f.node
+		if not is_instance_valid(orb):
+			virtual_grenades.remove_at(i);continue
+		if not combat_enabled:
+			orb.queue_free();virtual_grenades.remove_at(i);continue
+		var start:=orb.global_position
+		f.velocity+=Vector3.DOWN*4.0*delta
+		var flight_velocity:Vector3=f.velocity
+		var end:=start+flight_velocity*delta
+		var hit_data:=ray(start,end)
+		f.remaining-=delta
+		if not hit_data.is_empty() or float(f.remaining)<=0:
+			var point:Vector3=hit_data.get("position",end)
+			var source:=point-flight_velocity.normalized()*.035
+			apply_virtual_area(point,source,hit_data.get("collider"))
+			orb.queue_free();virtual_grenades.remove_at(i)
+		else:
+			orb.global_position=end
+			virtual_grenades[i]=f
+
+func apply_virtual_area(point:Vector3,source:Vector3,direct:Variant)->void:
 	var radius: float=stats.area_radius
 	var targets: Array[Dictionary]=[]
 	for obj in get_tree().get_nodes_in_group("rats"):
@@ -452,7 +500,7 @@ func emit_virtual_pulse(start: Vector3, forward: Vector3) -> void:
 	for i in mini(targets.size(),int(stats.max_targets)):
 		var obj: RKRat=targets[i].target
 		if is_instance_valid(obj) and not obj.dead:
-			obj.hit(mini(obj.hp,int(stats.damage)),weapon_id,obj.global_position+Vector3.UP*.23*float(obj.data.size),(obj.global_position-point).normalized())
+			apply_weapon_hit(obj,mini(obj.hp,int(stats.damage)),obj.global_position+Vector3.UP*.23*float(obj.data.size),(obj.global_position-point).normalized())
 	show_virtual_pulse(point,radius)
 
 # Short original synthesized sci-fi SFX; no music, samples or external audio.
@@ -487,7 +535,7 @@ func show_virtual_pulse(point: Vector3,radius: float) -> void:
 	var mat:=StandardMaterial3D.new()
 	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color=Color(0.22,0.93,1.0,0.65)
+	mat.albedo_color=Color(stats.color,.65) if weapon_id in ["cryo_projector","nova_launcher"] else Color(0.22,0.93,1.0,0.65)
 	fx.material_override=mat
 	fx.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child(fx)

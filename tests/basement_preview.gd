@@ -38,6 +38,7 @@ func run()->void:
 	add_child(game)
 	await get_tree().process_frame
 	game.mode=0
+	Profile.career[0][1]=RKRules.CAREER_REQUIRED[0]
 	game.difficulty=1 # Actual 40 population; 22 in basement, not doubled.
 	game.rng.seed=372773
 	game.start_match()
