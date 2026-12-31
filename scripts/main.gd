@@ -45,6 +45,7 @@ var hud_weapon: Label
 var hud_notice: Label
 var hud_gold: Label
 var hud_root: Control
+var hud_ui: RKGameHUD
 var tv_mode := OS.has_feature("android_tv")
 var attack_control: Button
 var reload_control: Button
@@ -516,111 +517,29 @@ func on_rat_eliminated(rat: RKRat) -> void:
 
 func build_hud() -> void:
 	var r := new_screen()
-	hud_root = r
-	var left := panel(r,Vector4(0,0,0,0),Vector4(18,16,360,124),true)
-	label(left,RKRules.DIFFICULTIES[difficulty].name.to_upper()+"  /  "+RKRules.MODES[mode].to_upper(),14,GOLD)
-	hud_info=label(left,"",24)
-	hud_gold=label(left,"",16,GOLD)
-	var right := panel(r,Vector4(1,0,1,0),Vector4(-248,16,-18,102),true)
-	label(right,"MONEDAS DE MISIÓN",13,MUTED)
-	hud_coins=label(right,"",30,GOLD)
-	var bottom := panel(r,Vector4(0,1,0,1),Vector4(18,-115,265,-18),true)
-	hud_health_label=label(bottom,"",17)
-	hud_health=ProgressBar.new()
-	hud_health.max_value=player.max_hp
-	hud_health.custom_minimum_size.y=16
-	hud_health.show_percentage=false
-	bottom.add_child(hud_health)
-	var right_bottom := panel(r,Vector4(1,1,1,1),Vector4(-285,-140,-18,-18),true)
-	hud_weapon=label(right_bottom,"",16)
-	hud_trap=label(right_bottom,"",15,GOLD)
-	var aim_center := CenterContainer.new()
-	aim_center.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	r.add_child(aim_center)
-	aim_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var crosshair := label(aim_center,"+",31,Color(1,0.96,0.75))
-	crosshair.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var notice := label(r,"",22,GOLD)
-	notice.anchor_left=0.5
-	notice.anchor_right=0.5
-	notice.anchor_top=0.12
-	notice.offset_left=-250
-	notice.offset_right=250
-	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hud_notice=notice
-	if touch_controls_enabled():
-		var attack_button := Button.new()
-		attack_button.text="ATACAR"
-		r.add_child(attack_button)
-		attack_button.anchor_left=1
-		attack_button.anchor_top=1
-		attack_button.anchor_right=1
-		attack_button.anchor_bottom=1
-		attack_button.offset_left=-150
-		attack_button.offset_right=-20
-		attack_button.offset_top=-250
-		attack_button.offset_bottom=-150
-		attack_button.focus_mode=Control.FOCUS_NONE
-		attack_control = attack_button
-		attack_button.button_down.connect(func():
-			if is_instance_valid(player) and state=="playing":
-				player.touch_fire=true
-				player.queue_attack())
-		attack_button.button_up.connect(func():
-			if is_instance_valid(player): player.touch_fire=false)
-		var reload_button := button(r,"RECARGAR",func(): player.reload_weapon())
-		reload_button.anchor_left=1
-		reload_button.anchor_top=1
-		reload_button.offset_left=-290
-		reload_button.offset_top=-205
-		reload_button.offset_right=-156
-		reload_button.offset_bottom=-150
-		reload_button.focus_mode=Control.FOCUS_NONE
-		reload_control = reload_button
-		# Trap buttons sit above the reload button, clear of the look area centre.
-		var trap_button := button(r,"TRAMPA",func(): trap_kit.place())
-		var next_button := button(r,"CAMBIAR",func(): trap_kit.cycle())
-		var slot := 0
-		for b in [trap_button,next_button]:
-			b.anchor_left=1
-			b.anchor_top=1
-			b.anchor_right=1
-			b.anchor_bottom=1
-			b.offset_left=-290 if slot==0 else -150
-			b.offset_right=-156 if slot==0 else -20
-			b.offset_top=-315
-			b.offset_bottom=-260
-			b.focus_mode=Control.FOCUS_NONE
-			slot+=1
-		trap_control = trap_button
-		trap_next_control = next_button
-		var pause_button := button(r,"PAUSA",pause_match)
-		pause_button.position=Vector2(24,142)
-		pause_button.focus_mode=Control.FOCUS_NONE
-		pause_control = pause_button
+	hud_root=r
+	hud_ui=RKGameHUD.new()
+	hud_ui.name="GameHUD"
+	r.add_child(hud_ui)
+	hud_ui.open(self,touch_controls_enabled())
+	hud_info=hud_ui.info
+	hud_coins=hud_ui.coins
+	hud_health=hud_ui.health
+	hud_health_label=hud_ui.health_label
+	hud_weapon=hud_ui.weapon
+	hud_notice=hud_ui.notice
+	hud_gold=hud_ui.gold
+	hud_trap=hud_ui.trap
+	attack_control=hud_ui.attack
+	reload_control=hud_ui.reload
+	trap_control=hud_ui.place
+	trap_next_control=hud_ui.cycle
+	pause_control=hud_ui.pause
 	update_hud()
 
 func update_hud() -> void:
-	if not is_instance_valid(hud_info) or not is_instance_valid(player):
-		return
-	match mode:
-		0:
-			var t := ceili(remaining_time)
-			hud_info.text="%02d:%02d  ·  %d bajas" % [t/60,t%60,kills]
-		1:
-			hud_info.text="%d / %d bajas" % [kills,RKRules.target(difficulty,mode)]
-		2:
-			hud_info.text="%d roedores restantes" % active_rats
-	hud_coins.text=RKRules.money(earned)
-	hud_gold.text="BONO DORADO ×2  ·  %ds" % ceili(gold_time) if gold_time>0 else ""
-	hud_health_label.text="SALUD  %d / %d" % [player.hp,player.max_hp]
-	hud_health.value=player.hp
-	hud_notice.text=status_line if status_time>0 else ""
-	var ammo_text := "CUERPO A CUERPO" if player.stats.mag==0 else ("RECARGANDO" if player.reloading>0 else "%d / %d" % [player.ammo,player.stats.mag])
-	hud_weapon.text="%s  ·  Nv.%d\n%s" % [player.stats.name,Profile.weapons[player.weapon_id],ammo_text]
-	if is_instance_valid(trap_kit) and is_instance_valid(hud_trap):
-		hud_trap.text=trap_kit.summary()
+	if is_instance_valid(hud_ui) and is_instance_valid(player):
+		hud_ui.refresh()
 
 func pause_match() -> void:
 	if state!="playing":
@@ -714,20 +633,20 @@ func _input(event: InputEvent) -> void:
 					attack_touch = event.index
 					player.touch_fire = true
 					player.queue_attack()
-				button_touches[event.index] = true
-			elif is_instance_valid(reload_control) and reload_control.get_global_rect().has_point(event.position):
-				button_touches[event.index] = true
+				button_touches[event.index] = attack_control
+			elif is_instance_valid(reload_control) and reload_control.visible and reload_control.get_global_rect().has_point(event.position):
+				button_touches[event.index] = reload_control
 				player.reload_weapon()
 			elif is_instance_valid(trap_control) and trap_control.get_global_rect().has_point(event.position):
-				button_touches[event.index] = true
+				button_touches[event.index] = trap_control
 				trap_kit.place()
 			elif is_instance_valid(trap_next_control) and trap_next_control.get_global_rect().has_point(event.position):
-				button_touches[event.index] = true
+				button_touches[event.index] = trap_next_control
 				trap_kit.cycle()
 			elif is_instance_valid(pause_control) and pause_control.get_global_rect().has_point(event.position):
 				pause_match()
 			elif is_instance_valid(stage) and stage.accepts_light_touch(event.position):
-				button_touches[event.index] = true
+				button_touches[event.index] = stage.light_prompt
 				stage.request_light_toggle()
 			else:
 				player.handle_touch(event)
