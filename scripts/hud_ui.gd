@@ -33,6 +33,8 @@ var reticle_container: CenterContainer
 var interaction: Button
 var cargo_action: Button
 var drop_action: Button
+var throw_action: Button
+var bag_hint: Label
 var cargo_label: Label
 var pressed_interaction:=false
 var objective_rect:=Rect2()
@@ -113,6 +115,15 @@ func open(owner: Node, is_touch: bool) -> void:
 	drop_action.text="DEJAR"
 	add_child(drop_action)
 	drop_action.pressed.connect(func():game.cleanup.drop())
+	throw_action=Button.new()
+	throw_action.name="ThrowBag"
+	throw_action.focus_mode=Control.FOCUS_NONE
+	throw_action.text="LANZAR"
+	add_child(throw_action)
+	throw_action.pressed.connect(func():game.cleanup.throw_bag())
+	bag_hint=make_label("BagControls",15,GOLD)
+	bag_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	bag_hint.text="T · Dejar   V · Lanzar   L3 · Tocar / mantener"
 	interaction=game.stage.light_prompt if is_instance_valid(game.stage) and is_instance_valid(game.stage.light_prompt) else null
 	if interaction!=null:
 		style_interaction(false)
@@ -176,7 +187,9 @@ func _layout() -> void:
 	place_rect(gold,_rect(55,125,176,30))
 	place_rect(cargo_label,_rect(w-266,103 if not touch else 197,244,38))
 	place_rect(cargo_action,_rect(w-350,h-321,328,54) if touch else _rect(w*.5-216,h*.57,432,48))
-	place_rect(drop_action,_rect(w-240,h-382,218,48) if touch else _rect(w*.5-155,h*.57+54,310,40))
+	place_rect(drop_action,_rect(w-350,h-382,158,48))
+	place_rect(throw_action,_rect(w-184,h-382,162,48))
+	place_rect(bag_hint,_rect(w*.5-240,h*.57+53,480,30))
 	place_rect(health_tag,_rect(51,h-88,83,24))
 	place_rect(health_label,_rect(140,h-90,118,29))
 	health_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -245,12 +258,19 @@ func refresh() -> void:
 	coins.text=RKRules.money(game.earned)
 	if is_instance_valid(game.cleanup):
 		var units:float=float(game.cleanup.load_units())*0.5
-		cargo_label.text="BOLSA %s/6  ·  CARGA %d" % [RKRules.money(units),game.cleanup.delivered]
+		cargo_label.text="BOLSA %s/%s  ·  CARGA %d" % [RKRules.money(units),RKRules.money(float(game.cleanup.capacity)*.5),game.cleanup.delivered]
 		var action: Dictionary=game.interaction_action()
 		cargo_action.visible=not action.is_empty()
 		cargo_action.text=("%s · " % ("Toca" if touch else "E / Y"))+str(action.get("label",""))
 		cargo_action.mouse_filter=Control.MOUSE_FILTER_STOP if touch else Control.MOUSE_FILTER_IGNORE
-		drop_action.visible=touch and game.state=="playing" and game.cleanup.carried!=0 and action.get("kind","")!="drop"
+		cargo_action.disabled=action.get("kind","")=="blocked"
+		var carrying: bool=game.state=="playing" and game.cleanup.carried!=0
+		drop_action.visible=touch and carrying
+		throw_action.visible=touch and carrying
+		bag_hint.visible=not touch and carrying
+		if is_instance_valid(interaction) and not action.is_empty():interaction.hide()
+		var targeted: bool=not action.is_empty() or (is_instance_valid(interaction) and interaction.visible)
+		reticle_container.get_node("AimReticle").add_theme_color_override("font_color",GOLD if targeted else Color(1,1,.94,.94))
 		if game.cleanup_mode:
 			objective_tag.text="RECOGIDA"
 		if touch:

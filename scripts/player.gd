@@ -94,18 +94,18 @@ static func bind_inputs() -> void:
 		e.axis_value = pair[2]
 		add_binding(pair[0],e)
 		InputMap.action_set_deadzone(pair[0],pair[3])
-	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q],["rk_drop_bag",KEY_T],["rk_crouch",KEY_C],["rk_crouch",KEY_CTRL]]:
+	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q],["rk_drop_bag",KEY_T],["rk_throw_bag",KEY_V],["rk_crouch",KEY_C],["rk_crouch",KEY_CTRL]]:
 		var e := InputEventKey.new()
 		e.physical_keycode = pair[1]
 		add_binding(pair[0],e)
-	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_drop_bag",JOY_BUTTON_LEFT_STICK],["rk_crouch",JOY_BUTTON_RIGHT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
+	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_bag_pad",JOY_BUTTON_LEFT_STICK],["rk_crouch",JOY_BUTTON_RIGHT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
 		add_binding(pair[0],e)
 
 func block_held_inputs() -> void:
 	blocked_actions.clear()
-	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_crouch","rk_drop_bag","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_crouch","rk_drop_bag","rk_throw_bag","rk_bag_pad","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
 		if Input.is_action_pressed(action):
 			blocked_actions[action] = true
 
@@ -302,6 +302,7 @@ func _physics_process(delta: float) -> void:
 		move = touch_move
 	update_posture(delta)
 	var pace := 2.15 if crouch_requested or is_crouching() else (5.0 if action_ready("rk_sprint") else 3.5)
+	pace*=float(Profile.equipment_value("mobility"))
 	var local := Vector3(move.x,0,move.y)
 	var world := transform.basis * local
 	velocity.x = world.x * pace
@@ -395,8 +396,7 @@ func attack() -> void:
 	var start := camera.global_position
 	var forward := -camera.global_basis.z
 	if stats.type == "melee":
-		# Original broom keeps its authored wide attack. New heavy/fast
-		# close attacks have bounded, per-item virtual target counts.
+		# Select one focused primary; secondary broom hits must be clustered.
 		var candidates: Array[Dictionary]=[]
 		for obj in get_tree().get_nodes_in_group("rats"):
 			if not is_instance_valid(obj) or obj.dead:
@@ -408,12 +408,18 @@ func attack() -> void:
 					if not stats.has("max_targets"):
 						obj.hit(stats.damage)
 					else:
-						candidates.append({"target":obj,"distance":aim.length_squared()})
-		candidates.sort_custom(func(a: Dictionary,b: Dictionary): return a.distance<b.distance)
-		for i in mini(candidates.size(),int(stats.get("max_targets",0))):
-			var obj: RKRat=candidates[i].target
+						candidates.append({"target":obj,"distance":aim.length_squared(),"angle":aim.normalized().dot(forward)})
+		var clustered: bool=stats.has("cluster_radius")
+		candidates.sort_custom(func(a: Dictionary,b: Dictionary): return a.angle>b.angle if clustered and absf(a.angle-b.angle)>.005 else a.distance<b.distance)
+		var primary: Vector3=candidates[0].target.global_position if not candidates.is_empty() else Vector3.ZERO
+		var hits:=0
+		for candidate in candidates:
+			if hits>=int(stats.get("max_targets",0)):break
+			var obj: RKRat=candidate.target
 			if is_instance_valid(obj) and not obj.dead:
+				if clustered and obj.global_position.distance_to(primary)>float(stats.cluster_radius):continue
 				obj.hit(mini(obj.hp,int(stats.damage)))
+				hits+=1
 	elif stats.type == "pulse":
 		emit_virtual_pulse(start,forward)
 	else:

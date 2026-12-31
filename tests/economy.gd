@@ -70,7 +70,7 @@ func run() -> void:
 	check(Profile.load_profile() and Profile.coins==12000 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
 	check(Profile.weapons=={"broom":2,"pistol":4} and Profile.suits==["basic","reinforced"],"owned inventory normalized, unknowns rejected")
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
-	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==5,"migration writes schema 5")
+	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==6,"migration writes schema 6")
 	check(FileAccess.file_exists(PATH+".bak"),"previous valid copy retained")
 	check(not Profile.buy_weapon("pistol") and not Profile.buy_suit("reinforced") and not Profile.buy_weapon("fake"),"existing and unknown purchases rejected")
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")

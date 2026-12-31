@@ -71,6 +71,8 @@ jobs:
           grep -Fx 'RK ECONOMY CHECKS 107/107' logs/economy.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_cleanup_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/cleanup.tscn 2>&1 | tee logs/cleanup.log
           grep -Fx 'RK CLEANUP 30/30' logs/cleanup.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_progression_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/progression.tscn 2>&1 | tee logs/progression.log
+          grep -Fx 'RK PROGRESSION 34/34' logs/progression.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
           grep -Fx 'RK VEHICLE CHECKS 28/28' logs/vehicle.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_crouch_qa" timeout -k 10s 180s godot --headless --path . res://tests/crouch.tscn 2>&1 | tee logs/crouch.log
@@ -105,7 +107,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,vehicle,crouch,house,house-realism,lights,house-art,basement,rat-jump,rat-escape,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,vehicle,crouch,house,house-realism,lights,house-art,basement,rat-jump,rat-escape,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

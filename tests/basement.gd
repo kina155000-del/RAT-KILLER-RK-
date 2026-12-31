@@ -202,6 +202,7 @@ func run()->void:
 	check(stair_trap.is_finite() and b.on_stair_surface(stair_trap) and game.trap_kit.can_place_at(stair_trap),"trap query follows steep stair support uphill")
 	await tap(KEY_T)
 	check(game.cleanup.carried==0 and game.cleanup.bags[1].position.y<-.25 and game.cleanup.bags[1].position.y>-3.0,"bag can be set down on real sloped stair")
+	Mission.aim(game,game.cleanup.bags[1].position+Vector3(0,.27,0))
 	await tap(KEY_E)
 	check(game.cleanup.carried==1,"same bag picked up on ramp")
 	await walk(PI/2,94)
@@ -216,6 +217,7 @@ func run()->void:
 	# Separate existing extraction route harness starts at the truck's reach.
 	p.global_position=game.vehicle.load_position()+Vector3(0,.1,0)
 	await ticks(3)
+	Mission.aim_load(game)
 	await tap(KEY_E)
 	check(game.cleanup.delivered==1 and game.earned==1 and Profile.coins==0,"lower-floor bag delivered once, profile still unpaid")
 	await Mission.depart(game)

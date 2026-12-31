@@ -1,12 +1,13 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
+var equipment: Dictionary = {}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
 var equipped_weapon: String = "broom"
@@ -31,7 +32,7 @@ func _ready() -> void:
 func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
-		"traps":["snap"],"equipped_trap":"snap",
+		"traps":["snap"],"equipped_trap":"snap","equipment":{},
 		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
@@ -49,7 +50,7 @@ func _half(value: float) -> float:
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
-		"traps":traps.duplicate(),"equipped_trap":equipped_trap,
+		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
 		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
@@ -62,6 +63,7 @@ func _apply(data: Dictionary) -> void:
 	equipped_weapon=data.equipped_weapon
 	equipped_suit=data.equipped_suit
 	traps=data.traps.duplicate()
+	equipment=data.get("equipment",{}).duplicate()
 	equipped_trap=data.equipped_trap
 	sensitivity=data.sensitivity
 	quality=data.quality
@@ -107,6 +109,11 @@ func _read_candidate(path: String) -> Dictionary:
 		for id in RKRules.WEAPON_ORDER:
 			if loaded.has(id) and (loaded[id] is int or loaded[id] is float) and is_finite(float(loaded[id])):
 				data.weapons[id]=_whole(loaded[id],1,1,RKRules.MAX_WEAPON_LEVEL)
+	var saved_equipment: Variant=raw.get("equipment",{})
+	if saved_equipment is Dictionary:
+		for id in RKRules.EQUIPMENT_UPGRADES:
+			if saved_equipment.has(id):
+				data.equipment[id]=_whole(saved_equipment[id],1,1,RKRules.EQUIPMENT_UPGRADES[id].values.size())
 	var loaded_suits: Variant=raw.get("suits",[])
 	if loaded_suits is Array:
 		for id in RKRules.SUIT_ORDER:
@@ -244,6 +251,24 @@ func _commit(before: Dictionary) -> bool:
 		return true
 	_apply(before)
 	return false
+
+func equipment_level(id: String) -> int:
+	return int(equipment.get(id,1))
+
+func equipment_value(id: String) -> Variant:
+	return RKRules.equipment_value(id,equipment_level(id))
+
+func upgrade_equipment(id: String, expected_level: int=-1) -> bool:
+	if not RKRules.EQUIPMENT_UPGRADES.has(id):return false
+	var level:=equipment_level(id)
+	var costs: Array=RKRules.EQUIPMENT_UPGRADES[id].costs
+	if level>costs.size() or (expected_level!=-1 and level!=expected_level):return false
+	var cost: int=costs[level-1]
+	if coins<cost:return false
+	var before:=_snapshot()
+	coins-=cost
+	equipment[id]=level+1
+	return _commit(before)
 
 func buy_weapon(id: String) -> bool:
 	if not RKRules.WEAPONS.has(id) or weapons.has(id):

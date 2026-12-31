@@ -11,14 +11,16 @@ var owned: Array = []
 var charges: Dictionary = {}
 var selected := "snap"
 var marker: MeshInstance3D
+var active_limit:=RKRules.MAX_ACTIVE_TRAPS
 
 func setup(house: RKHouse, who: RKPlayer, traps: Array, equipped: String) -> void:
 	stage = house
 	player = who
 	owned = traps.duplicate()
 	selected = equipped if equipped in owned else "snap"
+	active_limit=int(Profile.equipment_value("trap_slots"))
 	for id in owned:
-		charges[id] = RKRules.TRAPS[id].charges
+		charges[id] = RKRules.TRAPS[id].charges+int(Profile.equipment_value("trap_stock"))
 	marker = MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.26
@@ -36,7 +38,7 @@ func active_count() -> int:
 	return count
 
 func summary() -> String:
-	return "%s ×%d\nColocadas %d/%d" % [RKRules.TRAPS[selected].name, charges[selected], active_count(), RKRules.MAX_ACTIVE_TRAPS]
+	return "%s ×%d\nColocadas %d/%d" % [RKRules.TRAPS[selected].name, charges[selected], active_count(), active_limit]
 
 # Where the player looks on the floor, or a step ahead when looking elsewhere.
 func target_point() -> Vector3:
@@ -69,8 +71,8 @@ func place() -> bool:
 	if charges[selected] <= 0:
 		notice.emit("Sin cargas de %s" % RKRules.TRAPS[selected].name)
 		return false
-	if active_count() >= RKRules.MAX_ACTIVE_TRAPS:
-		notice.emit("Máximo %d trampas colocadas" % RKRules.MAX_ACTIVE_TRAPS)
+	if active_count() >= active_limit:
+		notice.emit("Máximo %d trampas colocadas" % active_limit)
 		return false
 	var point := target_point()
 	if not can_place_at(point):
@@ -108,5 +110,5 @@ func _physics_process(_delta: float) -> void:
 			marker.hide()
 			return
 		marker.global_position = point + Vector3(0,0.02,0)
-		var ok := can_place_at(point) and active_count() < RKRules.MAX_ACTIVE_TRAPS
+		var ok := can_place_at(point) and active_count() < active_limit
 		marker.material_override = RKVisuals.material(Color(0.35,0.85,0.45) if ok else Color(0.90,0.25,0.20),0.8,0.8)

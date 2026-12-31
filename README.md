@@ -58,7 +58,21 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 | Jaula de captura | 260 | 2 | Retira una rata (no la tanque) |
 | Placa eléctrica | 520 | 1 | 6 descargas en área |
 
-Se compran una vez y las cargas vuelven en cada misión. Máximo 3 colocadas; el cebo atrae ratas cercanas. Las bajas pagan la recompensa base, sin multiplicadores propios. Precios y valores son provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
+Se compran una vez y las cargas vuelven en cada misión. Máximo inicial de 3 colocadas, ampliable a 8; el cebo atrae ratas cercanas. Las bajas pagan la recompensa base, sin multiplicadores propios. Precios y valores son provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
+
+## Mejoras permanentes de equipo
+
+Disponibles en Armería → Mejoras de equipo (también desde el catálogo o antes de iniciar la misión). El esquema 6 conserva las compras y saldos anteriores; el equipo nuevo empieza en nivel 1.
+
+| Mejora | Niveles disponibles | Precios sucesivos (monedas) |
+| --- | --- | --- |
+| Capacidad de bolsa | 6 / 8 / 10 / 13 / 16 / 20 / 24 unidades | 40 / 90 / 190 / 400 / 850 / 1700 |
+| Reserva por tipo de trampa | +0 / +1 / +2 / +3 / +4 / +5 | 65 / 150 / 330 / 720 / 1500 |
+| Trampas activas | 3 / 4 / 5 / 6 / 8 | 90 / 220 / 540 / 1300 |
+| Fuerza de lanzamiento | 100–150% inicial, 5 niveles | 60 / 140 / 320 / 750 |
+| Movilidad | 100–115% inicial, 5 niveles | 80 / 180 / 400 / 900 |
+
+El ratón ocupa media unidad, común/veloz/dorada una, mutante/radiactiva dos, tanque tres. E/Y o el botón contextual interactúa exclusivamente con el objeto apuntado y visible. Las bolsas se dejan con T o se lanzan en arco con V; un lanzamiento acertado a la caja de la camioneta registra la carga sin pagar hasta la extracción. Si la bolsa sale de la zona recuperable, reaparece cerca del lanzamiento para no perder su contenido. La escoba prioriza un objetivo, con hasta dos adicionales únicamente si están a 0,42 m o menos del primario y en alcance visible. No cambian las recompensas acordadas.
 
 ## La casa — balance de v0.1
 
@@ -87,7 +101,9 @@ Se compran una vez y las cargas vuelven en cada misión. Máximo 3 colocadas; el
 | Colocar trampa | G | LB | Trampa |
 | Cambiar trampa | Q | Back/Select | Cambiar |
 | Pausa | Esc | Start/B | Pausa |
-| Interactuar con puerta o interruptor cercano | E | Y | Botón contextual |
+| Interactuar con objeto apuntado (bolsa/rata/puerta/luz/camioneta) | E | Y | Botón contextual |
+| Dejar bolsa | T | Pulsar L3 | DEJAR |
+| Lanzar bolsa | V | Mantener L3 ≥ 0,35 s y soltar | LANZAR |
 
 La casa tiene seis puertas funcionales y un vestíbulo separado por una pared transversal: la entrada empieza cerrada y el resto abiertas. Mira una puerta a corta distancia y usa el control contextual para abrirla/cerrarla.
 

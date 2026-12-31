@@ -1,5 +1,17 @@
 extends RefCounted
 
+static func aim(game: Node, target: Vector3) -> void:
+	var direction: Vector3=(target-game.player.camera.global_position).normalized()
+	game.player.rotation.y=atan2(-direction.x,-direction.z)
+	game.player.pitch=asin(direction.y)
+	game.player.pivot.rotation.x=game.player.pitch
+
+static func aim_load(game: Node) -> void:
+	aim(game,game.vehicle.truck.to_global(Vector3(-1.04,1.40,1.95)))
+
+static func aim_board(game: Node) -> void:
+	aim(game,game.vehicle.truck.to_global(Vector3(-1.04,1.40,-.38)))
+
 static func arrival(game: Node) -> void:
 	# Let the actual vehicle run to its arrived signal. Test clock acceleration
 	# reduces wall time without bypassing state transitions or gameplay physics.
@@ -26,6 +38,7 @@ static func depart(game: Node) -> void:
 		game.player.global_position=Vector3(0,0.12,8.7)
 		assert(game.cleanup.drop())
 		game.player.global_position=game.vehicle.board_position()+Vector3(0,0.12,0)
+	aim_board(game)
 	game.interact()
 	assert(game.state=="driver")
 	game.interact()
@@ -45,13 +58,15 @@ static func collect_all(game: Node) -> void:
 	for id in game.cleanup.records:
 		var rec:Dictionary=game.cleanup.records[id]
 		if rec.state!="floor":continue
-		if game.cleanup.load_units()+int(rec.volume)>RKCleanup.BAG_MAX:
+		if game.cleanup.load_units()+int(rec.volume)>game.cleanup.capacity:
 			game.player.global_position=game.vehicle.load_position()+Vector3(0,0.12,0)
+			aim_load(game)
 			game.interact()
 		game.player.global_position=rec.position+Vector3(0,0.12,0.5)
 		assert(game.cleanup.collect(id))
 	if game.cleanup.carried!=0:
 		game.player.global_position=game.vehicle.load_position()+Vector3(0,0.12,0)
+		aim_load(game)
 		game.interact()
 
 static func pending_reward(game: Node) -> float:

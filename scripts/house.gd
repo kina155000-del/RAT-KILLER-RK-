@@ -22,6 +22,7 @@ var switches: Dictionary = {}
 var doors: Dictionary = {}
 var light_prompt: Button
 var current_switch := ""
+var interaction_guard: Callable
 var pending_light_toggle := false
 var resident: RKPlayer
 var indoor_blend := 0.0
@@ -665,10 +666,17 @@ func nearby_switch(camera: Camera3D) -> String:
 		# Approach the face of this specific switch; walls are never toggled through.
 		if (start-point).dot(global_basis*data.normal)<0.05:
 			continue
-		var score := diff.normalized().dot(forward)
-		if score<0.80 or score<=best:
-			continue
-		var query := PhysicsRayQueryParameters3D.create(start,point,1)
+		var normal: Vector3=global_basis*data.normal
+		var facing:=forward.dot(normal)
+		if facing>=-.05:continue
+		var t:=(point-start).dot(normal)/facing
+		if t<0 or t>SWITCH_REACH:continue
+		var aim_point:=start+forward*t
+		var local: Vector3=data.unit.to_local(aim_point)
+		if absf(local.x)>.135 or absf(local.y)>.18:continue
+		var score:=1.0/(1.0+t)
+		if score<=best:continue
+		var query := PhysicsRayQueryParameters3D.create(start,aim_point,1)
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			continue
 		best=score
@@ -676,6 +684,7 @@ func nearby_switch(camera: Camera3D) -> String:
 	return chosen
 
 func nearby_interactable(camera: Camera3D) -> String:
+	if interaction_guard.is_valid() and interaction_guard.call():return ""
 	if not is_instance_valid(camera):
 		return ""
 	var start:=camera.global_position

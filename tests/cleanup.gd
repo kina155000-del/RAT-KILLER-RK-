@@ -48,6 +48,7 @@ func run() -> void:
 	var loc:=Vector3(0.6,0,8.0)
 	var common:=kill("common",loc)
 	await get_tree().physics_frame
+	Helper.aim(game,game.cleanup.records[common].position+Vector3(0,.10,0))
 	game.update_hud()
 	check(game.hud_ui.cargo_action.visible and game.hud_ui.cargo_action.text.ends_with("RECOGER"),"compact contextual control shown for collectible")
 	var e:=InputEventKey.new()
@@ -78,6 +79,7 @@ func run() -> void:
 	check(game.cleanup.pickup(b) and game.cleanup.load_units()==9,"pick same bag with contents")
 	check(game.cleanup.collect(gold) and game.cleanup.load_units()==11,"capacity 5.5 including golden rat")
 	game.player.global_position=game.vehicle.load_position()+Vector3(0,0.12,0)
+	Helper.aim_load(game)
 	var tmp:=ProjectSettings.globalize_path(Profile.SAVE_PATH+".tmp")
 	check(DirAccess.make_dir_absolute(tmp)==OK,"inject cargo checkpoint failure")
 	game.interact()
@@ -104,6 +106,7 @@ func run() -> void:
 	game.finish_match(true,"Invalid")
 	check(game.state=="playing" and Profile.coins==start_coins,"cannot finish remotely")
 	game.player.global_position=game.vehicle.board_position()+Vector3(0,0.12,0)
+	Helper.aim_board(game)
 	game.interact()
 	check(game.state=="driver" and not game.player.enabled and not game.settled,"board is not departure or settlement")
 	game.interact()

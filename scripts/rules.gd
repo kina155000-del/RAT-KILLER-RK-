@@ -24,7 +24,7 @@ const MOUSE_CHANCE = 0.25
 const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
-	"broom":{"name":"Escoba","description":"Golpe amplio a corta distancia.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee"},
+	"broom":{"name":"Escoba","description":"Golpe enfocado; solo alcanza otras ratas pegadas al objetivo.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee","arc_cos":0.82,"max_targets":3,"cluster_radius":0.42},
 	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":120,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
 	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":250,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
 	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":600,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
@@ -50,6 +50,27 @@ const TRAPS = {
 }
 const TRAP_ORDER = ["snap", "glue", "cage", "shock"]
 const MAX_ACTIVE_TRAPS = 3
+const EQUIPMENT_UPGRADES = {
+	"bag":{"name":"Capacidad de bolsas","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
+	"trap_stock":{"name":"Reserva de trampas","values":[0,1,2,3,4,5],"costs":[65,150,330,720,1500]},
+	"trap_slots":{"name":"Trampas simultáneas","values":[3,4,5,6,8],"costs":[90,220,540,1300]},
+	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
+	"mobility":{"name":"Movilidad del exterminador","values":[1.0,1.035,1.07,1.11,1.15],"costs":[80,180,400,900]}
+}
+
+static func equipment_value(id: String, level: int) -> Variant:
+	var values: Array=EQUIPMENT_UPGRADES[id].values
+	return values[clampi(level,1,values.size())-1]
+
+static func equipment_description(id: String, level: int) -> String:
+	var value: float=equipment_value(id,level)
+	match id:
+		"bag":return "%s unidades de capacidad" % money(value*.5)
+		"trap_stock":return "+%d cargas por tipo de trampa / misión" % int(value)
+		"trap_slots":return "%d trampas activas" % int(value)
+		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)
+		"mobility":return "%d%% velocidad de movimiento" % roundi(value*100.0)
+	return ""
 const SUITS = {
 	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
 	"reinforced":{"name":"Traje reforzado","price":900,"health":145,"color":Color(0.34,0.54,0.52)},

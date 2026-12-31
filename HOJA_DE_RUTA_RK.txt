@@ -1375,3 +1375,17 @@ REGISTRO - IA vertical de roedores (31/12/2026)
 
 - Remaster residencial: baño independiente con puerta, ducha/lavabo/inodoro y circuito propio; dormitorio redistribuido. Mobiliario cotidiano en vestíbulo/sala/cocina/dormitorio/lavandería/patio con colisiones reales. Texturas originales 512px y normales 256px, desgaste localizado, tonos por habitación y una luz dinámica con sombra en calidad media. No sustituir las versiones IA/roedores del proyecto paralelo.
 - Prioridad acordada con PARRA: terminar y verificar casa antes de continuar daño visual y desmembramiento.
+
+
+REGISTRO - Progresión de suministros y recolección dirigida (31/12/2026)
+  Perfil esquema 6: cinco mejoras permanentes con escalada de precio y tope.
+  Bolsa inicial 6 unidades, máximo 24; reservas de trampas +5 de cada tipo
+  por misión, máximo simultáneo de 8; fuerza de lanzamiento +50%, movilidad
+  +15%. Catálogo, armería y preparación muestran estadísticas actualizadas.
+  E/Y y botón táctil requieren apuntar al objeto visible; nada se recoge
+  por proximidad a espaldas del jugador. Escoba enfocada: objetivo primario
+  y como máximo dos adyacentes realmente agrupados (0,42 m).
+  T deja bolsa; V lanza; L3 corto deja, largo y soltar lanza; táctil incluye
+  ambos botones. Trayectoria física, rebotes, recogida y caja de camioneta
+  con registro único de carga. Pagos solo tras extracción; dorada sin cambios.
+  Prueba automatizada dedicada tests/progression.tscn en GitHub Actions.

@@ -42,6 +42,7 @@ var upgrade_action: Button
 var displayed_level: int=1
 var back_button: Button
 var armory_button: Button
+var equipment_button: Button
 var list: VBoxContainer
 
 func open(owner: Node, previous_id: String = "") -> void:
@@ -152,6 +153,7 @@ func _build() -> void:
 		cards.append(b)
 	armory_button=btn(list,"ABRIR ARMERÍA",func(): game.show_armory())
 	armory_button.custom_minimum_size.y=50
+	equipment_button=btn(list,"MEJORAS DE EQUIPO",func(): game.show_equipment_upgrades())
 	var center:=box(content,Color(0.025,0.041,0.05),BORDER,10)
 	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size.x=312
@@ -222,10 +224,13 @@ func _build() -> void:
 		b.focus_neighbor_left=b.get_path_to(b)
 		b.focus_neighbor_right=b.get_path_to(action)
 	armory_button.focus_neighbor_top=armory_button.get_path_to(cards.back())
-	armory_button.focus_neighbor_bottom=armory_button.get_path_to(back_button)
+	armory_button.focus_neighbor_bottom=armory_button.get_path_to(equipment_button)
+	equipment_button.focus_neighbor_top=equipment_button.get_path_to(armory_button)
+	equipment_button.focus_neighbor_bottom=equipment_button.get_path_to(back_button)
+	equipment_button.focus_neighbor_right=equipment_button.get_path_to(action)
 	armory_button.focus_neighbor_right=armory_button.get_path_to(action)
 	back_button.focus_neighbor_bottom=back_button.get_path_to(cards[0])
-	back_button.focus_neighbor_top=back_button.get_path_to(armory_button)
+	back_button.focus_neighbor_top=back_button.get_path_to(equipment_button)
 	back_button.focus_neighbor_left=back_button.get_path_to(cards[0])
 	action.focus_neighbor_right=action.get_path_to(action)
 	upgrade_action.focus_neighbor_right=upgrade_action.get_path_to(upgrade_action)
@@ -373,7 +378,7 @@ func _refresh() -> void:
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
 	elif item.kind=="trap":
 		description.text=item_data.description
-		stats.text="CARGAS POR MISIÓN    %d\nMÁXIMO COLOCADAS    %d" % [item_data.charges,RKRules.MAX_ACTIVE_TRAPS]
+		stats.text="CARGAS POR MISIÓN    %d\nMÁXIMO COLOCADAS    %d" % [item_data.charges+int(Profile.equipment_value("trap_stock")),int(Profile.equipment_value("trap_slots"))]
 	else:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]

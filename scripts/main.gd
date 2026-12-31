@@ -17,6 +17,8 @@ var departure_confirmed:=false
 var paused_state:="playing"
 var interact_control: Button
 var drop_control: Button
+var throw_control: Button
+var bag_pad_time:=-1.0
 var crouch_control: Button
 var hud_trap: Label
 var trap_control: Button
@@ -153,6 +155,8 @@ func reset_touch_controls() -> void:
 	trap_next_control = null
 	interact_control=null
 	drop_control=null
+	throw_control=null
+	bag_pad_time=-1.0
 	crouch_control=null
 	if is_instance_valid(player):
 		player.clear_touch()
@@ -338,6 +342,8 @@ func show_match_setup() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
+	label(list,"Bolsa: %s unidades  ·  %d trampas activas  ·  +%d reservas por tipo" % [RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),int(Profile.equipment_value("trap_stock"))],16,MUTED)
+	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",start_match,true)
 	focus_menu(list)
 
@@ -351,6 +357,7 @@ func refresh_avatar() -> void:
 
 func show_armory() -> void:
 	var list := page("ARMERÍA","Equipa y mejora las armas que ya tienes.")
+	button(list,"MEJORAS DE EQUIPO  →",show_equipment_upgrades,true)
 	for id in RKRules.WEAPON_ORDER:
 		if not Profile.weapons.has(id):
 			continue
@@ -366,10 +373,28 @@ func show_armory() -> void:
 	label(list,"TRAMPAS · la elegida es la primera que colocas",18,MUTED)
 	for id in Profile.traps:
 		var t: Dictionary = RKRules.TRAPS[id]
-		var row := item_row(list,t.name,"%d por misión · %s" % [t.charges,t.description],trap_icon(id))
+		var row := item_row(list,t.name,"%d por misión · %s" % [t.charges+int(Profile.equipment_value("trap_stock")),t.description],trap_icon(id))
 		var equip := button(row,"EQUIPADA" if Profile.equipped_trap==id else "EQUIPAR",func(): Profile.equip_trap(id); show_armory())
 		equip.disabled = Profile.equipped_trap==id
 	button(list,"ABRIR TIENDA",show_shop)
+	focus_menu(list)
+
+func show_equipment_upgrades() -> void:
+	var list:=page("MEJORAS DE EQUIPO","Compras permanentes. Las reservas de trampas se reponen al iniciar cada misión.")
+	for id in RKRules.EQUIPMENT_UPGRADES:
+		var data: Dictionary=RKRules.EQUIPMENT_UPGRADES[id]
+		var level:=Profile.equipment_level(id)
+		var maximum: int=data.values.size()
+		var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
+		var price: int=0
+		if level<maximum:
+			price=data.costs[level-1]
+			desc+=" → "+RKRules.equipment_description(id,level+1)
+		var row:=item_row(list,data.name,desc)
+		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "MEJORAR · %d" % price,func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
+		RKCoin.mark_button(upgrade,level<maximum)
+		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked
+	button(list,"VOLVER A ARMERÍA",show_armory)
 	focus_menu(list)
 
 func trap_icon(id: String) -> Texture2D:
@@ -418,7 +443,7 @@ func show_stats() -> void:
 	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
 		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
-	coin_label(list,"Recompensa base: Común 1 · Veloz 5 · Mutante 30 · Radiactiva 50 · Tanque 75 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coin_label(list,"Recompensa base: Ratón 0,5 · Común 1 · Veloz 2 · Mutante 5 · Radiactiva 10 · Tanque 20 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"VOLVER AL LOBBY",show_lobby)
 	focus_menu(list)
 
@@ -499,7 +524,8 @@ func start_match() -> void:
 	cleanup=RKCleanup.new()
 	world.add_child(cleanup)
 	cleanup.configure(player,stage,mission_id)
-	cleanup.changed.connect(update_hud)
+	stage.interaction_guard=func(): return not cleanup.aimed_item().is_empty()
+	cleanup.changed.connect(func(): earned=cleanup.delivered_reward; update_hud())
 	cleanup.notice.connect(func(_message: String): update_hud())
 	vehicle=RKExtractionVehicle.new()
 	world.add_child(vehicle)
@@ -549,30 +575,25 @@ func interaction_action() -> Dictionary:
 	if state=="driver":
 		return {"kind":"depart","label":"PARTIR"}
 	if state!="playing" or not is_instance_valid(cleanup):return {}
+	var item:=cleanup.aimed_item()
+	if not item.is_empty():
+		if item.kind=="pickup" and cleanup.carried==0:
+			return {"kind":"pickup","id":item.id,"label":"BOLSA"}
+		if item.kind=="collect" and cleanup.load_units()+int(cleanup.records[item.id].volume)<=cleanup.capacity:
+			return {"kind":"collect","id":item.id,"label":"RECOGER"}
+		return {"kind":"blocked","label":"MANOS OCUPADAS" if item.kind=="pickup" else "BOLSA LLENA"}
+	var zone:=vehicle.aimed_zone(player.camera)
 	var point:=player.global_position
-	if cleanup.carried!=0 and vehicle.can_load(point):
+	if cleanup.carried!=0 and zone=="cargo" and vehicle.can_load(point):
 		return {"kind":"deposit","label":"CARGAR"}
-	if cleanup.carried==0 and vehicle.can_board(point):
+	if cleanup.carried==0 and cleanup.flying.is_empty() and zone=="board" and vehicle.can_board(point):
 		return {"kind":"board","label":"SUBIR"}
-	if stage.nearby_interactable(player.camera)!="":
-		return {} # The house maintains its native targeted door/light prompt.
-	var bag_id:=cleanup.nearby_bag()
-	if cleanup.carried==0 and bag_id!=0:
-		return {"kind":"pickup","id":bag_id,"label":"BOLSA"}
-	var corpse:=cleanup.nearby_corpse()
-	if corpse!=0 and cleanup.load_units()+int(cleanup.records[corpse].volume)<=RKCleanup.BAG_MAX:
-		return {"kind":"collect","id":corpse,"label":"RECOGER"}
-	if cleanup.carried!=0:
-		return {"kind":"drop","label":"DEJAR"}
 	return {}
 
 func interact() -> void:
 	var action:=interaction_action()
 	match action.get("kind",""):
-		"deposit":
-			if cleanup.deposit():
-				earned=cleanup.delivered_reward
-				vehicle.add_cargo(1)
+		"deposit":cleanup.deposit()
 		"board":
 			if vehicle.board(player):
 				player.suspend()
@@ -582,9 +603,9 @@ func interact() -> void:
 		"depart":
 			if vehicle.begin_departure():
 				state="departure"
-		"collect":cleanup.collect(int(action.id))
-		"pickup":cleanup.pickup(int(action.id))
-		"drop":cleanup.drop()
+		"collect":cleanup.collect(int(action.id),true)
+		"pickup":cleanup.pickup(int(action.id),true)
+		"blocked":pass
 		_:
 			if state=="playing":stage.request_light_toggle()
 	update_hud()
@@ -594,11 +615,23 @@ func _on_departed() -> void:
 	departure_confirmed=true
 	finish_match(pending_success and not mission_defeat,result_reason if pending_success else "Misión finalizada")
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION):
 		interact()
-	if state=="playing" and player.action_ready("rk_drop_bag") and Input.is_action_just_pressed("rk_drop_bag"):
+	if state!="playing":
+		bag_pad_time=-1.0
+		return
+	if player.action_ready("rk_drop_bag") and Input.is_action_just_pressed("rk_drop_bag"):
 		cleanup.drop()
+	if player.action_ready("rk_throw_bag") and Input.is_action_just_pressed("rk_throw_bag"):
+		cleanup.throw_bag()
+	if Input.is_action_just_pressed("rk_bag_pad") and player.action_ready("rk_bag_pad"):bag_pad_time=0.0
+	if bag_pad_time>=0.0:
+		if Input.is_action_pressed("rk_bag_pad"):bag_pad_time+=delta
+		else:
+			if bag_pad_time>=.35:cleanup.throw_bag()
+			else:cleanup.drop()
+			bag_pad_time=-1.0
 
 func spawn_rat(lower:bool=false) -> RKRat:
 	var id := RKRules.roll_species(difficulty,rng)
@@ -663,6 +696,7 @@ func build_hud() -> void:
 	pause_control=hud_ui.pause
 	interact_control=hud_ui.cargo_action
 	drop_control=hud_ui.drop_action
+	throw_control=hud_ui.throw_action
 	crouch_control=hud_ui.crouch
 	update_hud()
 
@@ -762,6 +796,9 @@ func _input(event: InputEvent) -> void:
 			elif is_instance_valid(drop_control) and drop_control.visible and drop_control.get_global_rect().has_point(event.position):
 				button_touches[event.index]=drop_control
 				cleanup.drop()
+			elif is_instance_valid(throw_control) and throw_control.visible and throw_control.get_global_rect().has_point(event.position):
+				button_touches[event.index]=throw_control
+				cleanup.throw_bag()
 			elif state=="playing" and is_instance_valid(crouch_control) and crouch_control.visible and crouch_control.get_global_rect().has_point(event.position):
 				button_touches[event.index]=crouch_control
 				player.toggle_crouch()
@@ -784,7 +821,7 @@ func _input(event: InputEvent) -> void:
 				pause_match()
 			elif is_instance_valid(stage) and stage.accepts_light_touch(event.position):
 				button_touches[event.index] = stage.light_prompt
-				stage.request_light_toggle()
+				interact()
 			else:
 				player.handle_touch(event)
 		else:
