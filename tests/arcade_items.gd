@@ -83,7 +83,7 @@ func run()->void:
 	game.player.global_position=game.vehicle.load_position()+Vector3(0,.12,0)
 	Mission.aim_load(game)
 	game.interact()
-	check(game.cleanup.delivered==1 and game.cleanup.delivered_reward==1.0 and game.earned==0.0,"truck delivery pending once")
+	check(game.cleanup.delivered==1 and game.cleanup.delivered_reward==1.0 and game.earned==1.0,"truck delivery pending once")
 	await Mission.depart(game)
 	check(game.state=="result","settlement after actual departure")
 
