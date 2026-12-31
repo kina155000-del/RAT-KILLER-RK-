@@ -6,6 +6,7 @@ var blocked: Array[Rect2] = []
 var rat_obstacles: Array[Dictionary]=[]
 var rat_passages: Array[Dictionary]=[]
 var rat_hideouts: Array[Dictionary]=[]
+var windows: Array[Dictionary]=[]
 var rat_navigation: RKRatNavigation
 const WALL_THICKNESS:=0.40
 const HALF_WIDTH:=10.4
@@ -91,9 +92,14 @@ func build(lobby: bool, quality: int) -> void:
 		for side in [-1,1]:
 			collider(Vector3(side*3.80,0.60,13.25),Vector3(4.80,1.20,0.20),false)
 	# Thick masonry, real passages and a front vestibule that branches on both sides.
-	window_wall(-HALF_WIDTH,-1,-5.6,wall); window_wall(1,HALF_WIDTH,5.6,wall)
-	wall_x(-HALF_WIDTH,5,REAR_Z,wall); wall_x(7,HALF_WIDTH,REAR_Z,wall)
-	wall_z(REAR_Z,FRONT_Z,-HALF_WIDTH,wall); wall_z(REAR_Z,FRONT_Z,HALF_WIDTH,wall)
+	window_wall_x(-HALF_WIDTH,-1,FRONT_Z,-5.6,2.58,1.10,1.44,wall,"sala_frente",1.0)
+	window_wall_x(1,HALF_WIDTH,FRONT_Z,5.6,2.58,1.10,1.44,wall,"cocina_frente",1.0)
+	window_wall_x(-HALF_WIDTH,5,REAR_Z,-6.0,2.40,1.18,1.30,wall,"dormitorio_patio",-1.0)
+	window_wall_x(7,HALF_WIDTH,REAR_Z,8.65,1.65,1.32,1.15,wall,"bodega_patio",-1.0)
+	window_wall_z(REAR_Z,-1.2,-HALF_WIDTH,-5.0,2.25,1.02,1.44,wall,"dormitorio_lateral",-1.0)
+	window_wall_z(-1.2,FRONT_Z,-HALF_WIDTH,2.8,2.25,1.02,1.44,wall,"sala_lateral",-1.0)
+	window_wall_z(REAR_Z,-0.2,HALF_WIDTH,-2.7,2.20,1.12,1.32,wall,"lavanderia_lateral",1.0)
+	window_wall_z(-0.2,FRONT_Z,HALF_WIDTH,3.0,2.15,1.22,1.26,wall,"cocina_lateral",1.0)
 	wall_z(-4.0,-2.9,0,interior); wall_z(-1.1,2.0,0,interior); wall_z(3.8,4.25,0,interior)
 	wall_x(-1.35,1.35,4.25,interior)
 	# Holes are open collision geometry, not painted black decals.
@@ -116,27 +122,16 @@ func build(lobby: bool, quality: int) -> void:
 		box(Vector3(x,3.08,-1.4),Vector3(0.40,0.2,15.1),trim,false,false)
 	for z in [REAR_Z,FRONT_Z]:
 		box(Vector3(0,3.08,z),Vector3(21.2,0.20,0.40),trim,false,false)
-	if lobby:
-		box(Vector3(-5.2,3.76,-1.4),Vector3(11.9,0.20,15.5),Color(0.26,0.29,0.29),false,false,Vector3(0,0,0.17))
-		box(Vector3(5.2,3.76,-1.4),Vector3(11.9,0.20,15.5),Color(0.26,0.29,0.29),false,false,Vector3(0,0,-0.17))
-	else:
+	# A real finished roof is visible in the mission too, with a separate
+	# interior ceiling. Exterior surfaces do not cast an expensive extra shadow.
+	for side in [-1,1]:
+		var roof:=box(Vector3(side*5.2,3.76,-1.4),Vector3(11.9,0.20,15.5),Color(0.24,0.30,0.32),false,false,Vector3(0,0,-side*0.17))
+		roof.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for z in [REAR_Z-0.10,FRONT_Z+0.10]:roof_gable(z,wall)
+	if not lobby:
 		var ceiling := box(Vector3(0,3.25,-1.4),Vector3(21.2,0.14,15.2),Color(0.61,0.64,0.59),false,false)
 		ceiling.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Exterior detail: shutters, metal door frame, porch lights and planters.
-	for x in [-5.6,5.6]:
-		for dx in [-1.28,1.28]:
-			box(Vector3(x+dx,1.82,6.14),Vector3(0.12,1.50,0.24),trim,false,false)
-		for y in [1.10,2.54]:
-			box(Vector3(x,y,6.14),Vector3(2.65,0.12,0.24),trim,false,false)
-		box(Vector3(x,1.82,6.14),Vector3(0.065,1.36,0.24),trim,false,false)
-		box(Vector3(x,1.82,6.14),Vector3(2.45,0.055,0.24),trim,false,false)
-		var glass := box(Vector3(x,1.82,6.0),Vector3(2.45,1.31,0.035),Color(0.39,0.56,0.66),false,false)
-		var glass_mat := StandardMaterial3D.new()
-		glass_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass_mat.albedo_color=Color(0.47,0.66,0.76,0.22)
-		glass_mat.roughness=0.28
-		glass.material_override=glass_mat
-		glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Metal door frame, porch lights and existing planters stay accessible.
 	for x in [-2.0,2.0]:
 		box(Vector3(x,0.23,7.0),Vector3(0.9,0.44,0.7),wood,true)
 		RKVisuals.shape(self,"sphere",Vector3(x,0.61,7.0),Vector3(0.9,0.55,0.7),Color(0.28,0.54,0.25))
@@ -155,14 +150,14 @@ func build(lobby: bool, quality: int) -> void:
 		for z in [2.64,3.66]:collider(Vector3(x,0.31,z),Vector3(0.12,0.62,0.12))
 	for z in [1.95,4.35]:
 		collider(Vector3(5.35,0.46,z),Vector3(0.50,0.92,0.52))
-	# Bed platform has a 0.66m physical gap; rats can actually cross below it.
+	# Low realistic bed, mattress top 0.83m and 0.44m true rat clearance.
 	var bed:=Vector3(-7.55,0,-6.25)
-	collider(bed+Vector3(0,0.75,0),Vector3(2.35,0.18,2.35))
-	collider(bed+Vector3(0,1.0,0),Vector3(2.23,0.32,2.25))
-	collider(bed+Vector3(0,0.84,-1.16),Vector3(2.35,1.35,0.13))
+	collider(bed+Vector3(0,0.51,0),Vector3(2.35,0.14,2.35))
+	collider(bed+Vector3(0,0.705,0),Vector3(2.23,0.25,2.25))
+	collider(bed+Vector3(0,0.65,-1.16),Vector3(2.35,1.10,0.13))
 	for x in [-1.02,1.02]:
-		for z in [-0.99,0.99]:collider(bed+Vector3(x,0.33,z),Vector3(0.13,0.66,0.13))
-	rat_hideouts.append({"id":"cama","point":bed+Vector3(0,0,0.30),"height":0.66,"radius":0.65})
+		for z in [-0.99,0.99]:collider(bed+Vector3(x,0.22,z),Vector3(0.13,0.44,0.13))
+	rat_hideouts.append({"id":"cama","point":bed+Vector3(0,0,0.30),"height":0.44,"radius":0.65})
 	rat_hideouts.append({"id":"mesa_sala","point":Vector3(-7.25,0,3.1),"height":0.55,"radius":0.45})
 	rat_hideouts.append({"id":"mesa_cocina","point":Vector3(5.35,0,3.15),"height":0.64,"radius":0.46})
 	collider(Vector3(-1.7,0.90,-7.7),Vector3(2.1,1.8,0.92))
@@ -176,6 +171,20 @@ func build(lobby: bool, quality: int) -> void:
 	rat_hideouts.append({"id":"estanteria","point":Vector3(9.2,0,-7.15),"height":1.18,"radius":0.55})
 	collider(Vector3(2.0,0.42,-7.68),Vector3(1.55,0.84,0.83))
 	collider(Vector3(3.75,0.31,-7.9),Vector3(1.0,0.62,0.72))
+	# New solid low-profile fixtures match the corresponding visual props.
+	collider(Vector3(-5.70,0.34,4.98),Vector3(0.50,0.68,0.55))
+	collider(Vector3(-9.55,0.065,4.40),Vector3(0.40,0.13,0.40))
+	for x in [-5.90,-9.20]:collider(Vector3(x,0.31,-6.85),Vector3(0.62,0.62,0.66))
+	collider(Vector3(-9.60,0.70,-3.0),Vector3(0.78,0.12,1.36))
+	for x in [-9.91,-9.29]:
+		for z in [-3.58,-2.42]:collider(Vector3(x,0.32,z),Vector3(0.10,0.64,0.10))
+	collider(Vector3(-8.57,0.45,-3.0),Vector3(0.53,0.90,0.53))
+	collider(Vector3(2.25,0.36,-3.30),Vector3(0.62,0.72,0.62))
+	collider(Vector3(9.77,0.44,-1.25),Vector3(0.55,0.88,0.67))
+	collider(Vector3(0.86,0.78,-7.95),Vector3(0.72,1.56,0.78))
+	for side in [-1,1]:
+		collider(Vector3(side*4.05,0.25,8.25),Vector3(0.86,0.50,0.76))
+		collider(Vector3(side*8.25,0.36,10.5),Vector3(1.58,0.72,0.65))
 	var decor := RKHouseDecor.new(self,quality)
 	decor.house_trim()
 	decor.street()
@@ -184,6 +193,8 @@ func build(lobby: bool, quality: int) -> void:
 	decor.bedroom()
 	decor.utility()
 	decor.storage()
+	decor.furnishing_details()
+	decor.garden()
 	decor.finish()
 	for p in [Vector3(-12.0,0.0,2.7),Vector3(12.0,0.0,-4.2),Vector3(-12.0,0.0,-9.3)]:
 		RKVisuals.shape(self,"cylinder",p+Vector3(0,1.15,0),Vector3(0.40,2.3,0.40),wood)
@@ -238,15 +249,72 @@ func collider(pos: Vector3,size: Vector3,obstacle: bool=true,rotation_value: Vec
 		blocked.append(footprint)
 		rat_obstacles.append({"rect":footprint,"bottom":pos.y-size.y*0.5,"top":pos.y+size.y*0.5})
 
-func window_wall(a: float,b: float,x: float,color: Color) -> void:
-	# The glass is visually translucent but retains the original collision wall.
-	collider(Vector3((a+b)/2,1.52,6),Vector3(b-a,3.04,WALL_THICKNESS))
-	var left := x-1.29
-	var right := x+1.29
-	box(Vector3((a+left)/2,1.52,6),Vector3(left-a,3.04,WALL_THICKNESS),color,false,false)
-	box(Vector3((right+b)/2,1.52,6),Vector3(b-right,3.04,WALL_THICKNESS),color,false,false)
-	box(Vector3(x,0.55,6),Vector3(2.58,1.10,WALL_THICKNESS),color,false,false)
-	box(Vector3(x,2.79,6),Vector3(2.58,0.50,WALL_THICKNESS),color,false,false)
+func roof_gable(z: float,color: Color) -> void:
+	var mesh:=ArrayMesh.new()
+	var coords:=PackedVector3Array([Vector3(-10.8,3.12,z),Vector3(10.8,3.12,z),Vector3(0,4.59,z)])
+	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX);arrays[Mesh.ARRAY_VERTEX]=coords
+	arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3(0,0,signf(z)),Vector3(0,0,signf(z)),Vector3(0,0,signf(z))])
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,0,1,2])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var visual:=MeshInstance3D.new()
+	visual.mesh=mesh;visual.material_override=RKVisuals.material(color,0.86)
+	visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(visual)
+
+func window_wall_x(a: float,b: float,z: float,mid: float,width: float,bottom: float,height: float,color: Color,id: String,outward: float) -> void:
+	var lo:=mid-width*0.5;var hi:=mid+width*0.5
+	wall_x(a,lo,z,color);wall_x(hi,b,z,color)
+	box(Vector3(mid,bottom*0.5,z),Vector3(width,bottom,WALL_THICKNESS),color,true)
+	var top:=bottom+height
+	box(Vector3(mid,(top+3.04)*0.5,z),Vector3(width,3.04-top,WALL_THICKNESS),color,true)
+	build_window(Vector3(mid,bottom,z),width,height,false,id,outward)
+
+func window_wall_z(a: float,b: float,x: float,mid: float,width: float,bottom: float,height: float,color: Color,id: String,outward: float) -> void:
+	var lo:=mid-width*0.5;var hi:=mid+width*0.5
+	wall_z(a,lo,x,color);wall_z(hi,b,x,color)
+	box(Vector3(x,bottom*0.5,mid),Vector3(WALL_THICKNESS,bottom,width),color,true)
+	var top:=bottom+height
+	box(Vector3(x,(top+3.04)*0.5,mid),Vector3(WALL_THICKNESS,3.04-top,width),color,true)
+	build_window(Vector3(x,bottom,mid),width,height,true,id,outward)
+
+func _window_box(origin: Vector3,u: float,y: float,v: float,width: float,height: float,depth: float,side_axis: bool,color: Color,solid: bool=false) -> MeshInstance3D:
+	var pos:=origin+Vector3(v,y,u) if side_axis else origin+Vector3(u,y,v)
+	var dims:=Vector3(depth,height,width) if side_axis else Vector3(width,height,depth)
+	return box(pos,dims,color,solid)
+
+func build_window(origin: Vector3,width: float,height: float,side_axis: bool,id: String,outward: float) -> void:
+	# Genuine aperture separated from its solid translucent pane, sill and reveals.
+	var outer_color:=Color(0.42,0.36,0.28)
+	var frame_color:=Color(0.78,0.76,0.67)
+	for u in [-width*0.5+0.037,width*0.5-0.037]:
+		_window_box(origin,u,height*0.5,0,0.074,height,0.44,side_axis,outer_color)
+	for y in [0.045,height-0.045]:
+		_window_box(origin,0,y,0,width,0.09,0.44,side_axis,outer_color)
+	# Inner glazing beads, thin-cross mullions and inside/outside ledges.
+	for face in [-1,1]:
+		for u in [-width*0.5+0.10,width*0.5-0.10]:
+			_window_box(origin,u,height*0.5,face*0.19,0.08,height-0.08,0.07,side_axis,frame_color)
+		for y in [0.08,height-0.08]:
+			_window_box(origin,0,y,face*0.19,width-0.12,0.075,0.07,side_axis,frame_color)
+		_window_box(origin,0,-0.025,face*0.22,width+0.22,0.09,0.24,side_axis,frame_color)
+	_window_box(origin,0,height*0.5,0,0.055,height-0.19,0.11,side_axis,frame_color)
+	_window_box(origin,0,height*0.50,0,width-0.14,0.055,0.11,side_axis,frame_color)
+	var glass:=_window_box(origin,0,height*0.5,0,width,height,0.07,side_axis,Color(0.43,0.61,0.72),true)
+	glass.name="WindowGlass_"+id
+	var glazing:=StandardMaterial3D.new()
+	glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	glazing.albedo_color=Color(0.50,0.68,0.79,0.17)
+	glazing.roughness=0.22
+	glass.material_override=glazing
+	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var normal:=Vector3(outward,0,0) if side_axis else Vector3(0,0,outward)
+	windows.append({"id":id,"center":origin+Vector3(0,height*0.5,0),"origin":origin,"normal":normal,"glass":glass,"width":width,"height":height})
+	# Fabric side curtains on inside face only, leaving a real visible opening.
+	for side in [-1,1]:
+		var curtain_color:=Color(0.29,0.43,0.43).lightened(0.12 if id.begins_with("dormitorio") else 0.0)
+		for k in 3:
+			_window_box(origin,side*(width*0.5+0.025-float(k)*0.088),height*0.5,-outward*0.33,0.10,height+0.14,0.085,side_axis,curtain_color.lightened(k*0.026))
+	_window_box(origin,0,height+0.16,-outward*0.33,width+0.18,0.065,0.065,side_axis,outer_color)
 
 func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector3,normal: Vector3) -> void:
 	var base := box(fixture+Vector3(0,0.08,0),Vector3(0.83,0.13,0.83),Color(0.25,0.29,0.29),false,false)
@@ -289,14 +357,40 @@ func add_porch_light() -> void:
 	add_switch("porche",Vector3(-1.44,1.35,6.25),Vector3(0,0,1))
 	set_room_light("porche",true)
 
+func switch_part(parent:Node3D,kind:String,pos:Vector3,dims:Vector3,color:Color,rot:Vector3=Vector3.ZERO,emission:float=0.0) -> MeshInstance3D:
+	var part:=RKVisuals.shape(parent,kind,pos,dims,color,rot,emission)
+	part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return part
+
 func add_switch(id: String,pos: Vector3,normal: Vector3) -> void:
-	var plate := box(pos,Vector3(0.18,0.26,0.065),Color(0.81,0.80,0.73),false,false)
-	plate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rocker := box(pos+normal*0.044,Vector3(0.08,0.13,0.048),Color(0.22,0.27,0.25),false,false)
-	rocker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var dot := box(pos+normal*0.075+Vector3(0,0.09,0),Vector3(0.028,0.028,0.018),Color(0.43,0.85,0.57),false,false)
-	dot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	switches[id]={"pos":pos,"normal":normal,"rocker":rocker,"dot":dot}
+	# Physical wall-mounted switch, one consistent face normal and a real
+	# moving rocker. The low-energy pilot is distinguishable even when its
+	# own lamp is off. Pure visual meshes never block player or rat movement.
+	var unit:=Node3D.new()
+	unit.name="Interruptor_"+id
+	unit.position=pos
+	unit.rotation.y=atan2(normal.x,normal.z)
+	add_child(unit)
+	var mount:=switch_part(unit,"box",Vector3(0,0,-0.015),Vector3(0.258,0.354,0.055),Color(0.24,0.27,0.27))
+	mount.name="Base"
+	var plate:=switch_part(unit,"box",Vector3(0,0,0.027),Vector3(0.237,0.330,0.055),Color(0.94,0.93,0.86))
+	plate.name="Placa"
+	switch_part(unit,"box",Vector3(0,0,0.055),Vector3(0.165,0.221,0.026),Color(0.30,0.33,0.32))
+	for yy in [-0.138,0.138]:
+		switch_part(unit,"cylinder",Vector3(0,yy,0.057),Vector3(0.027,0.006,0.027),Color(0.30,0.32,0.31),Vector3(PI/2,0,0))
+		switch_part(unit,"box",Vector3(0,yy,0.062),Vector3(0.018,0.004,0.004),Color(0.10,0.12,0.12))
+	var rocker:=Node3D.new()
+	rocker.name="Balancin"
+	rocker.position=Vector3(0,0,0.070)
+	unit.add_child(rocker)
+	switch_part(rocker,"box",Vector3.ZERO,Vector3(0.126,0.175,0.047),Color(0.77,0.80,0.75))
+	switch_part(rocker,"box",Vector3(0,0.048,0.026),Vector3(0.012,0.028,0.005),Color(0.18,0.23,0.21))
+	switch_part(rocker,"cylinder",Vector3(0,-0.046,0.026),Vector3(0.024,0.005,0.024),Color(0.22,0.25,0.23),Vector3(PI/2,0,0))
+	switch_part(rocker,"cylinder",Vector3(0,-0.046,0.030),Vector3(0.014,0.005,0.014),Color(0.77,0.80,0.75),Vector3(PI/2,0,0))
+	switch_part(unit,"box",Vector3(0.084,0.10,0.061),Vector3(0.034,0.034,0.022),Color(0.20,0.22,0.20))
+	var dot:=switch_part(unit,"box",Vector3(0.084,0.10,0.077),Vector3(0.022,0.022,0.015),Color(0.36,0.79,0.48),Vector3.ZERO,0.75)
+	dot.name="Piloto"
+	switches[id]={"pos":pos,"normal":normal,"rocker":rocker,"dot":dot,"plate":plate,"unit":unit}
 
 func set_room_light(id: String,on: bool) -> bool:
 	if not room_lights.has(id):
@@ -308,8 +402,8 @@ func set_room_light(id: String,on: bool) -> bool:
 	for mesh in data.fixtures:
 		mesh.material_override=RKVisuals.material(LAMP_ON if on else LAMP_OFF,0.55,1.1 if on else 0.0)
 	var sw: Dictionary=switches[id]
-	sw.rocker.rotation.x=0.22*sw.normal.z if on else -0.22*sw.normal.z
-	sw.dot.material_override=RKVisuals.material(Color(0.36,0.79,0.48) if on else Color(0.16,0.20,0.19),0.8,0.7 if on else 0.0)
+	sw.rocker.rotation.x=-0.24 if on else 0.24
+	sw.dot.material_override=RKVisuals.material(Color(0.36,0.79,0.48) if on else Color(0.77,0.50,0.20),0.8,0.75 if on else 0.25)
 	return true
 
 func bind_light_input() -> void:

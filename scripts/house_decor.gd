@@ -205,16 +205,16 @@ func kitchen() -> void:
 
 func bedroom() -> void:
 	zone="Dormitorio"
-	# Raised frame, real empty underside, 4 visible legs.
+	# Realistic lower frame, clear 0.44m rodent gap, 4 visible legs.
 	var bed:=Vector3(-7.55,0,-6.25)
-	piece(bed+Vector3(0,0.75,0),Vector3(2.35,0.18,2.35),WOOD)
+	piece(bed+Vector3(0,0.51,0),Vector3(2.35,0.14,2.35),WOOD)
 	for x in [-1.02,1.02]:
-		for z in [-0.99,0.99]:piece(bed+Vector3(x,0.33,z),Vector3(0.13,0.66,0.13),OAK)
-	piece(bed+Vector3(0,1.0,0),Vector3(2.23,0.32,2.25),IVORY)
-	piece(bed+Vector3(0,1.17,0.12),Vector3(2.23,0.085,1.70),Color(0.30,0.43,0.48))
-	piece(bed+Vector3(0,1.22,0.78),Vector3(2.23,0.03,0.16),Color(0.48,0.60,0.60))
-	piece(bed+Vector3(0,0.84,-1.16),Vector3(2.35,1.35,0.13),OAK)
-	for x in [-0.52,0.52]:piece(bed+Vector3(x,1.22,-0.75),Vector3(0.88,0.21,0.55),IVORY)
+		for z in [-0.99,0.99]:piece(bed+Vector3(x,0.22,z),Vector3(0.13,0.44,0.13),OAK)
+	piece(bed+Vector3(0,0.705,0),Vector3(2.23,0.25,2.25),IVORY)
+	piece(bed+Vector3(0,0.855,0.12),Vector3(2.23,0.05,1.70),Color(0.30,0.43,0.48))
+	piece(bed+Vector3(0,0.885,0.78),Vector3(2.23,0.025,0.16),Color(0.48,0.60,0.60))
+	piece(bed+Vector3(0,0.65,-1.16),Vector3(2.35,1.10,0.13),OAK)
+	for x in [-0.52,0.52]:piece(bed+Vector3(x,0.905,-0.75),Vector3(0.88,0.15,0.55),IVORY)
 	piece(Vector3(-1.7,0.9,-7.7),Vector3(2.1,1.8,0.92),WOOD)
 	for x in [-2.38,-1.70,-1.02]:
 		piece(Vector3(x,0.99,-7.22),Vector3(0.65,1.59,0.06),OAK)
@@ -253,6 +253,180 @@ func storage() -> void:
 		piece(pos,dims,OAK)
 		piece(pos+Vector3(0,dims.y*.5+.01,0),Vector3(.13,.025,dims.z+.01),IVORY)
 		piece(pos+Vector3(-.18,.05,dims.z*.5+.015),Vector3(.30,.16,.018),IVORY)
+
+# Small cohesive domestic detail, grouped by room and material for existing batching.
+# Every new substantial floor obstacle has its matching house collider.
+func furnishing_details() -> void:
+	var cream:=Color(0.88,0.82,0.68)
+	var ochre:=Color(0.72,0.47,0.22)
+	var rust:=Color(0.48,0.23,0.17)
+	var green:=Color(0.25,0.45,0.30)
+	var blue:=Color(0.31,0.44,0.54)
+	zone="SalaDetalle"
+	# Side table and reading lamp in a coherent seating group.
+	piece(Vector3(-5.7,0.34,4.98),Vector3(0.50,0.68,0.55),WOOD)
+	piece(Vector3(-5.7,0.70,4.98),Vector3(0.57,0.08,0.61),OAK)
+	piece(Vector3(-5.7,0.77,4.98),Vector3(0.26,0.07,0.26),STEEL,"cylinder")
+	piece(Vector3(-5.7,0.94,4.98),Vector3(0.055,0.32,0.055),DARK,"cylinder")
+	piece(Vector3(-5.7,1.13,4.98),Vector3(0.35,0.29,0.35),cream,"cone")
+	piece(Vector3(-9.55,0.065,4.40),Vector3(0.40,0.13,0.40),DARK,"cylinder")
+	piece(Vector3(-9.55,0.82,4.40),Vector3(0.065,1.50,0.065),DARK,"cylinder")
+	piece(Vector3(-9.55,1.60,4.40),Vector3(0.49,0.37,0.49),cream,"cone")
+	# Finished cushions, coffee table objects and framed wall art.
+	for data in [[Vector3(-7.10,0.79,4.74),rust,-0.12],[Vector3(-7.85,0.83,4.74),cream,0.12],[Vector3(-4.60,0.76,3.94),ochre,0.0]]:
+		piece(data[0],Vector3(.37,.31,.15),data[1],"box",Vector3(-.17,0,data[2]))
+	for data in [[Vector3(-7.51,.743,3.18),blue],[Vector3(-7.45,.78,3.18),cream],[Vector3(-7.41,.815,3.15),rust]]:
+		piece(data[0],Vector3(.38,.032,.25),data[1])
+	piece(Vector3(-6.83,.77,3.00),Vector3(.30,.035,.08),DARK)
+	for k in 4:piece(Vector3(-6.93+.05*k,.795,3.00),Vector3(.025,.01,.045),STEEL)
+	piece(Vector3(-7.01,.78,3.33),Vector3(.12,.16,.12),cream,"cylinder")
+	# Warm band along the pale wall, framed set above the TV unit.
+	for x in [-7.74,-6.76]:
+		piece(Vector3(x,2.34,.25),Vector3(.72,.62,.09),WOOD)
+		piece(Vector3(x,2.34,.307),Vector3(.60,.50,.03),cream)
+		piece(Vector3(x,2.34,.33),Vector3(.36,.29,.02),blue)
+	zone="CocinaDetalle"
+	# Upper cabinet kept away from side window and switch.
+	piece(Vector3(10.04,2.18,5.26),Vector3(.52,.82,1.16),Color(.49,.54,.48))
+	for z in [4.98,5.54]:
+		piece(Vector3(9.76,2.18,z),Vector3(.065,.74,.52),cream)
+		piece(Vector3(9.71,2.00,z),Vector3(.08,.05,.20),STEEL)
+	# Tiled splash strip behind the worktop.
+	for z in [4.47,4.88,5.29,5.70]:
+		for y in [1.32,1.56]:
+			piece(Vector3(10.17,y,z),Vector3(.025,.22,.39),Color(.66,.72,.69) if y>1.4 else Color(.52,.62,.60))
+	for data in [[Vector3(9.30,1.17,4.75),cream],[Vector3(9.28,1.19,4.58),STEEL],[Vector3(9.35,1.21,4.41),cream]]:
+		piece(data[0],Vector3(.24,.05,.24),data[1],"cylinder")
+	piece(Vector3(9.73,1.24,5.60),Vector3(.20,.27,.20),ochre,"cylinder")
+	for k in 3:piece(Vector3(9.67+k*.06,1.49,5.60),Vector3(.037,.29,.037),STEEL,"cylinder")
+	piece(Vector3(9.60,1.17,3.60),Vector3(.32,.055,.45),OAK)
+	piece(Vector3(9.38,1.22,3.52),Vector3(.10,.10,.10),green,"sphere")
+	# Dining set and table centerpiece.
+	for z in [2.80,3.51]:
+		piece(Vector3(5.35,.785,z),Vector3(.34,.025,.34),cream,"cylinder")
+		piece(Vector3(5.11,.804,z),Vector3(.10,.14,.10),blue,"cylinder")
+		piece(Vector3(5.59,.803,z),Vector3(.026,.025,.19),STEEL)
+	piece(Vector3(5.34,.85,3.15),Vector3(.36,.14,.36),ochre,"cylinder")
+	for i in range(3 if quality==0 else 5):
+		piece(Vector3(5.23+.11*(i%3),.94,3.10+.12*floorf(i/3.0)),Vector3(.11,.12,.11),rust if i%2==0 else green,"sphere")
+	zone="DormitorioDetalle"
+	# Two low nightstands and individual lamps; drawer faces and handles.
+	for x in [-5.90,-9.20]:
+		piece(Vector3(x,.31,-6.85),Vector3(.62,.62,.66),OAK)
+		for y in [.19,.45]:
+			piece(Vector3(x,y,-6.503),Vector3(.57,.24,.045),WOOD)
+			piece(Vector3(x,y,-6.47),Vector3(.19,.05,.05),STEEL)
+		piece(Vector3(x,.66,-6.85),Vector3(.67,.08,.70),WOOD)
+		piece(Vector3(x,.74,-6.88),Vector3(.22,.08,.22),STEEL,"cylinder")
+		piece(Vector3(x,.90,-6.88),Vector3(.045,.28,.045),DARK,"cylinder")
+		piece(Vector3(x,1.08,-6.88),Vector3(.31,.25,.31),cream,"cone")
+	# Folded blanket, seams and extra pillows on the now low bed; no hanging
+	# bed skirt blocking the true open rodent gap.
+	piece(Vector3(-7.55,.90,-5.53),Vector3(2.08,.075,.43),blue)
+	for x in [-8.52,-6.58]:piece(Vector3(x,.90,-6.14),Vector3(.045,.022,1.55),cream)
+	piece(Vector3(-7.55,.94,-6.77),Vector3(.48,.18,.38),ochre)
+	piece(Vector3(-7.55,.038,-4.65),Vector3(2.2,.008,1.0),Color(.37,.29,.24))
+	for x in [-8.57,-6.53]:piece(Vector3(x,.044,-4.65),Vector3(.045,.008,.90),ochre)
+	# Writing desk with chair, notebook and small desk lamp.
+	piece(Vector3(-9.60,.70,-3.0),Vector3(.78,.12,1.36),OAK)
+	for x in [-9.91,-9.29]:
+		for z in [-3.58,-2.42]:piece(Vector3(x,.32,z),Vector3(.10,.64,.10),WOOD)
+	piece(Vector3(-8.57,.47,-3.0),Vector3(.53,.12,.53),WOOD)
+	piece(Vector3(-8.33,.74,-3.0),Vector3(.09,.48,.52),TEAL)
+	for x in [-8.77,-8.37]:
+		for z in [-3.20,-2.80]:piece(Vector3(x,.22,z),Vector3(.08,.44,.08),WOOD)
+	piece(Vector3(-9.58,.775,-2.87),Vector3(.42,.025,.31),cream)
+	piece(Vector3(-9.52,.794,-2.88),Vector3(.025,.018,.22),DARK)
+	piece(Vector3(-9.72,.78,-3.42),Vector3(.22,.06,.22),STEEL,"cylinder")
+	piece(Vector3(-9.72,.97,-3.42),Vector3(.04,.35,.04),DARK,"cylinder")
+	piece(Vector3(-9.72,1.17,-3.42),Vector3(.26,.16,.26),ochre,"cone")
+	# Wallpaper accent on the wardrobe wall and wall clock.
+	piece(Vector3(-3.95,2.08,-8.58),Vector3(.87,.79,.065),WOOD)
+	piece(Vector3(-3.95,2.08,-8.535),Vector3(.73,.65,.03),cream)
+	piece(Vector3(-3.95,2.07,-8.51),Vector3(.45,.37,.018),green,"sphere")
+	zone="ServicioDetalle"
+	# Laundry counter, storage bottles, woven basket and wall hooks.
+	piece(Vector3(2.25,.36,-3.30),Vector3(.62,.72,.62),Color(.55,.42,.30),"cylinder")
+	piece(Vector3(2.25,.73,-3.30),Vector3(.54,.045,.54),cream,"cylinder")
+	for i in 8:
+		piece(Vector3(2.25+.291*cos(i*PI/4),.36,-3.3+.291*sin(i*PI/4)),Vector3(.035,.66,.035),OAK)
+	piece(Vector3(9.77,.44,-1.25),Vector3(.55,.88,.67),TEAL)
+	piece(Vector3(9.77,.90,-1.25),Vector3(.61,.07,.73),STEEL)
+	piece(Vector3(9.77,.95,-1.25),Vector3(.38,.035,.50),DARK)
+	piece(Vector3(9.98,1.09,-1.43),Vector3(.05,.30,.05),STEEL,"cylinder")
+	for i in range(4):
+		piece(Vector3(7.43+i*.51,1.05,-4.25),Vector3(.23,.075,.30),cream if i%2 else blue)
+	for i in range(3):
+		piece(Vector3(7.6+i*.34,1.42,-5.34),Vector3(.19,.29,.20),[blue,ochre,green][i])
+		piece(Vector3(7.6+i*.34,1.59,-5.34),Vector3(.10,.06,.10),cream)
+	piece(Vector3(3.40,1.86,-5.35),Vector3(.67,.13,.09),WOOD)
+	for u in [-.23,0,.23]:piece(Vector3(3.40+u,1.78,-5.29),Vector3(.07,.18,.09),STEEL)
+	zone="BodegaDetalle"
+	# Organized storage, with clear floor and deliberate low shelf opening.
+	piece(Vector3(.86,.78,-7.95),Vector3(.72,1.56,.78),Color(.38,.45,.42))
+	for y in [.37,.98,1.37]:
+		piece(Vector3(.86,y,-7.548),Vector3(.67,.26,.045),TEAL)
+		piece(Vector3(.86,y,-7.51),Vector3(.19,.04,.06),STEEL)
+	for data in [[Vector3(2.0,.84,-7.68),blue],[Vector3(3.75,.62,-7.9),cream]]:
+		piece(data[0]+Vector3(0,.12,0),Vector3(.64,.24,.45),data[1])
+		piece(data[0]+Vector3(0,.25,0),Vector3(.69,.045,.49),DARK)
+	for x in [8.70,9.27,9.77]:
+		piece(Vector3(x,2.18,-7.0),Vector3(.27,.40,.37),[TEAL,ochre,cream][roundi(x*10)%3])
+		piece(Vector3(x,2.40,-7.0),Vector3(.15,.05,.15),DARK)
+	# Cleaning broom rack against rear partition: harmless static props only.
+	piece(Vector3(7.2,1.78,-5.39),Vector3(1.07,.12,.10),WOOD)
+	for x in [6.88,7.21,7.54]:
+		piece(Vector3(x,1.16,-5.34),Vector3(.055,1.45,.055),OAK,"cylinder",Vector3(0,0,.06))
+		piece(Vector3(x,.43,-5.29),Vector3(.22,.29,.16),ochre)
+
+func garden() -> void:
+	zone="Jardin"
+	var leaf:=Color(.28,.43,.28)
+	var bright:=Color(.37,.50,.29)
+	var terracotta:=Color(.53,.29,.18)
+	var stone:=Color(.55,.56,.51)
+	# Landscaped entry remains clear for player, rats and arrival truck.
+	for side in [-1,1]:
+		piece(Vector3(side*4.05,.25,8.25),Vector3(.86,.50,.76),terracotta)
+		piece(Vector3(side*4.05,.52,8.25),Vector3(.92,.09,.82),stone)
+		piece(Vector3(side*4.05,.57,8.25),Vector3(.75,.035,.67),WOOD)
+		for k in 5:
+			var angle:=float(k)*TAU/5.0
+			piece(Vector3(side*4.05+.22*cos(angle),.77,8.25+.18*sin(angle)),Vector3(.37,.45,.34),leaf,"sphere")
+			piece(Vector3(side*4.05+.25*cos(angle),1.00,8.25+.21*sin(angle)),Vector3(.14,.10,.14),Color(.82,.62,.28),"sphere")
+		# Garden bench matches its collision shape, and borders frame the path.
+		piece(Vector3(side*8.25,.36,10.5),Vector3(1.58,.11,.65),OAK)
+		for z in [10.27,10.73]:
+			for x in [side*8.25-.61,side*8.25+.61]:piece(Vector3(x,.15,z),Vector3(.09,.30,.09),DARK)
+		for y in [.55,.69]:piece(Vector3(side*8.25,y,10.77),Vector3(1.58,.10,.09),WOOD)
+		for k in 6:piece(Vector3(side*1.82,.035,7.4+.78*k),Vector3(.13,.06,.68),stone)
+		# Low ornamental beds, stone outlines and flowers kept outside walkable gate.
+		piece(Vector3(side*7.30,.03,7.65),Vector3(3.60,.07,1.26),Color(.31,.20,.12))
+		for k in 5:
+			var x: float=float(side)*(5.90+.67*k)
+			piece(Vector3(x,.13,8.31),Vector3(.62,.23,.18),stone)
+			piece(Vector3(x,.30,7.65),Vector3(.57,.56,.57),bright,"sphere")
+			if quality>0:
+				for dz in [-.17,.16]:piece(Vector3(x,.59,7.65+dz),Vector3(.14,.10,.14),terracotta,"sphere")
+	# Visible house trim, gutters and rain downspouts, all wall-mounted.
+	for z in [-9.04,6.25]:
+		piece(Vector3(0,2.92,z),Vector3(21.2,.10,.13),Color(.45,.43,.36))
+	for x in [-10.67,10.67]:
+		piece(Vector3(x,2.92,-1.4),Vector3(.13,.10,15.1),Color(.45,.43,.36))
+		for z in [-8.68,5.84]:
+			piece(Vector3(x,1.52,z),Vector3(.10,2.75,.10),DARK,"cylinder")
+			piece(Vector3(x,.19,z),Vector3(.18,.23,.12),STEEL)
+	# Window-mounted boxes at the front, dark soil and little flower clusters.
+	for x in [-5.6,5.6]:
+		piece(Vector3(x,.86,6.36),Vector3(1.78,.25,.35),OAK)
+		piece(Vector3(x,1.00,6.36),Vector3(1.67,.025,.28),WOOD)
+		for k in 5:
+			piece(Vector3(x-.64+.32*k,1.16,6.36),Vector3(.29,.30,.27),leaf,"sphere")
+			if quality>0:piece(Vector3(x-.64+.32*k,1.32,6.36),Vector3(.12,.10,.12),Color(.72,.47,.22) if k%2==0 else terracotta,"sphere")
+	# Porch number plaque and welcome mat read from the road.
+	piece(Vector3(1.43,2.26,6.24),Vector3(.34,.29,.065),DARK)
+	for x in [1.35,1.50]:piece(Vector3(x,2.26,6.283),Vector3(.07,.16,.025),IVORY)
+	for i in 9:piece(Vector3(-.72+.18*i,.055,6.54),Vector3(.05,.018,.69),Color(.47,.44,.35))
 
 func street() -> void:
 	zone="Avenida"

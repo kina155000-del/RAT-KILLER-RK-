@@ -53,6 +53,15 @@ func run() -> void:
 	ck(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule has two side routes and solid central wall")
 	ck(stage.clear_at(Vector3(6.2,0,-7.5)) and stage.clear_at(Vector3(-9.7,0,-8.0)),"new rear area is actual supported and clear floor")
 	ck(stage.rat_passages.size()==4 and stage.rat_hideouts.size()==4,"four real passages and four refuge anchors")
+	ck(stage.windows.size()==8,"eight realized front, side and rear windows")
+	for item in stage.windows:
+		var pane: MeshInstance3D=item.glass
+		var center: Vector3=item.center
+		var normal: Vector3=item.normal
+		var mat: StandardMaterial3D=pane.material_override
+		ck(is_instance_valid(pane) and mat.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA and mat.albedo_color.a<0.25,"transparent framed pane "+str(item.id))
+		ck(not ray(center-normal*.34,center+normal*.34).is_empty(),"solid physical window glass "+str(item.id))
+
 	for hole in stage.rat_passages:
 		var a: Vector3=hole.a
 		var b: Vector3=hole.b
@@ -96,9 +105,11 @@ func run() -> void:
 	ck(mouse_crossed and absf(mouse.position.z-float(mouse_hole.center.z))<0.55,"mouse physically traverses smaller hole")
 	mouse.queue_free()
 	var bed: Dictionary=stage.rat_hideouts[0]
+	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,.72) and not stage.rat_clear_at(bed.point,1.16),"lower bed clears common mouse/rat, not mutant")
+	ck(ray(Vector3(-7.55,.30,-4.8),Vector3(-7.55,.30,-6.2)).is_empty() and not ray(Vector3(-7.55,.50,-4.8),Vector3(-7.55,.50,-6.2)).is_empty(),"actual low bed opening and solid frame")
 	var small:=make_rat("common",Vector3(-7.55,0,-4.65))
 	await ticks(2)
-	ck(command_rat(small,bed.point,"cama",false),"route reaches raised bed underside")
+	ck(command_rat(small,bed.point,"cama",false),"route reaches lowered bed underside")
 	for i in 110:
 		await ticks(1)
 		if small.hiding:break

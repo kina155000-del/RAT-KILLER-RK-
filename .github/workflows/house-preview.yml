@@ -8,6 +8,8 @@ on:
       - 'tests/house_preview.tscn'
       - 'tests/crouch_preview.gd'
       - 'tests/crouch_preview.tscn'
+      - 'tests/lights_preview.gd'
+      - 'tests/lights_preview.tscn'
       - '.github/workflows/house-preview.yml'
 permissions:
   contents: read
@@ -75,6 +77,22 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/crouch.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_Agacharse.mp4
           ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Agacharse.mp4 | tee captures/crouch-video.json
           test -s captures/RK_Agacharse.mp4
+      - name: Grabar interruptores funcionales
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/lights.avi" res://tests/lights_preview.tscn 2>&1 | tee captures/lights.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/lights.log; then exit 1; fi
+          grep -E 'RK LIGHTS MOVIE 4/4' captures/lights.log
+          start=$(sed -nE 's/.*LIGHTS_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/lights.log | tail -1)
+          end=$(sed -nE 's/.*LIGHTS_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/lights.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/lights.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_Interruptores.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Interruptores.mp4 | tee captures/lights-video.json
+          test -s captures/RK_Interruptores.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

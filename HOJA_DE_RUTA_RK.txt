@@ -1300,3 +1300,14 @@ REGISTRO - Casa ampliada, refugios y agacharse (30/12/2026)
   Se mantiene movimiento con ataque, recarga, recogida, bolsa y camioneta.
   Sin mensajes de tutorial adicionales. Pruebas nativas de casa (39) y
   agacharse (32); escenas de captura separadas del punto de entrada normal.
+
+REGISTRO - Pulido visual de la casa y luces (30/12/2026)
+  Ocho ventanas con marcos, vidrio sólido y vistas; tejado, fachada,
+  jardín y jardineras, cortinas y mobiliario funcional de cada habitación.
+  Cama rebajada: colchón a 0,83 m y hueco de 0,44 m; ratones y ratas comunes
+  conservan acceso bajo la cama, especies grandes no. Se mantienen los
+  túneles, puertas, bodega y rutas hacia la camioneta.
+  Seis interruptores individuales con placa, balancín visible, símbolos I/O
+  y piloto verde/ámbar. E, Y o interacción táctil; cada luz se controla
+  independientemente, sin introducir mensajes adicionales.
+  Verificación nativa: 58 checks de casa, 61 de circuitos y controles.

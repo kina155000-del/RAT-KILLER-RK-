@@ -59,11 +59,12 @@ func _ready() -> void:
 		segments=[
 			{"id":"hole_rat","duration":2.5,"a":Vector3(-8.7,.65,1.78),"b":Vector3(-8.9,.48,1.48),"look_a":Vector3(-9.2,.24,0),"look_b":Vector3(-9.2,.22,.15)},
 			{"id":"hole_mouse","duration":2.5,"a":Vector3(1.65,.49,-6.3),"b":Vector3(1.25,.40,-6.5),"look_a":Vector3(0,.15,-6.8),"look_b":Vector3(.1,.15,-6.8)},
-			{"id":"bed","duration":4.0,"a":Vector3(-6.1,.70,-4.65),"b":Vector3(-7.45,.48,-4.40),"look_a":Vector3(-7.55,.30,-5.42),"look_b":Vector3(-7.55,.26,-6.05)}
+			{"id":"bed","duration":4.0,"a":Vector3(-6.1,.48,-4.65),"b":Vector3(-7.45,.30,-4.40),"look_a":Vector3(-7.55,.23,-5.42),"look_b":Vector3(-7.55,.23,-6.05)}
 		]
 	else:
 		# Real in-engine camera rails with intentional cuts at room boundaries.
 		segments=[
+			{"id":"fachada_lateral","duration":2.5,"a":Vector3(12.4,2.65,11.5),"b":Vector3(11.8,2.55,10.7),"look_a":Vector3(2.5,1.7,-.5),"look_b":Vector3(3.5,1.7,1.0)},
 			{"id":"exterior","duration":2.5,"a":Vector3(0,1.66,11.4),"b":Vector3(0,1.64,7.3),"look_a":Vector3(0,1.48,6),"look_b":Vector3(0,1.44,4.8)},
 			{"id":"vestibulo","duration":2.2,"a":Vector3(0,1.57,5.25),"b":Vector3(-2.25,1.57,5.15),"look_a":Vector3(0,1.32,4.25),"look_b":Vector3(-6.2,1.1,3.8)},
 			{"id":"sala","duration":2.6,"a":Vector3(-3.15,1.58,2.6),"b":Vector3(-3.7,1.58,1.4),"look_a":Vector3(-7.4,.95,3.2),"look_b":Vector3(-7.6,1.0,3.8)},
