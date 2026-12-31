@@ -56,7 +56,7 @@ func run() -> void:
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await physics_ticks()
-	check(game.stage.room_lights.size()==6 and game.stage.light_prompt==null,"lobby six circuits without gameplay prompt")
+	check(game.stage.room_lights.size()==7 and game.stage.light_prompt==null,"lobby seven circuits without gameplay prompt")
 	check(game.stage.environment_node.environment.fog_enabled and game.stage.environment_node.environment.fog_density>0.025,"lobby twilight distance fog")
 	check(game.stage.find_child("DecoracionEstatica",false,false)!=null,"street and furniture static batches")
 	game.mode=0

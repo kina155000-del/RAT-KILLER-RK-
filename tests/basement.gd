@@ -46,14 +46,14 @@ func run()->void:
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
-	check(game.stage.basement==null and game.stage.room_lights.size()==6,"lobby unchanged")
+	check(game.stage.basement==null and game.stage.room_lights.size()==7,"lobby unchanged")
 	game.mode=0
 	game.duration=180
 	game.start_match()
 	await Mission.arrival(game)
 	var p:RKPlayer=game.player
 	var b:RKBasement=game.stage.basement
-	check(is_instance_valid(b) and game.stage.room_lights.size()==7,"actual basement + seventh circuit present")
+	check(is_instance_valid(b) and game.stage.room_lights.size()==8,"actual basement + seventh circuit present")
 	# The distant decorative grass is also split, rather than leaving a
 	# floating render-only sheet across an otherwise traversable aperture.
 	var visual_aperture_clear:=true

@@ -73,7 +73,33 @@ func finish() -> void:
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(batch)
 	contact_shadows(root)
+	if parent is RKHouse:floor_wear(root)
 	batches.clear()
+
+func floor_wear(root:Node3D)->void:
+	# Subtle local staining near entries, laundry appliances and food prep.
+	# Same transparent quad batch, no physics/nav footprint or HUD markers.
+	var props:Array=[
+		[Vector3(-.1,.057,5.42),Vector2(1.8,1.0)],
+		[Vector3(-2.6,.057,.97),Vector2(1.2,.7)],
+		[Vector3(8.0,.057,4.7),Vector2(1.7,.9)],
+		[Vector3(7.8,.057,-3.5),Vector2(1.55,.8)],
+		[Vector3(4.45,.057,-6.38),Vector2(.80,1.1)],
+		[Vector3(-1.65,.065,-7.05),Vector2(1.0,.9)],
+		[Vector3(-5.0,.057,-.5),Vector2(1.5,.7)],
+		[Vector3(6.1,.057,-8.3),Vector2(1.45,.8)]]
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2.ONE
+	var multi:=MultiMesh.new()
+	multi.transform_format=MultiMesh.TRANSFORM_3D;multi.mesh=plane;multi.instance_count=props.size()
+	for i in props.size():
+		var p:Vector3=props[i][0];var d:Vector2=props[i][1]
+		var basis:=Basis(Vector3.UP,float(i)*.73)*Basis.from_scale(Vector3(d.x,1,d.y))
+		multi.set_instance_transform(i,Transform3D(basis,p))
+	var node:=MultiMeshInstance3D.new()
+	node.name="DesgastePisos";node.multimesh=multi;node.material_override=RKHouseMaterials.wear()
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(node)
 
 func load_art(name: String) -> bool:
 	if artwork_loaded.has(name):return artwork_loaded[name]
@@ -115,13 +141,20 @@ func contact_shadows(root: Node3D) -> void:
 		[Vector3(9.05,.058,1.1),Vector2(1.35,1.10)],
 		[Vector3(5.35,.058,3.15),Vector2(1.72,1.40)],
 		[Vector3(-7.55,.058,-6.25),Vector2(2.55,2.52)],
-		[Vector3(-1.7,.058,-7.7),Vector2(2.25,1.07)],
+		[Vector3(-4.75,.058,-7.77),Vector2(2.25,1.07)],
 		[Vector3(8.9,.058,-4.25),Vector2(1.25,1.22)],
 		[Vector3(7.45,.058,-4.25),Vector2(1.25,1.22)],
 		[Vector3(1.65,.058,-4.5),Vector2(1.25,1.20)],
 		[Vector3(2.4,.058,-7.85),Vector2(1.82,.98)],
 		[Vector3(4.05,.045,8.25),Vector2(.92,.90)],
-		[Vector3(-4.05,.045,8.25),Vector2(.92,.90)]]
+		[Vector3(-4.05,.045,8.25),Vector2(.92,.90)],
+		[Vector3(-2.55,.058,.57),Vector2(1.78,.78)],
+		[Vector3(1.48,.058,.58),Vector2(1.35,.79)],
+		[Vector3(3.2,.058,5.31),Vector2(1.39,.75)],
+		[Vector3(-2.95,.058,-.57),Vector2(1.86,.79)],
+		[Vector3(-4.30,.058,-3.75),Vector2(.70,.70)],
+		[Vector3(5.95,.058,-4.38),Vector2(.76,.76)],
+		[Vector3(-.87,.058,-7.98),Vector2(.80,.84)]]
 	var quad:=PlaneMesh.new()
 	quad.size=Vector2.ONE
 	var multi:=MultiMesh.new()
@@ -286,8 +319,8 @@ func bedroom() -> void:
 	piece(bed+Vector3(0,0.885,0.78),Vector3(2.23,0.025,0.16),Color(0.48,0.60,0.60))
 	piece(bed+Vector3(0,0.65,-1.16),Vector3(2.35,1.10,0.13),OAK)
 	for x in [-0.52,0.52]:piece(bed+Vector3(x,0.905,-0.75),Vector3(0.88,0.15,0.55),IVORY)
-	piece(Vector3(-1.7,0.9,-7.7),Vector3(2.1,1.8,0.92),WOOD)
-	for x in [-2.38,-1.70,-1.02]:
+	piece(Vector3(-4.75,0.9,-7.77),Vector3(2.1,1.8,0.92),WOOD)
+	for x in [-5.43,-4.75,-4.07]:
 		piece(Vector3(x,0.99,-7.22),Vector3(0.65,1.59,0.06),OAK)
 		piece(Vector3(x+0.22,1.01,-7.16),Vector3(0.06,0.25,0.07),DARK)
 	piece(Vector3(-5.6,0.036,-5.15),Vector3(1.15,0.009,2.25),Color(0.40,0.30,0.25))

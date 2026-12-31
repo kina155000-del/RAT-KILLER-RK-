@@ -1372,3 +1372,6 @@ REGISTRO - IA vertical de roedores (31/12/2026)
 
 - Acceso al sótano trasladado íntegramente a bodega trasera: lavandería recupera suelo continuo, bodega convertida en vestíbulo despejado con banco bajo, GLB y colisiones coincidentes, escalera compacta y circuito existentes se conservan; comprobación física desde puerta, bajada, recogida y regreso.
 - Iluminación localizada más cálida, contraste interior y luces de escalera conectadas a los interruptores existentes; sombras locales solo en calidad alta.
+
+- Remaster residencial: baño independiente con puerta, ducha/lavabo/inodoro y circuito propio; dormitorio redistribuido. Mobiliario cotidiano en vestíbulo/sala/cocina/dormitorio/lavandería/patio con colisiones reales. Texturas originales 512px y normales 256px, desgaste localizado, tonos por habitación y una luz dinámica con sombra en calidad media. No sustituir las versiones IA/roedores del proyecto paralelo.
+- Prioridad acordada con PARRA: terminar y verificar casa antes de continuar daño visual y desmembramiento.

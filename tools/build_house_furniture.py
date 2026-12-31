@@ -408,8 +408,8 @@ for x in [-5.90,-9.20]:
  tabletop('Nightstand rounded top',(x,.66,-6.85),(.67,.08,.70),walnut)
  lamp((x,.70,-6.88),.44)
  box('Book',(x+.17,.711,-6.54),(.20,.035,.15),blue,.007,False)
-cabinet_panel((-1.7,.90,-7.70),(2.10,1.80,.92),'z',1,oak,3)
-box('Wardrobe top',(-1.7,1.83,-7.70),(2.15,.12,.98),walnut,.035)
+cabinet_panel((-4.75,.90,-7.77),(2.10,1.80,.92),'z',1,oak,3)
+box('Wardrobe top',(-4.75,1.83,-7.77),(2.15,.12,.98),walnut,.035)
 # Writing desk, chair, stationery.
 tabletop('Writing desk rounded top',(-9.60,.70,-3.0),(.78,.12,1.36),oak)
 for x in [-9.91,-9.29]:
@@ -537,3 +537,111 @@ for x in [1.35,1.50]:box('Metal number plaque detail',(x,2.26,6.283),(.07,.16,.0
 for i in range(9):box('Mat woven rib',(-.72+.18*i,.055,6.54),(.05,.018,.69),rug_border,.008,False)
 endroom('garden')
 print('ALL RK ORIGINAL FURNITURE ASSETS EXPORTED',ROOT)
+
+# ------------------- Habitada: supplemental room dressing -------------------
+# House furniture is not scattered randomly: each substantial object has
+# a matching physics footprint in house.gd and an identified use/room.
+# Vestibule: compact slatted shoe console against existing central wall.
+tabletop('Entry shoe rack upper shelf',(0,.53,4.54),(1.38,.09,.28),walnut)
+tabletop('Entry shoe rack lower shelf',(0,.22,4.54),(1.38,.065,.28),oak)
+for x in [-.63,.63]:
+ for z in [4.43,4.65]:rod('Entry rack black leg',(x,.02,z),(x,.49,z),.026,iron,True)
+for x in [-.42,-.17,.16,.40]:
+ soft('Worn shoe',(x,.31,4.54),(.19,.095,.26),black if x<0 else darkwood,False,.6,16,8)
+ box('Shoe sole',(x,.267,4.54),(.19,.033,.27),iron,.019,False)
+box('Key tray',(-.34,.60,4.55),(.29,.043,.22),stone,.02,False)
+rod('Key ring',(-.38,.63,4.48),(-.25,.63,4.57),.014,chrome)
+book((.36,.60,4.53),.28,.21,.045,blue)
+# Living: timber console, books, radio, table lamp, framed photo and tall lamp.
+cabinet_panel((-2.55,.43,.57),(1.58,.86,.58),'z',1,oak,3)
+tabletop('Console rounded timber top',(-2.55,.895,.57),(1.65,.085,.63),walnut)
+box('Small speaker body',(-3.03,1.04,.55),(.29,.25,.23),black,.035)
+disc('Speaker fabric grille',(-3.03,1.04,.675),.096,.018,iron,'z')
+for x in [-2.38,-2.12]:book((x,.96,.56),.22,.30,.045,blue if x<-2.2 else clay)
+plant((-1.98,.94,.55),.31)
+art((-2.44,2.15,.24),.70,.52,'z',1,sage)
+lamp((-9.72,0,5.34),1.82,.20,True)
+# Additional domestic detail on existing surfaces (no extra floor obstruction).
+book((-7.58,.70,3.24),.27,.25,.035,clay)
+box('Remote control',(-6.97,.71,3.03),(.15,.033,.05),black,.009,False)
+for x in [-7.012,-6.972,-6.932]:disc('Remote buttons',(x,.733,3.03),.011,.009,white,'y')
+# Kitchen: food preparation cabinet, food containers, a hanging clock.
+cabinet_panel((1.48,.47,.58),(1.18,.94,.57),'z',1,sage,2)
+tabletop('Kitchen extension counter',(1.48,.967,.58),(1.26,.075,.64),stone)
+lathe('Stoneware bowl',(1.20,1.01,.57),[(0,.10),(.03,.13),(.11,.18),(.12,.18)],ivory)
+for q in [(1.13,1.12,.54),(1.27,1.12,.6),(1.2,1.15,.48)]:
+ soft('Fruit',q,(.105,.105,.107),petal if q[0]<1.2 else red,False,.8,12,6)
+bottle((1.89,1.01,.53),sage,.22)
+cabinet_panel((3.2,.58,5.31),(1.20,1.16,.56),'z',-1,oak,2)
+tabletop('Pantry counter',(3.2,1.18,5.31),(1.25,.08,.61),walnut)
+for x,m in [(2.89,ivory),(3.22,sage),(3.48,clay)]:bottle((x,1.23,5.31),m,.24)
+disc('Analog kitchen clock',(1.15,2.42,.245),.24,.045,white,'z',True)
+ring('Clock wood bezel',(1.15,2.42,.28),.24,.018,walnut,'z')
+for j in range(12):
+ a=2*pi*j/12
+ rod('Clock tick',(1.15+.19*sin(a),2.42+.19*cos(a),.31),(1.15+.218*sin(a),2.42+.218*cos(a),.31),.009,iron)
+rod('Clock minute',(1.15,2.42,.32),(1.13,2.59,.32),.010,iron)
+rod('Clock hour',(1.15,2.42,.325),(1.24,2.47,.325),.013,iron)
+# Bedroom: dresser and everyday personal objects.
+cabinet_panel((-2.95,.50,-.57),(1.64,1.0,.60),'z',-1,oak,3)
+tabletop('Dresser rounded top',(-2.95,1.03,-.57),(1.72,.075,.65),walnut)
+for x,m,h in [(-3.35,clay,.15),(-3.05,white,.19),(-2.73,sage,.24)]:bottle((x,1.075,-.59),m,h)
+book((-2.42,1.10,-.57),.27,.21,.05,navy)
+# Linen hamper near wall, molded rim and woven ribs.
+lathe('Bedroom wicker hamper',(-4.30,0,-3.75),[(0,.22),(.05,.25),(.62,.29),(.66,.30)],card,True)
+ring('Hamper rim',(-4.30,.66,-3.75),.29,.025,oak,'y')
+for i in range(18):
+ a=i*2*pi/18
+ rod('Wicker vertical',(-4.30+.25*cos(a),.10,-3.75+.25*sin(a)),(-4.30+.285*cos(a),.62,-3.75+.285*sin(a)),.015,lightoak)
+soft('Folded laundry',(-4.30,.67,-3.75),(.46,.13,.45),cream,False,.42,18,9)
+# Laundry: basket and a small folding counter near the service wall.
+lathe('Laundry plastic basket',(5.95,0,-4.38),[(0,.24),(.08,.26),(.55,.30),(.58,.33)],sage,True)
+ring('Laundry molded rim',(5.95,.58,-4.38),.32,.023,white,'y')
+for i in range(16):
+ a=2*pi*i/16
+ rod('Laundry basket vent',(5.95+.282*cos(a),.18,-4.38+.282*sin(a)),(5.95+.299*cos(a),.49,-4.38+.299*sin(a)),.018,iron)
+soft('Linen in basket',(5.95,.58,-4.38),(.49,.18,.47),blue,False,.42,18,9)
+box('Laundry wall shelf',(9.91,1.54,-3.20),(.48,.085,1.20),oak,.022)
+for z,m in [(-3.60,white),(-3.20,sage),(-2.8,blue)]:bottle((9.87,1.59,z),m,.31)
+# Real bathroom: open-access shower, pedestal sink, ceramic toilet with seat.
+# Shower tray has rounded lip. Doorway and mouse tunnel remain unobstructed.
+box('Ceramic shower tray',(-2.63,.047,-8.02),(1.19,.09,1.06),white,.045)
+box('Shower anti-slip insert',(-2.63,.10,-8.02),(1.05,.022,.92),stone_light,.018,False)
+disc('Shower drain',(-2.26,.116,-8.03),.074,.012,chrome,'y')
+for z in [-8.43,-7.60]:rod('Shower rail',(-3.20,.14,z),(-3.20,2.18,z),.028,chrome,True)
+rod('Shower top rail',(-3.20,2.18,-8.47),(-2.02,2.18,-8.47),.028,chrome)
+tube('Curved shower pipe',[(-3.23,.96,-8.27),(-3.17,1.86,-8.27),(-2.99,2.01,-8.27),(-2.88,1.99,-8.27)],.022,chrome)
+disc('Shower head',(-2.88,1.97,-8.27),.115,.075,chrome,'y')
+for i in range(7):
+ a=i*2*pi/7;disc('Shower nozzle',(-2.88+.07*cos(a),1.925,-8.27+.07*sin(a)),.009,.012,iron,'y')
+# Toilet tank, pedestal, bowl, molded seat and flush hardware.
+box('Toilet cistern',(-.87,.83,-8.43),(.69,.65,.29),white,.085)
+box('Toilet cistern lid',(-.87,1.17,-8.43),(.73,.075,.32),ivory,.035)
+disc('Flush button',(-.87,1.214,-8.42),.055,.018,chrome,'y')
+lathe('Toilet pedestal',(-.87,0,-7.98),[(0,.22),(.06,.24),(.29,.16),(.40,.21)],white,True)
+lathe('Porcelain bowl',(-.87,.22,-7.98),[(0,.18),(.13,.27),(.28,.34),(.31,.34),(.31,.25),(.23,.20),(.16,.09)],white,True,32)
+disc('Bowl water surface',(-.87,.37,-7.98),.095,.009,glass,'y')
+ring('Toilet seat',(-.87,.554,-7.98),.302,.036,ivory,'y',True)
+# Pedestal vanity with inset basin and tap. Width is shallow and wall mounted.
+lathe('Sink pedestal',(-2.99,0,-6.45),[(0,.18),(.05,.21),(.68,.13),(.72,.17)],white,True)
+lathe('Porcelain sink',(-2.99,.70,-6.45),[(0,.17),(.10,.28),(.16,.31),(.16,.25),(.08,.16),(.06,.04)],white,True,32)
+disc('Sink drain',(-2.99,.768,-6.45),.045,.014,chrome,'y')
+tube('Sink tap',[(-3.17,.84,-6.45),(-3.17,1.01,-6.45),(-3.03,1.04,-6.45),(-2.90,1.00,-6.45),(-2.90,.96,-6.45)],.023,chrome)
+box('Mirror backing',(-3.21,1.74,-6.45),(.055,.78,.68),iron,.024)
+box('Bathroom reflective mirror',(-3.175,1.74,-6.45),(.018,.72,.62),glass,.012,False)
+rod('Towel rail',(-.24,1.24,-7.48),(-.24,1.24,-6.98),.028,chrome)
+soft('Hanging hand towel',(-.17,1.01,-7.23),(.13,.51,.38),teal,False,.37,18,9)
+# Exterior daily-use objects: rubbish bins and hose reel by rear side.
+for x,m in [(9.15,sage),(10.04,iron)]:
+ box('Outdoor refuse bin',(x,.56,-10.05),(.69,1.12,.71),m,.07)
+ box('Refuse bin lid',(x,1.13,-10.05),(.74,.12,.76),black,.035)
+ for q in [-.23,.23]:disc('Refuse bin wheel',(x+q,.14,-10.43),.13,.08,black,'x',True)
+ ring('Bin lid handle',(x,1.22,-10.05),.11,.022,iron,'y')
+box('Wall-mounted hose reel frame',(10.67,.86,-6.10),(.12,.64,.66),iron,.028)
+for rr in [.14,.19,.24,.29]:ring('Coiled garden hose',(10.75,.86,-6.10),rr,.024,green,'x')
+tube('Hose tail',[(10.78,.58,-6.11),(10.89,.38,-6.13),(10.84,.17,-6.39)],.025,green)
+# A real patio chair, planter and small table make rear space less sterile.
+chair((3.25,-10.8),1,teal)
+furniture_table((4.55,-10.8),(.85,.70),.67,.09)
+plant((4.55,.73,-10.8),.36)
+endroom('habitation')

@@ -27,6 +27,7 @@ var resident: RKPlayer
 var indoor_blend := 0.0
 var is_lobby := false
 var render_quality:=1
+var active_shadow_room:=""
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
 const LAMP_ON := Color(1.0,0.86,0.59)
@@ -111,7 +112,19 @@ func build(lobby: bool, quality: int) -> void:
 	wall_x(0,3,0,interior)
 	wall_x_hole(5,HALF_WIDTH,0,8.0,0.60,0.40,interior,"cocina_servicio")
 	wall_z_hole(-8.8,-4.0,0,-6.8,0.34,0.24,interior,"raton_dormitorio_bodega")
-	# Storage annex creates a genuine fifth room, with an ordinary side door.
+	# Convert the oversized rear bedroom corner into a real bathroom.
+	# 3.45×3.2m, door facing bedroom, wall tunnel remains open on east side.
+	wall_z(REAR_Z,-5.6,-3.45,interior)
+	wall_x(-3.45,-2.85,-5.6,interior)
+	wall_x(-1.35,0,-5.6,interior)
+	var bathroom_floor:=box(Vector3(-1.725,.034,-7.2),Vector3(3.05,.018,2.81),Color(.75,.77,.73),false,false)
+	bathroom_floor.material_override=RKHouseMaterials.surface("tile_floor",.76,Color(.88,.94,.91))
+	# Tiled lower walls are visual cladding, not extra collision or hole blockage.
+	for data in [[Vector3(-3.218,.665,-7.2),Vector3(.025,1.20,2.74)],[Vector3(-1.725,.665,-8.568),Vector3(3.02,1.20,.025)],[Vector3(-2.96,.665,-5.832),Vector3(.37,1.20,.025)],[Vector3(-.78,.665,-5.832),Vector3(.73,1.20,.025)]]:
+		var cladding:=box(data[0],data[1],Color(.78,.81,.78),false,false)
+		cladding.material_override=RKHouseMaterials.surface("tile_floor",.85,Color(.89,.96,.93))
+	add_door("bano","baño",Vector3(-2.10,0,-5.6),1.50,0.0,-1.0,true,trim)
+	# Rear annex is now the separate stair vestibule.
 	wall_x_hole(0,3.8,-5.6,2.8,0.60,0.40,interior,"servicio_bodega")
 	wall_x(5.6,HALF_WIDTH,-5.6,interior)
 	add_door("entrada","entrada",Vector3(0,0,6),2.0,0.0,-1.0,false,trim)
@@ -173,7 +186,7 @@ func build(lobby: bool, quality: int) -> void:
 	rat_hideouts.append({"id":"tras_sofa","point":Vector3(-7.5,0,5.52),"height":1.50,"radius":0.32})
 	rat_hideouts.append({"id":"mueble_tv","point":Vector3(-7.25,0,1.05),"height":0.41,"radius":0.33})
 	rat_hideouts.append({"id":"escritorio","point":Vector3(-9.60,0,-3.0),"height":0.64,"radius":0.28})
-	collider(Vector3(-1.7,0.90,-7.7),Vector3(2.1,1.8,0.92))
+	collider(Vector3(-4.75,0.90,-7.77),Vector3(2.1,1.8,0.92))
 	for p in [Vector3(8.9,0.48,-4.25),Vector3(7.45,0.49,-4.25),Vector3(1.65,0.45,-4.5)]:
 		collider(p,Vector3(1.12,p.y*2,1.05))
 	# Former storage is now a clear stair vestibule, with only a shallow
@@ -195,6 +208,32 @@ func build(lobby: bool, quality: int) -> void:
 	for side in [-1,1]:
 		collider(Vector3(side*4.05,0.25,8.25),Vector3(0.86,0.50,0.76))
 		collider(Vector3(side*8.25,0.36,10.5),Vector3(1.58,0.72,0.65))
+	# Domestic dressing is placed against real walls/furniture clusters, not
+	# scattered into circulation. Every major object has its solid footprint.
+	collider(Vector3(0,.53,4.54),Vector3(1.38,.09,.28))
+	collider(Vector3(0,.22,4.54),Vector3(1.38,.065,.28))
+	for x in [-.63,.63]:
+		for z in [4.43,4.65]:collider(Vector3(x,.245,z),Vector3(.052,.49,.052))
+	collider(Vector3(-2.55,.45,.57),Vector3(1.65,.90,.63))
+	collider(Vector3(-9.72,.03,5.34),Vector3(.40,.06,.40))
+	collider(Vector3(-9.72,.75,5.34),Vector3(.055,1.50,.055))
+	collider(Vector3(1.48,.49,.58),Vector3(1.26,.98,.64))
+	collider(Vector3(3.20,.61,5.31),Vector3(1.25,1.22,.61))
+	collider(Vector3(-2.95,.53,-.57),Vector3(1.72,1.06,.65))
+	collider(Vector3(-4.30,.33,-3.75),Vector3(.60,.66,.60))
+	collider(Vector3(5.95,.29,-4.38),Vector3(.66,.58,.66))
+	collider(Vector3(9.91,1.54,-3.20),Vector3(.48,.085,1.20))
+	# Bathroom fixtures: realistic solid porcelain, open shower entrance.
+	collider(Vector3(-.87,.30,-7.98),Vector3(.68,.60,.68))
+	collider(Vector3(-.87,.83,-8.43),Vector3(.69,.65,.29))
+	collider(Vector3(-2.99,.38,-6.45),Vector3(.38,.76,.38))
+	collider(Vector3(-2.99,.78,-6.45),Vector3(.62,.17,.62))
+	# Outdoor patio furniture and bins; rear door/gate route remains clear.
+	for x in [9.15,10.04]:collider(Vector3(x,.56,-10.05),Vector3(.69,1.12,.71))
+	collider(Vector3(3.25,.46,-10.8),Vector3(.50,.92,.52))
+	collider(Vector3(4.55,.67,-10.8),Vector3(.85,.09,.70))
+	for x in [4.25,4.85]:
+		for z in [-11.04,-10.56]:collider(Vector3(x,.31,z),Vector3(.09,.62,.09))
 	var decor := RKHouseDecor.new(self,quality)
 	decor.house_trim()
 	decor.street(RKBasement.APERTURE if not lobby else Rect2())
@@ -204,6 +243,7 @@ func build(lobby: bool, quality: int) -> void:
 	decor.utility()
 	decor.storage()
 	decor.furnishing_details()
+	decor.load_art("habitation")
 	decor.garden()
 	decor.finish()
 	for p in [Vector3(-12.0,0.0,2.7),Vector3(12.0,0.0,-4.2),Vector3(-12.0,0.0,-9.3)]:
@@ -215,6 +255,7 @@ func build(lobby: bool, quality: int) -> void:
 	add_room_light("cocina","Cocina",Vector3(5.2,2.98,3),Vector3(1.8,1.35,5.76),Vector3(0,0,-1))
 	add_room_light("dormitorio","Dormitorio",Vector3(-5.2,2.98,-4.4),Vector3(-3.65,1.35,-0.24),Vector3(0,0,-1))
 	add_room_light("servicio","Servicio",Vector3(5.2,2.98,-2.85),Vector3(2.65,1.35,-0.24),Vector3(0,0,-1))
+	add_room_light("bano","Baño",Vector3(-1.725,2.98,-7.15),Vector3(-.82,1.35,-5.84),Vector3(0,0,-1))
 	add_room_light("bodega","Acceso al sótano",Vector3(4.5,2.98,-7.15),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
 	add_porch_light()
 	if not lobby:add_stair_sconce("bodega",Vector3(10.15,1.92,RKBasement.STAIR_Z),1)
@@ -338,7 +379,11 @@ func box(pos: Vector3, size: Vector3, color: Color, collision: bool, obstacle: b
 	elif absf(pos.y-3.76)<0.04 and size.x>10.0 and size.z>14.0:
 		m.material_override=RKHouseMaterials.surface("roof_slate",0.55)
 	elif color==Color(0.66,0.67,0.61) or color==Color(0.62,0.65,0.60):
-		m.material_override=RKHouseMaterials.surface("wall_plaster",0.80,Color(0.96,0.96,0.93))
+		var wash:=Color(.94,.93,.89)
+		if color==Color(.66,.67,.61):wash=Color(.87,.90,.90)
+		elif pos.x<-.20 and pos.z<-.2:wash=Color(.94,.88,.81)
+		elif pos.x>.20 and pos.z<-.2:wash=Color(.86,.91,.90)
+		m.material_override=RKHouseMaterials.surface("wall_plaster",0.80,wash)
 	elif pos.y>3.1 and size.x>15.0 and size.z>13.0:
 		m.material_override=RKHouseMaterials.surface("wall_plaster",0.65,Color(1.00,0.98,0.95))
 	if collision:
@@ -449,7 +494,7 @@ func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector
 	lamp.light_energy=2.25 if id=="sotano" else (2.30 if warm else 2.10)
 	lamp.omni_range=6.5 if id in ["sala","dormitorio","sotano"] else 5.3
 	lamp.omni_attenuation=1.15 if id=="sotano" else 1.35
-	lamp.shadow_enabled=render_quality>=2 and id in ["sala","cocina","dormitorio","sotano"]
+	lamp.shadow_enabled=render_quality>=2 and id in ["sala","cocina","dormitorio","sotano","bano"]
 	add_child(lamp)
 	room_lights[id]={"lights":[lamp],"fixtures":[glow],"on":true,"title":title}
 	add_switch(id,switch_pos,normal)
@@ -697,6 +742,7 @@ func _process(delta: float) -> void:
 	var indoors := absf(p.x)<HALF_WIDTH-0.20 and p.z>REAR_Z+0.20 and p.z<FRONT_Z-0.20
 	indoor_blend=move_toward(indoor_blend,1.0 if indoors else 0.0,delta*2.2)
 	var env := environment_node.environment
+	refresh_local_shadow(p,indoors)
 	# Soft twilight outdoors; dimmer interiors, without global fog in a small room.
 	env.fog_density=lerpf(0.033,0.006,indoor_blend)
 	env.ambient_light_energy=lerpf(0.48,0.26,indoor_blend)
@@ -708,6 +754,25 @@ func _process(delta: float) -> void:
 		lighting.light_energy=lerpf(lighting.light_energy,.0,basement_blend)
 		env.ambient_light_energy=lerpf(env.ambient_light_energy,.065,basement_blend)
 		env.fog_density=lerpf(env.fog_density,.009,basement_blend)
+
+func refresh_local_shadow(p:Vector3,indoors:bool)->void:
+	# Medium: one actual nearby shadow-casting light, dynamically chosen.
+	# High retains the authored multiple-room budget; low keeps all cheap.
+	if render_quality!=1:return
+	var id:=""
+	if p.y<-1.6:id="sotano"
+	elif indoors:
+		if p.x<0.0:
+			if p.z>=0.0:id="sala"
+			elif p.x>-3.45 and p.z<-5.6:id="bano"
+			else:id="dormitorio"
+		elif p.z>=0.0:id="cocina"
+		elif p.z<-5.6:id="bodega"
+		else:id="servicio"
+	if id==active_shadow_room:return
+	if room_lights.has(active_shadow_room):room_lights[active_shadow_room].lights[0].shadow_enabled=false
+	active_shadow_room=id
+	if room_lights.has(id):room_lights[id].lights[0].shadow_enabled=true
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_DISABLED:
