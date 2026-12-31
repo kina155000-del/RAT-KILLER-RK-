@@ -41,7 +41,7 @@ func reference(kind:String,point:Vector3)->Node3D:
 	var model:=RKVisuals.rat_model(kind,false)
 	game.world.add_child(model)
 	model.position=point
-	var old_size:float=float(RKRules.SPECIES[kind].size)/RKRules.RODENT_SCALE_RATIO
+	var old_size:float=float(RKRules.SPECIES[kind].size)*.82/RKRules.RODENT_SCALE_RATIO
 	model.scale=Vector3.ONE*old_size
 	references.append(model)
 	return model
@@ -58,8 +58,8 @@ func overlay()->void:
 	layer.layer=20
 	add_child(layer)
 	var panel:=PanelContainer.new()
-	panel.position=Vector2(310,12)
-	panel.custom_minimum_size=Vector2(660,58)
+	panel.position=Vector2(260,12)
+	panel.custom_minimum_size=Vector2(760,58)
 	var background:=StyleBoxFlat.new()
 	background.bg_color=Color(.03,.05,.06,.93)
 	background.border_color=Color(.86,.66,.25)
@@ -71,7 +71,7 @@ func overlay()->void:
 	layer.add_child(panel)
 	caption=Label.new()
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_font_size_override("font_size",22)
+	caption.add_theme_font_size_override("font_size",19)
 	caption.add_theme_color_override("font_color",Color(.98,.81,.35))
 	panel.add_child(caption)
 func run()->void:
@@ -98,18 +98,33 @@ func run()->void:
 	var now:=spawn("common",Vector3(.62,0,8.65))
 	var old_mouse:=reference("mouse",Vector3(-.62,0,9.42))
 	var mouse:=spawn("mouse",Vector3(.62,0,9.42))
-	# Label reference nodes using world-level scale, not scaled text.
+	# No floating labels obscure the actual silhouettes.
 	for n in [before,now,old_mouse,mouse]:
 		n.rotation.y=-PI*.5
-	label3d(now,"Común · nueva",float(now.data.size))
-	label3d(mouse,"Ratón · nuevo",float(mouse.data.size))
-	caption.text="ANTES (izquierda)  |  AHORA (derecha) · −18%"
+	caption.text="ANTES izq. | AHORA der. −15% · Común arriba, ratón abajo"
 	Mission.aim(game,Vector3(0,.09,8.98))
 	await ticks(3)
-	check(is_equal_approx(now.model.scale.x/before.scale.x,.82) and is_equal_approx(mouse.model.scale.x/old_mouse.scale.x,.82),"actual paired scale ratio")
-	marker("START","scale")
+	check(is_equal_approx(now.model.scale.x/before.scale.x,.70/.82) and is_equal_approx(mouse.model.scale.x/old_mouse.scale.x,.70/.82),"actual paired scale ratio")
+	marker("START","scale_small")
 	await ticks(92)
-	marker("END","scale")
+	marker("END","scale_small")
+	await clear_rats()
+
+	# The two largest classes retain their original shape and relative
+	# differences, but the comparison uses the actual previous version.
+	p.global_position=Vector3(0,.06,10.8)
+	var old_mutant:=reference("mutant",Vector3(-.85,0,8.1))
+	var mutant:=spawn("mutant",Vector3(.85,0,8.1))
+	var old_tank:=reference("tank",Vector3(-.85,0,9.12))
+	var tank:=spawn("tank",Vector3(.85,0,9.12))
+	for n in [old_mutant,mutant,old_tank,tank]:n.rotation.y=-PI*.5
+	caption.text="ANTES izq. | AHORA der. −15% · Mutante arriba, tanque abajo"
+	Mission.aim(game,Vector3(0,.15,8.6))
+	await ticks(4)
+	check(is_equal_approx(mutant.model.scale.x/old_mutant.scale.x,.70/.82) and is_equal_approx(tank.model.scale.x/old_tank.scale.x,.70/.82),"larger species previous/current comparison")
+	marker("START","scale_large")
+	await ticks(92)
+	marker("END","scale_large")
 	await clear_rats()
 
 	# Real interior path, not an animated mockup: command a real route and

@@ -10,7 +10,7 @@ const DIFFICULTIES = [
 ]
 const MODES = ["Contrarreloj", "Contrato", "Exterminio total"]
 ## Uniformly smaller world-space bodies; gameplay health, speed and rewards stay unchanged.
-const RODENT_SCALE_RATIO = 0.82
+const RODENT_SCALE_RATIO = 0.70
 const SPECIES = {
 	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37*RODENT_SCALE_RATIO,"color":Color(0.64,0.59,0.54),"damage":0},
 	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":0.72*RODENT_SCALE_RATIO,"color":Color(0.43,0.38,0.31),"damage":0},

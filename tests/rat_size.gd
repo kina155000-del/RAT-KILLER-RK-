@@ -65,7 +65,7 @@ func run()->void:
 		var prev:Array=BASE[id]
 		var stats:Dictionary=RKRules.SPECIES[id]
 		var size:float=stats.size
-		check(is_equal_approx(size,float(prev[0])*.82),"18% reduction "+id)
+		check(is_equal_approx(size,float(prev[0])*.70),"30% below original; ~15% smaller again "+id)
 		check(stats.hp==prev[1] and is_equal_approx(float(stats.speed),float(prev[2])) and is_equal_approx(float(stats.reward),float(prev[3])) and stats.damage==prev[4] and RKCleanup.VOLUME[id]==prev[5],"original stats and cargo volume "+id)
 		var r:=spawn(id,Vector3(-2.4+float(i)*.8,0,8.4))
 		i+=1
@@ -79,7 +79,7 @@ func run()->void:
 	game.active_rats=0
 	await ticks()
 	var stage:RKHouse=game.stage
-	var old:float=BASE.common[0]
+	var old:float=float(BASE.common[0])*.82
 	var current:float=RKRules.SPECIES.common.size
 	var expanded:=0
 	var monotonic:=true

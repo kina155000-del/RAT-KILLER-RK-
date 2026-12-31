@@ -71,7 +71,7 @@ func run() -> void:
 		mouse_count+=int(rolled=="mouse")
 	check(RKRules.GOLD_CHANCE==0.0005 and gold_count>20 and gold_count<90,"gold chance 0.05 percent per spawn")
 	check(mouse_count>20000 and mouse_count<24000,"mice appear in ordinary population")
-	check(RKRules.SPECIES.mouse.size<RKRules.SPECIES.fast.size and is_equal_approx(float(RKRules.SPECIES.common.size),.72*.82),"small rodents have smaller gameplay scale")
+	check(RKRules.SPECIES.mouse.size<RKRules.SPECIES.fast.size and is_equal_approx(float(RKRules.SPECIES.common.size),.72*.70),"small rodents have smaller gameplay scale")
 	var mutant_counts := []
 	for difficulty in 5:
 		var count := 0
