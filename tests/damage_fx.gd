@@ -65,8 +65,8 @@ func run()->void:
 	var burst_models:=true
 	for id in [gun,shotgun,pulse]:
 		var original:RKRat=game.cleanup.records[id].rat
-		burst_models=burst_models and not original.model.visible and original.has_node("ArcadeRemnant") and game.cleanup.records[id].total_burst
-	check(burst_models,"full impact replaces silhouette with one collectable remnant")
+		burst_models=burst_models and original.model.visible and original.model.find_child("RatBody",true,false)!=null and original.has_node("ArcadeRemnant") and game.cleanup.records[id].total_burst
+	check(burst_models,"full impact retains fur-covered body and one collectable remnant")
 	var full_splashes:=0
 	var splash_valid:=true
 	for entry in fx.marks:
@@ -79,11 +79,18 @@ func run()->void:
 	var abstract_count:=0
 	for entry in fx.fragments:
 		if entry.owner==pulse and entry.node.get_meta("rk_abstract_piece",false):abstract_count+=1
-	check(abstract_count==8,"full mode includes simple non-anatomical arcade pieces")
+	check(abstract_count==6,"full mode includes simple non-anatomical arcade pieces")
+	var exterior_names:Array[String]=[]
+	for entry in fx.fragments:
+		if entry.owner==pulse and entry.node.get_meta("rk_exterior_piece",false):
+			exterior_names.append(String(entry.node.get_meta("rk_piece_name","")))
+	var retained:RKRat=game.cleanup.records[pulse].rat
+	var exterior_body:=retained.model.find_child("RatBody",true,false) as MeshInstance3D
+	check(exterior_names.size()==2 and "TailBase" in exterior_names and (exterior_names[0].begins_with("Leg") or exterior_names[1].begins_with("Leg")) and exterior_body!=null and exterior_body.get_surface_override_material(0)!=null,"same budget includes original exterior tail and paw plus fur-covered body")
 	var variants:Dictionary={}
 	var smooth_only:=true
 	for entry in fx.fragments:
-		if entry.owner!=pulse:continue
+		if entry.owner!=pulse or not entry.node.get_meta("rk_abstract_piece",false):continue
 		var meshes:Array[Node]=entry.node.find_children("*","MeshInstance3D",true,false)
 		smooth_only=smooth_only and meshes.size()==1 and meshes[0].mesh is ArrayMesh
 		if meshes.size()==1:

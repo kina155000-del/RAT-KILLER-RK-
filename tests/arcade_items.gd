@@ -73,7 +73,7 @@ func run()->void:
 	var fx=game.cleanup.effects
 	check(r.dead and r.retained and trap.spent and game.kills==1 and game.earned==0,"one explosive arcade defeat")
 	check(game.cleanup.records[k].source=="arcade_bomb" and game.cleanup.records[k].reward==1.0 and game.cleanup.records[k].total_burst,"original ledger, no extra reward")
-	check(r.get_meta("rk_total_burst",false) and not r.model.visible and r.has_node("ArcadeRemnant"),"full mode shows debris and one pickup token")
+	check(r.get_meta("rk_total_burst",false) and r.model.visible and r.model.find_child("RatBody",true,false)!=null and r.has_node("ArcadeRemnant"),"full mode shows exterior remnant and one pickup token")
 	check(owned(fx.fragments,k)==10 and owned(fx.marks,k)>1 and owned(fx.particles,k)==2,"bounded explosion visual effects")
 	r.hit(999,"arcade_bomb")
 	check(game.kills==1,"no repeated elimination")

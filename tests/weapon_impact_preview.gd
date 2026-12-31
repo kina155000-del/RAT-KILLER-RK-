@@ -184,14 +184,17 @@ func weapon_demo(id:String,index:int)->void:
 	if is_instance_valid(stain):
 		check(stain.global_position.y>.037,"visible impact mark above actual path "+id)
 		check(stain.material_override==game.cleanup.effects.full_mark_material,"full contrast decal active "+id)
-	var expected_abstract:int=game.cleanup.effects.defeat_shards(id)
+	var expected_abstract:int=game.cleanup.effects.defeat_piece_budget(id)-game.cleanup.effects.exterior_count(id)
 	if expected_abstract>0:
 		var actual_abstract:=0
+		var actual_exterior:=0
 		for entry in game.cleanup.effects.fragments:
-			if entry.owner==rat.get_instance_id() and is_instance_valid(entry.node) and entry.node.get_meta("rk_abstract_piece",false):actual_abstract+=1
-		check(actual_abstract==expected_abstract,"bounded geometric arcade debris "+id)
-		check(not rat.model.visible and rat.has_node("ArcadeRemnant") and record.total_burst,"whole arcade silhouette fragments; one collectable token "+id)
-		result.text="Fragmentación arcade · %d piezas visuales · recogida intacta"%actual_abstract
+			if entry.owner!=rat.get_instance_id() or not is_instance_valid(entry.node):continue
+			if entry.node.get_meta("rk_abstract_piece",false):actual_abstract+=1
+			if entry.node.get_meta("rk_exterior_piece",false):actual_exterior+=1
+		check(actual_abstract==expected_abstract and actual_exterior==game.cleanup.effects.exterior_count(id),"bounded curved tokens plus exterior pieces "+id)
+		check(rat.model.visible and rat.model.find_child("RatBody",true,false)!=null and rat.has_node("ArcadeRemnant") and record.total_burst,"fur-covered body and distinct fragments; one collectable token "+id)
+		result.text="Cuerpo residual + %d piezas · recogida intacta"%game.cleanup.effects.defeat_piece_budget(id)
 	# Follow-up detail from the real player's crouched camera. Do not replace
 	# the defeated mesh or touch the original effect. The normal camera
 	# reframes the ground slightly away from the collection prompt.
@@ -270,12 +273,12 @@ func trap_demo(id:String,index:int)->void:
 		if id in ["toxic_bait","toxic_cloud"]:
 			check(saw_status and rat.arcade_statuses.is_empty(),"temporary status and one elimination "+id)
 		if id=="arcade_bomb":
-			check(rat.get_meta("rk_total_burst",false) and not rat.model.visible and rat.has_node("ArcadeRemnant"),"visible total arcade burst and pickup token")
+			check(rat.get_meta("rk_total_burst",false) and rat.model.visible and rat.model.find_child("RatBody",true,false)!=null and rat.has_node("ArcadeRemnant"),"visible exterior remnant and pickup token")
 			var pieces:=0
 			for entry in game.cleanup.effects.fragments:
 				if entry.owner==rat.get_instance_id() and is_instance_valid(entry.node) and entry.node.get_meta("rk_total_burst",false):pieces+=1
 			check(pieces==10,"bounded visible full-mode debris")
-			result.text="Fragmentación arcade completa · recogida conservada"
+			result.text="Cuerpo residual + piezas curvas · recogida conservada"
 		if id!="arcade_bomb":result.text="Baja registrada · efecto del juego"
 		print("RK_TRAP_OUTCOME id=",id," kills=",game.kills)
 	if is_arcade and rat.dead:

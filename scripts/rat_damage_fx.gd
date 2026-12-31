@@ -290,12 +290,18 @@ func part_bounds(part:Node3D)->AABB:
 		first=false
 	return bound
 
-func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:float)->void:
+func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:float,exterior_only:bool=false,keep_tail:bool=false)->int:
 	var candidates:Array[Node3D]=[]
-	for part in [rat.head,rat.tail_base]+rat.legs:
+	var available:Array=rat.legs.duplicate() if exterior_only else [rat.head,rat.tail_base]+rat.legs
+	for part in available:
 		if is_instance_valid(part) and rat.model.is_ancestor_of(part):candidates.append(part)
 	candidates.sort_custom(func(a:Node3D,b:Node3D):return a.global_position.distance_squared_to(point)<b.global_position.distance_squared_to(point))
-	for i in mini(count,candidates.size()):
+	# Select only the original exterior appendage nodes, retaining the
+	# familiar fur-covered body/head and some of its legs on the ground.
+	if exterior_only and not keep_tail and is_instance_valid(rat.tail_base) and rat.model.is_ancestor_of(rat.tail_base):
+		candidates.push_front(rat.tail_base)
+	var number:=mini(count,candidates.size())
+	for i in number:
 		limit(fragments,budget("parts"))
 		var part:=candidates[i]
 		# Mesh pivots are on the joint, not the visible center. A centered
@@ -331,9 +337,12 @@ func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:
 		body.linear_velocity=travel*(1.2+force*1.55)+side*fan+Vector3.UP*(1.25+force*.65)
 		body.set_meta("rk_piece_origin",center)
 		body.set_meta("rk_piece_name",String(part.name))
+		body.set_meta("rk_exterior_piece",exterior_only)
+		body.set_meta("rk_total_burst",exterior_only)
 		body.angular_velocity=Vector3(rng.randf_range(-5,5),rng.randf_range(-5,5),rng.randf_range(-5,5))
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
+	return number
 
 # The shard count controls only the arcade visual silhouette. Keep the shared
 # per-quality ceiling and reserve space for the three-target pulse fixture.
@@ -346,6 +355,17 @@ func defeat_shards(source:String)->int:
 		"pulse_launcher","blast":return 8
 		"arcade_bomb":return 12
 		_:return 0
+
+# Split the existing visual allocation, not the gameplay health or reward.
+func exterior_count(source:String)->int:
+	match source:
+		"pistol":return 1
+		"shotgun","arcade_bomb":return 3
+		"precision","carbine","pulse_launcher","blast":return 2
+		_:return 0
+
+func defeat_piece_budget(source:String)->int:
+	return mini(defeat_shards(source),7 if Profile.quality==0 else (10 if Profile.quality==1 else 12))
 
 func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float,burst_only:bool=false,visual_pattern:String="arcade_bomb")->void:
 	if Profile.violence!=2 or count<=0:return
@@ -413,14 +433,17 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	# Preserve the supported pickup root, even for a rat killed in a jump.
 	var total_burst:=Profile.violence==2 and defeat_shards(source)>0
 	if total_burst:
-		# Replace the visual silhouette with arcade debris and a persistent
-		# collectable remnant. The original reward record remains the only target.
-		rat.model.hide()
+		# Keep the original fur-covered model as a recognisable, stylized
+		# fallen body. Some already-authored exterior pieces separate beside
+		# the abstract tokens. No internal geometry or new reward sources.
 		rat.set_meta("rk_total_burst",true)
-		arcade_debris(owner,position_at,direction,size,defeat_shards(source),force,true,source)
+		var exterior:=detach(rat,owner,point,direction,exterior_count(source),force,true,source=="pistol")
+		arcade_debris(owner,position_at,direction,size,defeat_piece_budget(source)-exterior,force,true,source)
+		rat.model.scale=rat.model.scale*Vector3(.88,.82,1.0)
 		var remnant:=Node3D.new()
 		remnant.name="ArcadeRemnant"
 		rat.add_child(remnant)
+		remnant.position.x=.28*size
 		for i in 4:
 			var piece:=MeshInstance3D.new()
 			piece.mesh=arcade_meshes[i%arcade_meshes.size()]
