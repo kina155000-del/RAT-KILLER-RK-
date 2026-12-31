@@ -37,6 +37,9 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/smoke.tscn 2>&1 | tee logs/smoke.log
           grep -Fx 'RK smoke tests failures: 0' logs/smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/smoke.log; then exit 1; fi
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/atmosphere.tscn 2>&1 | tee logs/atmosphere.log
+          grep -Fx 'RK atmosphere: 21/21 passed' logs/atmosphere.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/atmosphere.log; then exit 1; fi
       - name: Regresión de controles, economía y cierre/reinicio
         shell: bash
         run: |

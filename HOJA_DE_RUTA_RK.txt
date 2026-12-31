@@ -194,7 +194,8 @@ REGLAS TRANSVERSALES
 
 Instantánea de referencia, NO estado vivo: comprobar de nuevo antes de actuar.
 Último commit de CI de referencia: f7c2cbe26b84bc4baced9835955e0523e7333430
-Trabajo en curso: v0.2, RK-007 (modelos originales integrados).
+Trabajo en curso: v0.2, RK-007 (modelos originales integrados),
+RK-015 (primera ambientación e iluminación interactiva).
 Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
 
 [HECHO] Godot 4, proyecto sin dependencias externas para ejecutar el prototipo.
@@ -1042,8 +1043,10 @@ RK-011  P1           PENDIENTE    Intensidad visual configurable y
 RK-012  P1           PENDIENTE    Efectos de sonido originales y mezcla básica.
 RK-013  P1           PENDIENTE    Rifles, francotirador y explosivos de ficción.
 RK-014  P1           PENDIENTE    IA avanzada, navegación y recuperación.
-RK-015  P1           PENDIENTE    Calidad final de La casa, interiores y
-                                  juego de 15 combinaciones.
+RK-015  P1           PARCIAL      Atardecer, niebla de distancia, avenida,
+                                  vecinos, muebles y cinco circuitos.
+                                  Pendiente calidad visual final, audio,
+                                  pruebas físicas y 15 combinaciones.
 RK-016  P1           HECHO        Guardado esquema 2, migración y recuperación;
                                   83/83 economía, cierre/reinicio 3/3.
                                   Sin prueba de corte físico de alimentación.
@@ -1212,6 +1215,20 @@ REGISTRO DE DESARROLLO - RK-006 / RK-016 (estabilización)
   rendimiento gráfico ni recuperación de corte eléctrico.
   Siguiente paso: validar instalación y mandos físicos, y mantener el backlog
   artístico del RK-007/RK-008.
+
+REGISTRO DE DESARROLLO - RK-015 (ambientación inicial)
+  Solicitud: ambientar La casa, interruptores reales, muebles y avenida.
+  Se incorporan cinco circuitos independientes y controles E / Y / táctil,
+  interruptores con alcance, comprobación de línea de visión y piloto;
+  niebla de distancia más intensa afuera; iluminación de atardecer;
+  muebles, ventanas, farolas, vecinos y vehículos mediante decoración
+  estática agrupada por zona/material. La avenida no es jugable todavía.
+  Colisiones, zonas de aparición, economía y estadísticas preservadas.
+  Pruebas automáticas: tests/atmosphere.tscn, incorporada a CI junto a las
+  regresiones de modelos, controles y guardado. La calidad baja reduce
+  detalles secundarios; sin niebla volumétrica ni sombras de luces locales.
+  Pendiente: revisión visual en hardware, FPS, sonido, y 15 combinaciones.
+  Mantener RK-008 a RK-014 según la prioridad previa y coordinación entre chats.
 
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.

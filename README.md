@@ -2,7 +2,7 @@
 
 Juego original 3D en primera persona de acción y progresión. Comienza como exterminador con una escoba y gana monedas para ampliar y mejorar tu equipo.
 
-**v0.2 en desarrollo — primera revisión de personajes 3D (RK-007).**
+**v0.2 en desarrollo — personajes 3D (RK-007), ambientación y luces de La casa (RK-015 parcial).**
 
 ## Abrir el juego
 
@@ -16,7 +16,7 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 ## Qué incluye
 
 - Lobby 3D en tiempo real con avatar, traje, arma equipada y fachada de La casa.
-- Casa de una planta con cocina, sala, dormitorio, cuarto de servicio y jardín; puertas abiertas, interiores transitables, muebles y colisiones.
+- Casa de una planta con cocina, sala, dormitorio, cuarto de servicio y jardín; puertas abiertas, interiores transitables, mobiliario detallado, cinco circuitos de iluminación interactiva, ventanas acristaladas y colisiones. Exterior al atardecer con neblina, avenida, farolas, viviendas vecinas y vehículos decorativos. La verja delimita la zona jugable: la avenida todavía no es un mapa explorable.
 - Movimiento, cámara en primera persona, puntería, golpes de escoba, disparos, recarga y salud.
 - IA provisional de seis especies: huida, deriva, esquiva de obstáculos y agresión de los mutantes. Modelos 3D originales GLB con patas, cabeza y dos segmentos de cola articulados, variantes ligeras para calidad baja.
 - Cinco dificultades y tres modos.
@@ -60,13 +60,15 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 | Atacar | Clic izquierdo / F | RT / RB | Atacar |
 | Recargar | R | X | Recargar |
 | Correr | Shift | LT | — |
-| Pausa | Esc | Start | Pausa |
+| Pausa | Esc | Start/B | Pausa |
+| Interruptor de luz cercano | E | Y | Botón contextual |
 
 ## Estructura modular
 
 - `scripts/rules.gd`: especies, dificultad, economía y armas.
 - `scripts/profile.gd`: perfil persistente, compras y mejoras.
-- `scripts/house.gd`: geometría y colisiones del mapa.
+- `scripts/house.gd`: geometría y colisiones del mapa, circuitos de luz, interruptores y neblina de distancia.
+- `scripts/house_decor.gd`: mobiliario y exterior originales, geometría estática agrupada por área/material (MultiMesh), sin colisiones adicionales.
 - `scripts/visuals.gd`: instanciación de los modelos GLB y color del traje equipado; armas de prototipo procedurales.
 - `assets/characters/`: modelos GLB originales de RK (1 exterminador, 6 especies, 6 variantes ligeras).
 - `tools/art/build_rk_characters.py`: fuente reproducible en Blender 4.3.2, solo necesaria para regenerar el arte, no para ejecutar ni exportar el juego.
@@ -82,6 +84,7 @@ Ejecutar una importación inicial y la prueba integrada con un perfil de prueba 
 ```sh
 godot --headless --editor --path . --import --quit
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/smoke.tscn
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/atmosphere.tscn
 ```
 
 No ejecutar la escena de pruebas sobre un perfil real: crea compras y monedas de prueba.
@@ -99,3 +102,7 @@ GitHub Actions prueba y compila cada actualización de main para Windows, Linux,
 ### Vista previa RK-007
 
 [Modelos originales renderizados en Blender](docs/RK007_modelos.jpg). La vista previa presenta los recursos, no una captura dentro del juego. Las colisiones, recompensas y estadísticas de las especies siguen siendo las anteriores.
+
+### Ambiente e interruptores (RK-015 parcial)
+
+Al acercarse y mirar un interruptor, aparece la acción contextual. Sala, cocina, dormitorio, servicio y porche se encienden y apagan por separado; las luminarias y el piloto del interruptor responden. Todos comienzan encendidos por misión. La niebla es de distancia (sin volumetría), más ligera en interiores, y la luz ambiental se atenúa dentro. La avenida y viviendas vecinas aportan contexto, pero permanecen fuera de la zona jugable. Los circuitos no afectan monedas ni IA. La calidad baja reduce detalles secundarios y se mantienen las colisiones originales. Pendiente: revisar el aspecto y rendimiento en pantalla y dispositivos físicos, añadir sonido ambiental y validar las 15 variantes de misión.
