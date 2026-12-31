@@ -37,6 +37,8 @@ var rng := RandomNumberGenerator.new()
 const Vertical=preload("res://scripts/rat_vertical.gd")
 var vertical:Vertical
 var ground_probe_clock:=0.0
+const Escape=preload("res://scripts/rat_escape.gd")
+var escape:Escape
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	species = id
@@ -48,6 +50,7 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	vertical=Vertical.new(self)
 	speed_factor = factor
 	rng.randomize()
+	escape=Escape.new(self)
 	vertical.cooldown=rng.randf_range(2.0,4.0)
 	ground_probe_clock=rng.randf_range(0,.4)
 	phase = rng.randf_range(0,TAU)
@@ -90,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	lure_time = maxf(0.0, lure_time - delta)
 	hide_cooldown=maxf(0.0,hide_cooldown-delta)
 	route_clock=maxf(0.0,route_clock-delta)
+	escape.tick(delta)
 	var flat_threat:=Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
 	var visible_level:=absf(player.global_position.y-global_position.y)<1.5
 	if vertical!=null and vertical.tick(delta,player.global_position,flat_threat if visible_level else INF,held_time>0):
@@ -120,7 +124,7 @@ func _physics_process(delta: float) -> void:
 			recalc=0.0
 	if hiding:
 		hide_time-=delta
-		if hide_time<=0 or lure_time>0 or distance>9.0:
+		if hide_time<=0 or lure_time>0 or (distance>9.0 and not escape.awake()) or (escape.managed_route and distance<.95 and escape.visible_threat):
 			leave_refuge()
 		else:
 			# Remain physical, visible to a crouching player and vulnerable.
@@ -128,6 +132,9 @@ func _physics_process(delta: float) -> void:
 			phase+=delta*2
 			if is_instance_valid(head):head.rotation.x=sin(phase)*0.025
 			return
+	if escape.route_unsafe():
+		leave_refuge(.12)
+		route_clock=0.0
 	if vertical!=null and vertical.cooldown<=0 and not hiding and lure_time<=0 and distance<5.2 and route_clock<=0 and refuge_path.is_empty():
 		# Nearby cover remains useful; climb when a nearby furniture escape
 		# presents itself rather than always seeking a ground hideout.
@@ -136,9 +143,16 @@ func _physics_process(delta: float) -> void:
 			if vertical.reserve_plan():
 				if vertical.choose(player.global_position):return
 			else:vertical.cooldown=.12+rng.randf_range(0,.08)
-	if data.damage==0 and lure_time<=0 and distance<8.0 and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
-		route_clock=1.1+rng.randf_range(0.0,0.8)
-		seek_refuge()
+	if data.damage==0 and lure_time<=0 and escape.awake() and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
+		if escape.reserve_route():
+			route_clock=.85+rng.randf_range(0.0,.55)
+			escape.choose_route()
+		else:route_clock=.07+rng.randf_range(0,.07)
+	if data.damage>0 and lure_time<=0 and distance<9.0 and escape.awake() and not escape.visible_threat and route_clock<=0 and refuge_path.is_empty():
+		if escape.reserve_route():
+			route_clock=1.1+rng.randf_range(0,.6)
+			escape.choose_hunt()
+		else:route_clock=.09
 	if lure_time>0 and not refuge_path.is_empty():leave_refuge()
 	var following:=not refuge_path.is_empty()
 	if following:
@@ -147,11 +161,11 @@ func _physics_process(delta: float) -> void:
 			if global_position.distance_to(refuge_path[0])>=tolerance:break
 			refuge_path.pop_front()
 		if refuge_path.is_empty():
-			if refuge_is_passage:
-				leave_refuge()
+			if refuge_is_passage or (escape.managed_route and escape.escape_kind in ["run","hunt"]):
+				leave_refuge(.2)
 			elif global_position.distance_to(refuge_point)<0.38:
 				hiding=true
-				hide_time=rng.randf_range(2.0,4.2)
+				hide_time=rng.randf_range(2.0,4.2) if not escape.managed_route else rng.randf_range(2.2,4.8)
 				velocity=Vector3.ZERO
 				return
 			else:
@@ -167,7 +181,10 @@ func _physics_process(delta: float) -> void:
 	if not following and recalc <= 0.0:
 		recalc = rng.randf_range(0.20,0.50)
 		var desired := direction.rotated(Vector3.UP,rng.randf_range(-0.85,0.85))
-		if distance < 8.0 and distance > 0.01:
+		if escape.frantic():
+			var away:=global_position-escape.predicted_threat();away.y=0
+			if away.length()>.01:desired=away.normalized().rotated(Vector3.UP,rng.randf_range(-.25,.25))
+		elif distance < 8.0 and distance > 0.01:
 			desired = toward.normalized() if data.damage>0 else -toward.normalized()
 			desired = desired.rotated(Vector3.UP,rng.randf_range(-0.35,0.35))
 		# Bait attracts rats unless the exterminator is close enough to matter.
@@ -177,7 +194,11 @@ func _physics_process(delta: float) -> void:
 			if to_bait.length() > 0.05:
 				desired = to_bait.normalized()
 		var viable := false
+		if escape.frantic() and (lure_time<=0 or distance<=3.0):
+			direction=escape.local_direction(desired)
+			viable=true
 		for offset in [0.0,0.7,-0.7,1.5,-1.5,2.3,-2.3,PI]:
+			if viable:break
 			var candidate := desired.rotated(Vector3.UP,offset)
 			if house.rat_clear_at(global_position+candidate*0.85,float(data.size)):
 				direction = candidate
@@ -185,8 +206,8 @@ func _physics_process(delta: float) -> void:
 				break
 		if not viable:
 			direction = -direction
-	var pace: float = data.speed * speed_factor
-	if following and is_passage_alignment():
+	var pace: float = data.speed * speed_factor * (escape.pace_multiplier() if lure_time<=0 and not is_passage_alignment() else 1.0)
+	if following and not refuge_path.is_empty():
 		pace=minf(pace,global_position.distance_to(refuge_path[0])/maxf(delta,.0001))
 	if data.damage > 0 and distance < 0.8 * float(data.size) and can_bite_player():
 		pace = 0.0
@@ -209,7 +230,7 @@ func _physics_process(delta: float) -> void:
 		recalc = 0.0
 		if following:
 			# A moving door can invalidate the cached target. Retry without teleport.
-			leave_refuge(0.7)
+			leave_refuge(0.32 if escape.managed_route else 0.7)
 		direction = direction.rotated(Vector3.UP,1.5)
 	position.y = RKBasement.FLOOR_Y if basement_level else 0.0
 	var turned:=lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
@@ -217,6 +238,7 @@ func _physics_process(delta: float) -> void:
 		var proposed:=Transform3D(Basis(Vector3.UP,turned),global_position)
 		if not test_move(proposed,Vector3.ZERO,null,.001,true):rotation.y=turned
 	else:rotation.y=turned
+	if escape.movement_probe(delta):leave_refuge(.12)
 	animate_gait(delta,pace)
 
 func animate_gait(delta:float,pace:float)->void:
@@ -258,6 +280,7 @@ func seek_refuge() -> bool:
 	return not refuge_path.is_empty()
 
 func leave_refuge(cooldown: float=3.2) -> void:
+	if escape!=null:escape.record_goal()
 	hiding=false
 	hide_time=0.0
 	refuge_path.clear()
@@ -279,7 +302,8 @@ func hit(amount: int) -> void:
 	if dead:
 		return
 	hp -= amount
-	if hiding or not refuge_path.is_empty():leave_refuge()
+	if hiding or not refuge_path.is_empty():leave_refuge(.12)
+	if escape!=null:escape.alert_from_hit()
 	if hp <= 0:
 		dead = true
 		if vertical!=null:global_position=vertical.corpse_support()

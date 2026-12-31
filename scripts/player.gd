@@ -389,6 +389,9 @@ func attack() -> void:
 		ammo -= 1
 	cooldown = stats.cooldown
 	attack_anim = 1.0
+	# Scoped game-world alarm, emitted only for a real, accepted attack.
+	var noise_radius:=3.6 if stats.type=="melee" else (11.0 if stats.type=="pulse" else 9.5)
+	set_meta("rk_rat_noise",{"position":global_position,"radius":noise_radius,"frame":Engine.get_physics_frames()})
 	var start := camera.global_position
 	var forward := -camera.global_basis.z
 	if stats.type == "melee":

@@ -172,9 +172,9 @@ class Mesh:
         return obj
 
 RAT={
- "mouse":dict(base="#887d6f",top="#594f48",belly="#ded1b9",nose="#b48990",ear="#c9979f",eye="#21171c",w=.84,h=.84,l=.82,tail=1.18),
- "common":dict(base="#6f5946",top="#352e2b",belly="#c4aa89",nose="#a87376",ear="#bc8586",eye="#201719",w=1.0,h=1.0,l=1.0,tail=1.0),
- "fast":dict(base="#444650",top="#1c202a",belly="#a5a2a1",nose="#916f86",ear="#ae869e",eye="#c6dfeb",w=.82,h=.87,l=1.06,tail=1.15),
+ "mouse":dict(base="#887d6f",top="#594f48",belly="#a99b87",nose="#b48990",ear="#9a726e",eye="#21171c",w=.84,h=.84,l=.82,tail=1.18),
+ "common":dict(base="#6f5946",top="#352e2b",belly="#9a8065",nose="#78524f",ear="#885b58",eye="#201719",w=1.0,h=1.0,l=1.0,tail=1.0),
+ "fast":dict(base="#444650",top="#1c202a",belly="#77736e",nose="#916f86",ear="#ae869e",eye="#30262a",w=.82,h=.87,l=1.06,tail=1.15),
  "mutant":dict(base="#73515e",top="#37293e",belly="#b88e97",nose="#935665",ear="#ae6c81",eye="#ff761e",w=1.13,h=1.08,l=.98,tail=.89),
  "radio":dict(base="#55743d",top="#263e37",belly="#a3c07b",nose="#55866b",ear="#94dc76",eye="#ccff42",w=.98,h=1.04,l=1.0,tail=1.03),
  "tank":dict(base="#46535b",top="#29333c",belly="#798b88",nose="#6c757a",ear="#9d9a9b",eye="#ec7643",w=1.15,h=1.10,l=.91,tail=.76),
@@ -197,7 +197,9 @@ def build_rat(species, lite=False, name=None):
         c=mix(c,top,max(0,min(1,(z-.25)/.27))*.70)
         # Soft dorsal stripe and deterministic subtle mottling, part of the mesh colors.
         c=mix(c,top,.18*max(0,1-abs(q[0])/.12)*max(0,min(1,(z-.30)*6)))
-        return mix(c,base,.055*(1+math.sin(q[0]*31+q[1]*29+q[2]*21)))
+        patch=.5+.5*math.sin(q[0]*23+q[1]*17+q[2]*26)*math.cos(q[1]*14-q[2]*13)
+        streak=.5+.5*math.sin(q[0]*81+q[1]*23+q[2]*37)
+        return mix(mix(c,top,.25*patch),base,.12*streak) if species!="gold" else mix(c,base,.08*streak)
     body=Mesh()
     rings=[(-.40,.235,.065,.09),(-.34,.247,.18,.17),(-.23,.264,.251,.208),
            (-.08,.269,.268,.218),(.08,.267,.243,.210),(.23,.266,.191,.172),
@@ -240,13 +242,14 @@ def build_rat(species, lite=False, name=None):
     head.el(p(0,.610,.157),(.052*s,.036*lm,.035*h),nose,10 if lite else 14,6 if lite else 8)
     for side in (-1,1):
         eyex=.144 if species!="tank" else .150
-        head.el(p(side*eyex,.415,.295),(.039*s,.040*lm,.044*h),mix(top,base,.12),8 if lite else 12,6)
-        head.el(p(side*(eyex+.022),.427,.298),(.028*s,.030*lm,.033*h),eye,8 if lite else 12,6,slot=1 if species in ("mutant","radio","tank","gold") else 0)
-        if not lite:head.el(p(side*(eyex+.038),.439,.313),(.008,.010,.009),col("#e8e4da"),6,5)
+        head.el(p(side*eyex,.415,.295),(.037*s,.039*lm,.029*h),mix(top,base,.12),8 if lite else 12,6)
+        head.el(p(side*(eyex+.022),.427,.298),(.021*s,.024*lm,.022*h),eye,8 if lite else 12,6,slot=1 if species in ("mutant","radio","tank","gold") else 0)
+        if not lite:head.el(p(side*(eyex+.034),.437,.309),(.005,.006,.005),col("#a59b8d"),6,5)
         ear_w=(.09 if species not in ("fast","tank") else .105 if species=="fast" else .061)
         ear_h=(.105 if species not in ("fast","tank") else .12 if species=="fast" else .071)
-        if species=="mouse": ear_w,ear_h=.14,.145
-        head.ear(side,p(side*.145,.286,.402),(ear_w*s,ear_h*h),base,ear,10 if lite else 16)
+        if species=="mouse": ear_w,ear_h=.115,.12
+        if species!="gold":ear_w*=.86;ear_h*=.86
+        head.ear(side,p(side*.145,.286,.402),(ear_w*s,ear_h*h),mix(base,top,.24),ear,10 if lite else 16)
         if not lite:
             # Three sparse whiskers per side. They are mesh tubes, not hair particles.
             for j in range(3):
@@ -255,6 +258,9 @@ def build_rat(species, lite=False, name=None):
         if species in ("mutant","tank"):
             # Small stylized bony cheek guards, readable as mutant anatomy.
             head.el(p(side*.14,.38,.225),(.084*s,.10*lm,.065*h),mix(base,top,.5),10,6)
+    if species not in ("gold","mutant","tank"):
+        for side in (-1,1):
+            head.tube([p(side*.022,.594,.127),p(side*.024,.616,.103),p(side*.024,.610,.087)],[.015,.011,.006],col("#b99c65"),6)
     if species in ("mutant","tank"):
         for side in (-1,1):
             head.tube([p(side*.047,.547,.126),p(side*.052,.566,.083),p(side*.047,.587,.061)],[.021,.013,.004],col("#e0c8a1"),7)
@@ -270,7 +276,7 @@ def build_rat(species, lite=False, name=None):
             if not lite:
                 for toe in range(3):
                     tx=xx+side*.03+(toe-1)*.025
-                    leg.tube([p(tx,yy+.113,.032),p(tx,yy+.16,.022),p(tx,yy+.18,.014)],[.011,.008,.0035],mix(nose,belly,.25),6)
+                    leg.tube([p(tx,yy+.113,.032),p(tx,yy+.16,.022),p(tx,yy+.18,.014)],[.011,.008,.0035],mix(col("#917849"),belly,.25),6)
             leg.object("Leg"+fb+lr,root,pivot,mats)
     # Two nested segments allow a flexible tail while avoiding a bone per ring.
     tail_len=.60*d["tail"]
@@ -482,12 +488,13 @@ def main():
     args.add_argument("--preview",type=Path)
     args.add_argument("--only",choices=[*RAT,"exterminator"])
     args.add_argument("--preview-only",action="store_true")
+    args.add_argument("--rats-only",action="store_true")
     opts=args.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     if opts.preview_only:
         if not opts.preview: raise ValueError("--preview-only requires --preview")
         preview(opts.preview)
         return
-    if opts.only in (None,"exterminator"):
+    if not opts.rats_only and opts.only in (None,"exterminator"):
         reset()
         hero=build_exterminator()
         export(hero,"exterminator.glb")

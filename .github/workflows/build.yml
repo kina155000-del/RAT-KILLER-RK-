@@ -85,6 +85,10 @@ jobs:
           grep -Fx 'RK BASEMENT 43/43' logs/basement.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_jump_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump.tscn 2>&1 | tee logs/rat-jump.log
           grep -Fx 'RK RAT JUMP 16/16' logs/rat-jump.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_escape_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape.tscn 2>&1 | tee logs/rat-escape.log
+          grep -Fx 'RK RAT ESCAPE 20/20' logs/rat-escape.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
+          grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do
             RK_ISOLATED_TEST=1 RK_RAT_STRESS_DIFFICULTY="$difficulty" XDG_DATA_HOME="$qa/rk_rat_stress_$difficulty" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump_stress.tscn 2>&1 | tee "logs/rat-stress-$difficulty.log"
             grep -Fx 'RK RAT STRESS 8/8' "logs/rat-stress-$difficulty.log"
@@ -99,7 +103,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,vehicle,crouch,house,lights,house-art,basement,rat-jump,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,vehicle,crouch,house,lights,house-art,basement,rat-jump,rat-escape,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

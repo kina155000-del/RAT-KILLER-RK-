@@ -201,6 +201,9 @@ func start_down()->bool:
 			if side.x!=0:edge.y=clampf(p.z,rect.position.y+half,rect.end.y-half)
 			else:edge.x=clampf(p.x,rect.position.x+half,rect.end.x-half)
 			destinations.append(Vector3(edge.x,floor_y(),edge.y))
+	if rat.escape!=null and rat.escape.frantic():
+		var danger:Vector3=rat.escape.predicted_threat()
+		destinations.sort_custom(func(a:Vector3,b:Vector3)->bool:return a.distance_squared_to(danger)>b.distance_squared_to(danger))
 	for dest in destinations:
 		var dir:=Vector3(dest.x-p.x,0,dest.z-p.z).normalized()
 		var v:=3.15

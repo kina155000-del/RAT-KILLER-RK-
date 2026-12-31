@@ -104,6 +104,9 @@ static func _fallback_weapon(parent: Node3D, id: String) -> Node3D:
 # PackedScene instances share mesh resources; only the lobby cloth material is tinted.
 static var character_scenes: Dictionary = {}
 static var suit_materials: Dictionary = {}
+# Per-source cached overrides, not per-rat textures or materials.
+static var rat_surfaces: Dictionary = {}
+static var rat_texture_cache: Dictionary = {}
 
 static func character_scene(path: String) -> PackedScene:
 	if not character_scenes.has(path):
@@ -120,7 +123,36 @@ static func rat_model(species: String, low_detail: bool) -> Node3D:
 	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [id, suffix])
 	if scene == null:
 		return Node3D.new()
-	return scene.instantiate() as Node3D
+	var figure:=scene.instantiate() as Node3D
+	apply_rat_surfaces(figure,id)
+	return figure
+
+static func apply_rat_surfaces(figure:Node3D,species:String)->void:
+	for mesh in figure.find_children("*","MeshInstance3D",true,false):
+		var part:String=String(mesh.name)
+		var tail:=part.begins_with("Tail")
+		for i in mesh.mesh.get_surface_count():
+			var original:Material=mesh.mesh.surface_get_material(i)
+			if not original is StandardMaterial3D:continue
+			# Radioactive/rare eyes and glowing mutation accents retain their
+			# contrast and emission. Texture only the original organic surface.
+			if original.emission_enabled or not String(original.resource_name).begins_with("RK_Rat_"):continue
+			var key:=str(original.get_instance_id())+":"+str(tail)+":"+species
+			if not rat_surfaces.has(key):
+				var tinted:=original.duplicate() as StandardMaterial3D
+				var texture_id:="tail" if tail else "fur"
+				if not rat_texture_cache.has(texture_id):
+					rat_texture_cache[texture_id]=load("res://assets/characters/rat_"+texture_id+"_grimy.png")
+				tinted.albedo_texture=rat_texture_cache[texture_id]
+				tinted.vertex_color_use_as_albedo=true
+				tinted.uv1_triplanar=true
+				tinted.uv1_world_triplanar=false
+				tinted.uv1_scale=Vector3(2.9,2.3,4.2) if tail else Vector3(2.2,2.2,2.8)
+				tinted.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				tinted.roughness=.53 if species=="gold" else (.74 if tail else .93)
+				tinted.resource_name="RK_Rat_Grimy_"+texture_id
+				rat_surfaces[key]=tinted
+			mesh.set_surface_override_material(i,rat_surfaces[key])
 
 static func apply_suit_color(node: Node, suit_id: String) -> void:
 	if node is MeshInstance3D and node.mesh != null:
