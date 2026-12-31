@@ -74,6 +74,9 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([q+Vector2(-6,-8)*k,q+Vector2(-1,2)*k,q+Vector2(10,5)*k,q+Vector2(7,14)*k,q+Vector2(15,14)*k]),ink,3.0*k,true)
 			draw_polyline(PackedVector2Array([q+Vector2(-1,2)*k,q+Vector2(-11,10)*k,q+Vector2(-16,10)*k]),ink,3.0*k,true)
 			draw_polyline(PackedVector2Array([q+Vector2(-5,-6)*k,q+Vector2(3,-2)*k,q+Vector2(12,0)*k]),ink,2.4*k,true)
+		"jump":
+			draw_line(q+Vector2(0,13)*k,q+Vector2(0,-12)*k,ink,3.0,true)
+			draw_polyline(PackedVector2Array([q+Vector2(-10,-2)*k,q+Vector2(0,-13)*k,q+Vector2(10,-2)*k]),ink,3.0,true)
 		"pause":
 			draw_rect(Rect2(q+Vector2(-7,-11)*k,Vector2(5,22)*k),ink)
 			draw_rect(Rect2(q+Vector2(2,-11)*k,Vector2(5,22)*k),ink)

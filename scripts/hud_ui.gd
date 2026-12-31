@@ -29,6 +29,8 @@ var place: RKHudAction
 var cycle: RKHudAction
 var pause: RKHudAction
 var crouch: RKHudAction
+var jump:RKHudAction
+var interact_hint:=""
 var reticle_container: CenterContainer
 var interaction: Button
 var cargo_action: Button
@@ -91,6 +93,8 @@ func open(owner: Node, is_touch: bool) -> void:
 		cycle=make_action("cycle","CAMBIAR")
 		pause=make_action("pause","PAUSA")
 		crouch=make_action("crouch","")
+		jump=make_action("jump","SALTO")
+		jump.pressed.connect(func():game.player.queue_jump())
 		crouch.tooltip_text="Agacharse / levantarse"
 		attack.button_down.connect(func():
 			if is_instance_valid(game.player) and game.state=="playing":
@@ -123,7 +127,13 @@ func open(owner: Node, is_touch: bool) -> void:
 	throw_action.pressed.connect(func():game.cleanup.throw_bag())
 	bag_hint=make_label("BagControls",15,GOLD)
 	bag_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	bag_hint.text="T · Dejar una   V · Lanzar una   L3 · Tocar / mantener"
+	var family:="gamepad" if not Input.get_connected_joypads().is_empty() else "keyboard"
+	interact_hint=RKInputBindings.label_for(Profile.controls,"interact",family)
+	var hints:PackedStringArray=[]
+	for pair in [["drop","Dejar"],["throw","Lanzar"],["bag_combo","Pulsar / mantener"]]:
+		if not RKInputBindings.bindings(Profile.controls,pair[0],family).is_empty():
+			hints.append(RKInputBindings.label_for(Profile.controls,pair[0],family)+" · "+pair[1])
+	bag_hint.text="   ".join(hints)
 	interaction=game.stage.light_prompt if is_instance_valid(game.stage) and is_instance_valid(game.stage.light_prompt) else null
 	if interaction!=null:
 		style_interaction(false)
@@ -206,6 +216,7 @@ func _layout() -> void:
 		place_rect(place,_rect(w-130,h-253,82,82))
 		place_rect(cycle,_rect(w-227,h-212,66,66))
 		place_rect(crouch,_rect(w-321,h-208,70,70))
+		place_rect(jump,_rect(w-328,h-127,72,72))
 		place_rect(pause,_rect(w*.5-25,66,50,50))
 	if interaction!=null and is_instance_valid(interaction):
 		interaction.anchor_left=1.0 if touch else 0.5
@@ -262,7 +273,7 @@ func refresh() -> void:
 		if is_instance_valid(game.cleanup.assistant):cargo_label.text+=" · ASIST. %d bolsas" % game.cleanup.assisted_bags
 		var action: Dictionary=game.interaction_action()
 		cargo_action.visible=not action.is_empty()
-		cargo_action.text=("%s · " % ("Toca" if touch else "E / Y"))+str(action.get("label",""))
+		cargo_action.text=("%s · " % ("Toca" if touch else interact_hint))+str(action.get("label",""))
 		cargo_action.mouse_filter=Control.MOUSE_FILTER_STOP if touch else Control.MOUSE_FILTER_IGNORE
 		cargo_action.disabled=action.get("kind","")=="blocked"
 		var carrying: bool=game.state=="playing" and game.cleanup.carried!=0
@@ -280,6 +291,7 @@ func refresh() -> void:
 			cycle.visible=attack.visible
 			pause.visible=game.state in ["playing","driver"]
 			crouch.visible=game.state=="playing"
+			jump.visible=game.state=="playing"
 	gold.text="BONO ×2  ·  %ds" % ceili(game.gold_time) if game.gold_time>0 else ""
 	health.max_value=p.max_hp
 	health.value=p.hp
@@ -366,6 +378,7 @@ func _process(_delta: float) -> void:
 	place.indicate(place in game.button_touches.values())
 	cycle.indicate(cycle in game.button_touches.values())
 	crouch.indicate(game.player.crouch_requested or game.player.is_crouching())
+	jump.indicate(jump in game.button_touches.values())
 	var state: bool=is_instance_valid(interaction) and interaction in game.button_touches.values()
 	if state!=pressed_interaction:
 		pressed_interaction=state

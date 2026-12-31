@@ -10,6 +10,8 @@ const STAIR_Z:float=-6.95
 const APERTURE:=Rect2(Vector2(5.0,-7.72),Vector2(4.58,1.54))
 const ROOM:=Rect2(Vector2(0.10,-8.55),Vector2(10.05,13.95))
 var obstacles:Array[Rect2]=[]
+var obstacle_index:=RKSpatialRectIndex.new()
+var overhead_index:=RKSpatialRectIndex.new()
 var perches:Array[Dictionary]=[]
 var overheads:Array[Dictionary]=[]
 var hideouts:Array[Dictionary]=[]
@@ -274,9 +276,10 @@ func clear_at(p:Vector3,radius:float=.42,exclude_stair:bool=true,body_height:flo
 	var xy:=Vector2(p.x,p.z)
 	if not ROOM.grow(-radius-.19).has_point(xy):return false
 	if exclude_stair and is_stair(p,radius):return false
-	for rect in obstacles:
-		if rect.grow(radius).has_point(xy):return false
-	for headroom in overheads:
+	for i in obstacle_index.candidates(obstacles,xy,radius):
+		if obstacles[i].grow(radius).has_point(xy):return false
+	for i in overhead_index.candidates(overheads,xy,radius,"rect"):
+		var headroom:Dictionary=overheads[i]
 		if body_height>float(headroom.height) and (headroom.rect as Rect2).grow(radius).has_point(xy):return false
 	return true
 

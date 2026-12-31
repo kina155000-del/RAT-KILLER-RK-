@@ -18,6 +18,11 @@ const STANDING_EYE:=1.56
 const CROUCH_EYE:=0.94
 const POSTURE_SPEED:=2.9
 var crouch_requested:=false
+const JUMP_SPEED:=4.5
+const GRAVITY:=12.0
+const JUMP_BUFFER:=.12
+var pending_jump:=0.0
+var jump_count:=0
 var crouch_height:=STANDING_HEIGHT
 var stand_clearance: CapsuleShape3D
 var weapon_model: Node3D
@@ -71,42 +76,11 @@ static func add_binding(action: StringName, event: InputEvent) -> void:
 		InputMap.action_add_event(action,event)
 
 static func bind_inputs() -> void:
-	var keys := {"rk_forward":KEY_W,"rk_back":KEY_S,"rk_left":KEY_A,"rk_right":KEY_D,"rk_attack":KEY_F,"rk_reload":KEY_R,"rk_pause":KEY_ESCAPE,"rk_sprint":KEY_SHIFT}
-	for id in keys:
-		var e := InputEventKey.new()
-		e.physical_keycode = keys[id]
-		add_binding(id,e)
-	var extras := {"rk_forward":KEY_UP,"rk_back":KEY_DOWN,"rk_left":KEY_LEFT,"rk_right":KEY_RIGHT,"rk_pause":KEY_BACKSPACE,"rk_attack_enter":KEY_ENTER}
-	for id in extras:
-		var e := InputEventKey.new()
-		e.physical_keycode = extras[id]
-		add_binding(id,e)
-	var m := InputEventMouseButton.new()
-	m.button_index = MOUSE_BUTTON_LEFT
-	add_binding("rk_mouse_attack",m)
-	for pair in [["rk_attack_trigger",JOY_AXIS_TRIGGER_RIGHT,1.0],["rk_sprint",JOY_AXIS_TRIGGER_LEFT,1.0]]:
-		var e := InputEventJoypadMotion.new()
-		e.axis = pair[1]
-		e.axis_value = pair[2]
-		add_binding(pair[0],e)
-	for pair in [["rk_pad_left",JOY_AXIS_LEFT_X,-1.0,0.20],["rk_pad_right",JOY_AXIS_LEFT_X,1.0,0.20],["rk_pad_up",JOY_AXIS_LEFT_Y,-1.0,0.20],["rk_pad_down",JOY_AXIS_LEFT_Y,1.0,0.20],["rk_aim_left",JOY_AXIS_RIGHT_X,-1.0,0.18],["rk_aim_right",JOY_AXIS_RIGHT_X,1.0,0.18],["rk_aim_up",JOY_AXIS_RIGHT_Y,-1.0,0.18],["rk_aim_down",JOY_AXIS_RIGHT_Y,1.0,0.18]]:
-		var e := InputEventJoypadMotion.new()
-		e.axis = pair[1]
-		e.axis_value = pair[2]
-		add_binding(pair[0],e)
-		InputMap.action_set_deadzone(pair[0],pair[3])
-	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q],["rk_drop_bag",KEY_T],["rk_throw_bag",KEY_V],["rk_crouch",KEY_C],["rk_crouch",KEY_CTRL]]:
-		var e := InputEventKey.new()
-		e.physical_keycode = pair[1]
-		add_binding(pair[0],e)
-	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_bag_pad",JOY_BUTTON_LEFT_STICK],["rk_crouch",JOY_BUTTON_RIGHT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
-		var e := InputEventJoypadButton.new()
-		e.button_index = pair[1]
-		add_binding(pair[0],e)
+	RKInputBindings.install(Profile.controls)
 
 func block_held_inputs() -> void:
 	blocked_actions.clear()
-	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_crouch","rk_drop_bag","rk_throw_bag","rk_bag_pad","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_crouch","rk_jump","rk_light_switch","rk_pause","rk_drop_bag","rk_throw_bag","rk_bag_pad","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
 		if Input.is_action_pressed(action):
 			blocked_actions[action] = true
 
@@ -124,6 +98,7 @@ func resume_inputs() -> void:
 	# Leave one physics tick for buffered pre-menu input to drain.
 	fire_input_armed = false
 	pending_attack = 0.0
+	pending_jump=0.0
 	clear_touch()
 	block_held_inputs()
 	enabled = true
@@ -202,8 +177,15 @@ func queue_attack() -> void:
 	if enabled and combat_enabled and fire_input_armed and reloading <= 0.0:
 		pending_attack = 0.10
 
+func queue_jump()->void:
+	if enabled and not crouch_requested and not is_crouching():pending_jump=JUMP_BUFFER
+
 func _input(event: InputEvent) -> void:
 	if not enabled:
+		return
+	if not event.is_echo() and event.is_action_pressed("rk_jump") and not blocked_actions.has("rk_jump"):
+		queue_jump()
+		get_viewport().set_input_as_handled()
 		return
 	if not event.is_echo() and event.is_action_pressed("rk_crouch"):
 		if not blocked_actions.has("rk_crouch"):
@@ -308,7 +290,15 @@ func _physics_process(delta: float) -> void:
 	var world := transform.basis * local
 	velocity.x = world.x * pace
 	velocity.z = world.z * pace
-	velocity.y = -2.4 if not is_on_floor() else -0.1
+	if is_on_floor():
+		velocity.y=-.1
+		if pending_jump>0.0 and not is_crouching() and not crouch_requested:
+			velocity.y=JUMP_SPEED
+			pending_jump=0
+			jump_count+=1
+	else:
+		velocity.y=maxf(-24.0,velocity.y-GRAVITY*delta)
+	pending_jump=maxf(0,pending_jump-delta)
 	move_and_slide()
 	var desired_layer:=2 if global_position.y < -1.60 else 1
 	if desired_layer!=visual_floor_layer:
@@ -515,6 +505,7 @@ func show_virtual_pulse(point: Vector3,radius: float) -> void:
 
 
 func suspend() -> void:
+	pending_jump=0.0
 	enabled = false
 	fire_input_armed = false
 	pending_attack = 0.0

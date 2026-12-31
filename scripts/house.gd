@@ -4,6 +4,8 @@ extends Node3D
 var blocked: Array[Rect2] = []
 # Navigation distinguishes true floor-level obstacles from overhead furniture.
 var rat_obstacles: Array[Dictionary]=[]
+var rat_obstacle_index:=RKSpatialRectIndex.new()
+var blocked_index:=RKSpatialRectIndex.new()
 var rat_passages: Array[Dictionary]=[]
 var rat_hideouts: Array[Dictionary]=[]
 var upper_perches: Array[Dictionary]=[]
@@ -33,6 +35,8 @@ var indoor_blend := 0.0
 var is_lobby := false
 var render_quality:=1
 var active_shadow_room:=""
+var shadow_policy:=""
+var original_shadow_lights:Dictionary={}
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
 # Broad window fabric is reachable over fixed furniture and stair rails,
@@ -631,7 +635,7 @@ func update_light_prompt(id: String) -> void:
 		light_prompt.hide()
 		return
 	var touch := is_instance_valid(resident) and resident.touch_enabled
-	var control := "Toca" if touch else ("Y" if not Input.get_connected_joypads().is_empty() else "E")
+	var control := "Toca" if touch else RKInputBindings.label_for(Profile.controls,"interact","gamepad" if not Input.get_connected_joypads().is_empty() else "keyboard")
 	if id.begins_with("door:"):
 		var door: RKDoor=doors[id.trim_prefix("door:")]
 		light_prompt.text="%s · %s puerta de %s" % [control,"Cerrar" if door.target_open else "Abrir",door.title]
@@ -681,16 +685,26 @@ func _process(delta: float) -> void:
 		env.fog_density=lerpf(env.fog_density,.009,basement_blend)
 
 func refresh_local_shadow(p:Vector3,indoors:bool)->void:
-	# Medium: one actual nearby shadow-casting light, dynamically chosen.
-	# High retains the authored multiple-room budget; low keeps all cheap.
-	if render_quality!=1:return
+	# Keep the sun outdoors and one relevant local shadow indoors in optimized
+	# mode. All fixtures retain light/color/emission and the high-quality
+	# authored shadow budget is recoverable without rebuilding the house.
+	if render_quality==0:return
 	var id:=""
 	if p.y<-1.6:id="sotano"
 	elif indoors:id=RKHouseLayout.room_at(p)
-	if id==active_shadow_room:return
-	if room_lights.has(active_shadow_room):room_lights[active_shadow_room].lights[0].shadow_enabled=false
+	var policy:="local" if Profile.performance_mode or render_quality==1 else "authored"
+	if policy==shadow_policy and id==active_shadow_room:return
+	if original_shadow_lights.is_empty():
+		for circuit in room_lights.values():
+			for lamp in circuit.lights:original_shadow_lights[lamp]=lamp.shadow_enabled
+	for room in room_lights:
+		var lamps:Array=room_lights[room].lights
+		for i in lamps.size():
+			var lamp:Light3D=lamps[i]
+			lamp.shadow_enabled=(room==id and i==0) if policy=="local" else original_shadow_lights.get(lamp,false)
+	shadow_policy=policy
 	active_shadow_room=id
-	if room_lights.has(id):room_lights[id].lights[0].shadow_enabled=true
+	lighting.shadow_enabled=not (Profile.performance_mode and indoors and id!="")
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_DISABLED:
@@ -812,11 +826,13 @@ func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bo
 	var radius:=0.30*rodent_size
 	var height:=0.455*rodent_size
 	var spot:=Vector2(p.x,p.z)
-	for obstacle in rat_obstacles:
+	for i in rat_obstacle_index.candidates(rat_obstacles,spot,radius,"rect"):
+		var obstacle:Dictionary=rat_obstacles[i]
 		if float(obstacle.bottom)>=height+0.015 or float(obstacle.top)<0.015:continue
 		if (obstacle.rect as Rect2).grow(radius).has_point(spot):return false
 	for value in doors.values():
 		var door: RKDoor=value
+		if Profile.performance_mode and not door.near_footprint(p,radius):continue
 		if predict_doors:
 			var local:=Basis(Vector3.UP,door.closed_y+(door.swing if door.target_open else 0.0)).inverse()*(p-door.global_position)
 			if local.x>=-radius and local.x<=door.leaf_width+radius and absf(local.z)<=RKDoor.THICKNESS*0.5+radius:return false
@@ -829,10 +845,12 @@ func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 		if basement.is_stair(p,radius):return false
 	if absf(p.x) > 13.25 or absf(p.z) > 12.50:
 		return false
-	for r in blocked:
-		if r.grow(radius).has_point(Vector2(p.x,p.z)):
+	var spot:=Vector2(p.x,p.z)
+	for i in blocked_index.candidates(blocked,spot,radius):
+		if blocked[i].grow(radius).has_point(spot):
 			return false
 	for door in doors.values():
+		if Profile.performance_mode and not door.near_footprint(p,radius):continue
 		if door.blocks_point(p,radius):
 			return false
 	return true

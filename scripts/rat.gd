@@ -35,6 +35,8 @@ var hiding:=false
 var hide_time:=0.0
 var hide_cooldown:=0.0
 var route_clock:=0.0
+var shortcut_clock:=0.0
+var gait_elapsed:=0.0
 var rng := RandomNumberGenerator.new()
 const Vertical=preload("res://scripts/rat_vertical.gd")
 var vertical:Vertical
@@ -58,6 +60,7 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	explore=Explore.new(self)
 	vertical.cooldown=rng.randf_range(2.0,4.0)
 	ground_probe_clock=rng.randf_range(0,.4)
+	shortcut_clock=rng.randf_range(0,.12)
 	phase = rng.randf_range(0,TAU)
 	direction = Vector3(sin(phase),0,cos(phase))
 	collision_layer = 4
@@ -99,6 +102,7 @@ func _physics_process(delta: float) -> void:
 	lure_time = maxf(0.0, lure_time - delta)
 	hide_cooldown=maxf(0.0,hide_cooldown-delta)
 	route_clock=maxf(0.0,route_clock-delta)
+	shortcut_clock-=delta
 	escape.tick(delta)
 	var flat_threat:=Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
 	var visible_level:=absf(player.global_position.y-global_position.y)<1.5
@@ -181,9 +185,11 @@ func _physics_process(delta: float) -> void:
 			following=false
 		else:
 			# Use at most three line-of-sight points to remove grid jitter.
-			for i in 3:
-				if refuge_path.size()<2 or is_passage_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
-				refuge_path.pop_front()
+			if not Profile.performance_mode or shortcut_clock<=0.0:
+				shortcut_clock=.07 if flat_threat<5.0 and visible_level else .17
+				for i in 3:
+					if refuge_path.size()<2 or is_passage_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
+					refuge_path.pop_front()
 			direction=(refuge_path[0]-global_position).normalized()
 			direction.y=0
 	if not following and recalc <= 0.0:
@@ -267,7 +273,12 @@ func _physics_process(delta: float) -> void:
 		if not test_move(proposed,Vector3.ZERO,null,.001,true):rotation.y=turned
 	else:rotation.y=turned
 	if escape.movement_probe(delta):leave_refuge(.12)
-	animate_gait(delta,pace)
+	# Physical movement, reactions and collisions still run every tick.
+	# Distant joint animation uses fewer transform writes and real elapsed time.
+	gait_elapsed+=delta
+	if not Profile.performance_mode or (visible_level and flat_threat<8.0) or gait_elapsed>=.05:
+		animate_gait(gait_elapsed,pace)
+		gait_elapsed=0.0
 
 func animate_gait(delta:float,pace:float)->void:
 	if explore!=null and explore.pause>0.0 and not escape.awake():

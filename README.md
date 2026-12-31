@@ -121,6 +121,8 @@ La prueba `tests/startup.tscn` comprueba que el arranque no carga recursos de ha
 | --- | --- | --- | --- |
 | Mover | WASD / flechas | Stick izquierdo | Arrastre lado izquierdo |
 | Mirar | Ratón | Stick derecho | Arrastre lado derecho |
+| Saltar | Espacio | A | Salto |
+| Agacharse | C / Ctrl | R3 | Agacharse |
 | Atacar | Clic izquierdo / F | RT / RB | Atacar |
 | Recargar | R | X | Recargar |
 | Correr | Shift | LT | — |
@@ -132,6 +134,12 @@ La prueba `tests/startup.tscn` comprueba que el arranque no carga recursos de ha
 | Lanzar una bolsa | V | Mantener L3 ≥ 0,35 s y soltar | LANZAR |
 
 La casa tiene seis puertas funcionales y un vestíbulo separado por una pared transversal: la entrada empieza cerrada y el resto abiertas. Mira una puerta a corta distancia y usa el control contextual para abrirla/cerrarla.
+
+### Personalización y rendimiento
+
+En Configuración → Personalizar controles (también desde pausa), elige teclado/ratón o mando. Cada acción admite reemplazo, hasta cuatro entradas alternativas, borrado por dispositivo y restauración. Se guardan junto al perfil. La navegación de menús sigue disponible con sus controles fijos. Escape cancela la captura; esta caduca a los 15 segundos. El salto aplica gravedad y colisiones reales: no hay salto doble ni salto agachado.
+
+La opción **Optimización de hordas y escenario** reduce las consultas geométricas repetidas con un índice de celdas conservador (sin retirar obstáculos ni cambiar las recompensas), escalona los atajos de rutas y las animaciones lejanas, y limita sombras locales al área relevante. Con ella desactivada se recupera el presupuesto de sombras original. La calidad gráfica y el límite de 30/60/90/120/144 FPS o sin límite se configuran por separado; los FPS reales dependen del dispositivo. El test de rendimiento ejecuta las mismas 20.000 consultas con y sin índice y verifica equivalencia, no mide la GPU ni promete FPS.
 
 ## Estructura modular
 

@@ -1444,3 +1444,19 @@ REGISTRO 2026-12-31 — RK-017: ampliación de logística y progresión
 - CI: logística 32/32 y evoluciones 20/20, incluidas cinco bolsas por viaje
   del robot, fallos de guardado, sótano y puertas. Falta verificar en hardware
   real y ajustar precios/tasas con partidas de jugadores.
+
+REGISTRO 2026-12-31 — RK-018: salto, personalización de controles y optimización
+- Salto físico con gravedad, techo, suelo y prevención de salto doble; no
+  disponible agachado. Predeterminados Espacio/A/botón táctil SALTO.
+- Editor persistente desde configuración o pausa, independiente para
+  teclado/ratón y mando (botones, gatillos y ejes); hasta cuatro alternativas
+  por acción/dispositivo, conflictos comprobados, borrado y restauración.
+  A pasa de ataque alternativo a salto; RT/RB conservan el ataque.
+- Rendimiento: índice espacial para obstáculos estáticos de casa y sótano,
+  pruebas exactas de puertas dinámicas, atajos de ruta escalonados,
+  animación lejana reducida y sombras localizadas. No se recortan poblaciones,
+  físicas, recompensas o número de luces. Modo optimizado activo por defecto
+  y reversible; límite configurable 30/60/90/120/144/sin límite.
+- CI: player_controls (26 comprobaciones) y performance (6); 20.000
+  decisiones equivalentes de navegación, incluidos obstáculos y puertas.
+  Pendiente medir FPS y tiempos de fotograma en Windows/Android físicos.

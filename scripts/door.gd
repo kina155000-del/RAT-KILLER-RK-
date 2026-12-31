@@ -59,6 +59,12 @@ func update_motion(delta: float) -> void:
 	angle=next
 	rotation.y=closed_y+angle
 
+func near_footprint(point:Vector3,radius:float)->bool:
+	# Hinge-centered bound covers the leaf in every open/closed orientation.
+	var d:=point-global_position
+	var reach:=leaf_width+radius+THICKNESS*.5+radius
+	return d.x*d.x+d.z*d.z<=reach*reach
+
 func blocks_point(point: Vector3,radius: float) -> bool:
 	var p:=to_local(point)
 	return p.x>=-radius and p.x<=leaf_width+radius and absf(p.z)<=THICKNESS/2+radius

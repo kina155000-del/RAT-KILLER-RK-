@@ -21,6 +21,15 @@ var drop_control: Button
 var throw_control: Button
 var bag_pad_time:=-1.0
 var crouch_control: Button
+var jump_control:Button
+var controls_open:=false
+var controls_paused:=false
+var binding_family:="keyboard"
+var capture_id:=""
+var capture_append:=false
+var capture_button:Button
+var controls_status:Label
+var capture_since:=0
 var hud_trap: Label
 var trap_control: Button
 var trap_next_control: Button
@@ -83,6 +92,7 @@ func _ready() -> void:
 	print("RK LOBBY READY")
 
 func apply_quality() -> void:
+	if DisplayServer.get_name()!="headless":Engine.max_fps=Profile.fps_limit
 	get_viewport().scaling_3d_scale = [0.70,0.88,1.0][Profile.quality]
 	if is_instance_valid(stage) and is_instance_valid(stage.lighting):
 		stage.lighting.shadow_enabled = Profile.quality > 0 and not stage.is_lobby
@@ -246,7 +256,7 @@ func header(parent: Control) -> void:
 	if not warning.is_empty():
 		label(names,warning,13,GOLD)
 
-func page(title_text: String,subtitle: String = "") -> VBoxContainer:
+func page(title_text: String,subtitle: String = "",back:Callable=Callable()) -> VBoxContainer:
 	state = "menu"
 	var r := new_screen()
 	header(r)
@@ -258,7 +268,7 @@ func page(title_text: String,subtitle: String = "") -> VBoxContainer:
 	label(title_holder,title_text,30,GOLD)
 	if subtitle != "":
 		label(title_holder,subtitle,15,MUTED)
-	button(h,"VOLVER",show_lobby)
+	button(h,"VOLVER",back if back.is_valid() else show_lobby)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -456,7 +466,16 @@ func show_stats() -> void:
 func show_settings() -> void:
 	var list := page("CONFIGURACIÓN","Ajustes de rendimiento y controles.")
 	label(list,"Calidad gráfica",18,MUTED)
-	options(list,["Baja · sin sombras","Media","Alta"],Profile.quality,func(i: int): Profile.quality=i; Profile.save_profile(); apply_quality())
+	options(list,["Rendimiento · sin sombras","Equilibrada","Alta"],Profile.quality,func(i: int): Profile.quality=i; Profile.save_profile(); apply_quality())
+	var optimize:=CheckButton.new()
+	optimize.text="Optimización de hordas y escenario"
+	optimize.button_pressed=Profile.performance_mode
+	optimize.toggled.connect(func(value:bool):Profile.performance_mode=value; Profile.save_profile())
+	list.add_child(optimize)
+	label(list,"Límite de FPS",18,MUTED)
+	var caps:=[30,60,90,120,144,0]
+	options(list,["30","60","90","120","144","Sin límite"],caps.find(Profile.fps_limit),func(i:int):Profile.fps_limit=caps[i];Profile.save_profile();apply_quality())
+	button(list,"PERSONALIZAR CONTROLES",func():show_controls(false),true)
 	label(list,"Efectos visuales de impacto",18,MUTED)
 	options(list,["Sin sangre","Reducidos","Completos"],Profile.violence,func(i: int): Profile.violence=i; Profile.save_profile())
 	label(list,"Sensibilidad de cámara",18,MUTED)
@@ -476,11 +495,85 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja una bolsa · V lanza una bolsa · G coloca o retira trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 corto deja una bolsa / mantener lanza una · LB coloca o retira trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Salto inicial: Espacio / A del mando. El ataque del mando conserva RT y RB. En el menú puedes cambiar cada entrada y añadir alternativas.",16).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar y usa los botones de ataque, salto, postura y acciones contextuales.",16).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
+
+func show_controls(from_pause:bool=false)->void:
+	controls_open=true
+	controls_paused=from_pause
+	capture_id=""
+	var list:=page("CONTROLES PERSONALIZADOS","Elige el dispositivo. Asigna, añade o borra entradas; se guardan al instante.",close_controls)
+	if from_pause:state="paused"
+	options(list,["Teclado y ratón","Mando"],0 if binding_family=="keyboard" else 1,func(i:int):binding_family="keyboard" if i==0 else "gamepad";show_controls(controls_paused))
+	controls_status=label(list,"Escape cancela. La captura caduca en 15 segundos; también puedes volver con el ratón al configurar el mando.",15,MUTED)
+	controls_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for info in RKInputBindings.ROWS:
+		var id:String=info[0]
+		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",8)
+		list.add_child(row)
+		var title:=label(row,info[1],17)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		title.custom_minimum_size.x=185
+		var assign:=Button.new()
+		assign.name="Bind_"+id
+		assign.text=RKInputBindings.label_for(Profile.controls,id,binding_family)
+		assign.custom_minimum_size=Vector2(290,46)
+		assign.clip_text=true
+		row.add_child(assign)
+		assign.pressed.connect(func():begin_capture(id,assign,false))
+		var more:=button(row,"＋",func():begin_capture(id,assign,true))
+		more.tooltip_text="Añadir entrada alternativa (máximo cuatro)"
+		var clear:=button(row,"×",func():
+			cancel_capture()
+			if Profile.clear_control(id,binding_family):assign.text=RKInputBindings.label_for(Profile.controls,id,binding_family))
+		clear.tooltip_text="Borrar las entradas de este dispositivo"
+	button(list,"RESTAURAR CONTROLES PREDETERMINADOS",func():
+		if Profile.reset_controls():show_controls(controls_paused),true)
+	focus_menu(list)
+
+func close_controls()->void:
+	cancel_capture()
+	controls_open=false
+	if controls_paused:show_pause_screen()
+	else:show_settings()
+
+func begin_capture(id:String,target:Button,append:bool)->void:
+	cancel_capture()
+	capture_id=id
+	capture_append=append
+	capture_button=target
+	capture_since=Time.get_ticks_msec()
+	target.text="PULSA UNA TECLA / BOTÓN" if binding_family=="keyboard" else "PULSA O MUEVE EL MANDO"
+	controls_status.text="Capturando "+id+" · "+("añadir" if append else "reemplazar")+". Escape cancela; tiempo límite 15 s."
+
+func cancel_capture()->void:
+	if capture_id!="" and is_instance_valid(capture_button):
+		capture_button.text=RKInputBindings.label_for(Profile.controls,capture_id,binding_family)
+	capture_id=""
+	capture_button=null
+
+func capture_control(event:InputEvent)->bool:
+	if capture_id=="":return false
+	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:
+		# Escape is the universal cancel; restoring defaults recovers it for pause.
+		cancel_capture()
+		return true
+	if Time.get_ticks_msec()-capture_since<100:return event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion
+	# Let mouse GUI navigation reach the Back button when capturing a gamepad.
+	if binding_family=="gamepad" and (event is InputEventMouse or event is InputEventScreenTouch):return false
+	var spec:=RKInputBindings.capture(event,binding_family)
+	if spec.is_empty():return event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion
+	var result:=Profile.change_control(capture_id,binding_family,spec,capture_append)
+	if result.is_empty():
+		cancel_capture()
+		controls_status.text="Asignación guardada."
+	else:
+		controls_status.text=result+" Prueba otra entrada o Escape."
+		if is_instance_valid(capture_button):capture_button.text=result
+	return true
 
 # Paint a real loading state before constructing the heavy playable scene.
 # The existing synchronous mission API remains deterministic for tests/tools.
@@ -642,7 +735,7 @@ func _on_departed() -> void:
 	finish_match(pending_success and not mission_defeat,result_reason if pending_success else "Misión finalizada")
 
 func _physics_process(delta: float) -> void:
-	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION):
+	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION) and (state=="driver" or player.action_ready(RKHouse.LIGHT_ACTION)):
 		interact()
 	if state!="playing":
 		bag_pad_time=-1.0
@@ -725,6 +818,7 @@ func build_hud() -> void:
 	drop_control=hud_ui.drop_action
 	throw_control=hud_ui.throw_action
 	crouch_control=hud_ui.crouch
+	jump_control=hud_ui.jump
 	update_hud()
 
 func update_hud() -> void:
@@ -739,15 +833,23 @@ func pause_match() -> void:
 	player.suspend()
 	world.process_mode=Node.PROCESS_MODE_DISABLED
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	show_pause_screen()
+
+func show_pause_screen()->void:
+	state="paused"
+	controls_open=false
 	var r := new_screen()
 	var p := panel(r,Vector4(0.28,0.25,0.72,0.75),Vector4(0,0,0,0))
 	label(p,"MISIÓN EN PAUSA",30,GOLD)
 	button(p,"CONTINUAR",resume_match,true).grab_focus()
+	button(p,"PERSONALIZAR CONTROLES",func():show_controls(true))
 	label(p,"Para terminar, vuelve al vehículo y confirma la salida.",18).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 func resume_match() -> void:
 	if state!="paused":
 		return
+	controls_open=false
+	cancel_capture()
 	state=paused_state
 	world.process_mode=Node.PROCESS_MODE_INHERIT
 	build_hud()
@@ -798,6 +900,9 @@ func finish_match(success: bool, reason: String) -> void:
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()
 
 func _process(delta: float) -> void:
+	if controls_open and capture_id!="" and Time.get_ticks_msec()-capture_since>=15000:
+		cancel_capture()
+		if is_instance_valid(controls_status):controls_status.text="Captura cancelada por tiempo. Selecciona otra acción."
 	clock+=delta
 	if is_instance_valid(lobby_avatar):
 		RKVisuals.animate_exterminator(lobby_avatar,clock)
@@ -820,6 +925,9 @@ func _process(delta: float) -> void:
 			update_hud()
 
 func _input(event: InputEvent) -> void:
+	if controls_open and capture_control(event):
+		get_viewport().set_input_as_handled()
+		return
 	# Route genuine multitouch independently of the mouse emulation used by menus.
 	if state not in ["playing","driver"] or not is_instance_valid(player) or not touch_controls_enabled():
 		return
@@ -837,6 +945,9 @@ func _input(event: InputEvent) -> void:
 			elif is_instance_valid(throw_control) and throw_control.visible and throw_control.get_global_rect().has_point(event.position):
 				button_touches[event.index]=throw_control
 				cleanup.throw_bag()
+			elif state=="playing" and is_instance_valid(jump_control) and jump_control.visible and jump_control.get_global_rect().has_point(event.position):
+				button_touches[event.index]=jump_control
+				player.queue_jump()
 			elif state=="playing" and is_instance_valid(crouch_control) and crouch_control.visible and crouch_control.get_global_rect().has_point(event.position):
 				button_touches[event.index]=crouch_control
 				player.toggle_crouch()
@@ -879,6 +990,10 @@ func _input(event: InputEvent) -> void:
 			player.handle_touch(event)
 
 func handle_back() -> void:
+	if controls_open:
+		if capture_id!="":cancel_capture()
+		else:close_controls()
+		return
 	match state:
 		"playing","driver": pause_match()
 		"paused": resume_match()
@@ -892,7 +1007,7 @@ func handle_back() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Popups consume ui_cancel themselves before the game receives unhandled input.
-	if not event.is_echo() and (event.is_action_pressed("rk_pause") or event.is_action_pressed("ui_cancel")):
+	if not event.is_echo() and (event.is_action_pressed("rk_pause") or (state not in ["playing","driver"] and event.is_action_pressed("ui_cancel"))):
 		if state != "lobby":
 			get_viewport().set_input_as_handled()
 			handle_back()
