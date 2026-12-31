@@ -49,7 +49,7 @@ jobs:
           XDG_DATA_HOME="$qa/controls" timeout -k 10s 180s godot --headless --path . res://tests/controls.tscn 2>&1 | tee logs/controls.log
           grep -Fx 'RK controls: 60/60 passed' logs/controls.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/economy" timeout -k 10s 180s godot --headless --path . res://tests/economy.tscn 2>&1 | tee logs/economy.log
-          grep -Fx 'RK ECONOMY CHECKS 83/83' logs/economy.log
+          grep -Fx 'RK ECONOMY CHECKS 95/95' logs/economy.log
           for mode in playing paused result; do
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- "$mode" 2>&1 | tee "logs/close-$mode.log"
             grep -Fx "CLOSE NOTIFICATION EXACT SETTLEMENT: $mode" "logs/close-$mode.log"

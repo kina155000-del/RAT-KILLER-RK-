@@ -42,9 +42,30 @@ func run() -> void:
 		get_tree().quit(2)
 		return
 	check(not FileAccess.file_exists(PATH),"isolated empty profile")
-	var old: Dictionary={"coins":1500,"total_kills":24,"matches":5,"wins":3,"weapons":{"broom":2,"pistol":4,"fake":9},"suits":["basic","reinforced","reinforced","fake"],"equipped_weapon":"pistol","equipped_suit":"reinforced","sensitivity":1.7,"quality":0,"touch":false}
+	# Harder progression: verify exact published prices and the increasing curve.
+	check(RKRules.WEAPONS.broom.price==0 and RKRules.WEAPONS.pistol.price==250 and RKRules.WEAPONS.shotgun.price==1500,"current weapon acquisition prices")
+	check(RKRules.SUITS.basic.price==0 and RKRules.SUITS.reinforced.price==900 and RKRules.SUITS.elite.price==5000,"current suit acquisition prices")
+	check(RKRules.upgrade_price("broom",1)==50 and RKRules.upgrade_price("pistol",1)==100 and RKRules.upgrade_price("shotgun",1)==350,"accessible starter and more expensive firearm improvements")
+	for id in RKRules.WEAPON_ORDER:
+		var increasing:=true
+		for level in range(1,RKRules.MAX_WEAPON_LEVEL-1):
+			increasing=increasing and RKRules.upgrade_price(id,level+1)>RKRules.upgrade_price(id,level)
+		check(increasing,"progressive improvement prices "+id)
+	for id in ["pistol","shotgun"]:
+		Profile.coins=int(RKRules.WEAPONS[id].price)-1
+		var short_balance:=Profile.coins
+		check(not Profile.buy_weapon(id) and Profile.coins==short_balance and not Profile.weapons.has(id),"one coin short never buys "+id)
+	for id in ["reinforced","elite"]:
+		Profile.coins=int(RKRules.SUITS[id].price)-1
+		var short_balance:=Profile.coins
+		check(not Profile.buy_suit(id) and Profile.coins==short_balance and id not in Profile.suits,"one coin short never buys "+id)
+	Profile.coins=RKRules.upgrade_price("broom",1)-1
+	check(not Profile.upgrade_weapon("broom",1) and Profile.weapons.broom==1 and Profile.coins==49,"one coin short never upgrades broom")
+	Profile.coins=0
+	check(not FileAccess.file_exists(PATH),"rejected economy operations do not write a profile")
+	var old: Dictionary={"coins":12000,"total_kills":24,"matches":5,"wins":3,"weapons":{"broom":2,"pistol":4,"fake":9},"suits":["basic","reinforced","reinforced","fake"],"equipped_weapon":"pistol","equipped_suit":"reinforced","sensitivity":1.7,"quality":0,"touch":false}
 	write(PATH,JSON.stringify(old))
-	check(Profile.load_profile() and Profile.coins==1500 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
+	check(Profile.load_profile() and Profile.coins==12000 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
 	check(Profile.weapons=={"broom":2,"pistol":4} and Profile.suits==["basic","reinforced"],"owned inventory normalized, unknowns rejected")
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
 	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==2,"migration writes schema 2")
@@ -52,7 +73,7 @@ func run() -> void:
 	check(not Profile.buy_weapon("pistol") and not Profile.buy_suit("reinforced") and not Profile.buy_weapon("fake"),"existing and unknown purchases rejected")
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")
 	var price:=RKRules.upgrade_price("pistol",4)
-	check(Profile.upgrade_weapon("pistol",4) and Profile.coins==1500-price and Profile.weapons.pistol==5,"upgrade removes exactly displayed price")
+	check(Profile.upgrade_weapon("pistol",4) and Profile.coins==12000-price and Profile.weapons.pistol==5,"upgrade removes exactly displayed price")
 	var before:=Profile.coins
 	check(not Profile.upgrade_weapon("pistol",4) and Profile.coins==before and Profile.weapons.pistol==5,"stale queued upgrade cannot buy next level")
 	check(Profile.buy_weapon("shotgun") and Profile.coins==before-RKRules.WEAPONS.shotgun.price,"weapon purchase exact cost")

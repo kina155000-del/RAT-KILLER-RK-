@@ -23,15 +23,19 @@ const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
 	"broom":{"name":"Escoba","description":"Golpe amplio a corta distancia.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee"},
-	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":55,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
-	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":240,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"}
+	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":250,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
+	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"}
 }
 const WEAPON_ORDER = ["broom", "pistol", "shotgun"]
 const MAX_WEAPON_LEVEL = 10
+# Price-only progression: the agreed rat payouts and the gold bonus are unchanged.
+const UPGRADE_START_COST = 50
+const UPGRADE_WEAPON_PRICE_FACTOR = 0.20
+const UPGRADE_LEVEL_GROWTH = 1.65
 const SUITS = {
 	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
-	"reinforced":{"name":"Traje reforzado","price":180,"health":145,"color":Color(0.34,0.54,0.52)},
-	"elite":{"name":"Traje élite","price":650,"health":190,"color":Color(0.19,0.23,0.29)}
+	"reinforced":{"name":"Traje reforzado","price":900,"health":145,"color":Color(0.34,0.54,0.52)},
+	"elite":{"name":"Traje élite","price":5000,"health":190,"color":Color(0.19,0.23,0.29)}
 }
 const SUIT_ORDER = ["basic","reinforced","elite"]
 
@@ -45,7 +49,8 @@ static func weapon_stats(id: String, level: int) -> Dictionary:
 	return w
 
 static func upgrade_price(id: String, level: int) -> int:
-	return roundi((25 + int(WEAPONS[id].price) * 0.2) * pow(1.55, level - 1))
+	var start_cost := UPGRADE_START_COST + float(WEAPONS[id].price) * UPGRADE_WEAPON_PRICE_FACTOR
+	return roundi(start_cost * pow(UPGRADE_LEVEL_GROWTH, clampi(level,1,MAX_WEAPON_LEVEL)-1))
 
 static func roll_species(difficulty: int, rng: RandomNumberGenerator) -> String:
 	if rng.randf() < GOLD_CHANCE:

@@ -36,6 +36,18 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 
 **Únicamente las ratas doradas activan multiplicadores de monedas.** En v0.1, una dorada otorga 500 monedas base y activa ×2 durante 30 s sobre las siguientes bajas no doradas. Una dorada posterior reinicia la duración; no se apilan. Su probabilidad inicial es 0,2% por aparición, ajustable. No hay multiplicadores por dificultad, traje, arma o modo.
 
+### Progresión más exigente (v0.2)
+
+| Equipo | Antes | Ahora |
+| --- | ---: | ---: |
+| Escoba inicial | 0 | 0 |
+| Pistola RK-01 | 55 | 250 |
+| Escopeta RK-12 | 240 | 1.500 |
+| Traje reforzado | 180 | 900 |
+| Traje élite | 650 | 5.000 |
+
+Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(nivel actual - 1))`. La primera cuesta 50 para la escoba, 100 para la pistola y 350 para la escopeta. Cada aumento de nivel cuesta aproximadamente un 65 % más que el anterior; máximo nivel 10, sin cambios a las estadísticas de combate. Los precios solamente afectan compras/mejoras futuras: saldo, niveles y equipos ya adquiridos se conservan. Las seis recompensas base y el bono exclusivo de la dorada permanecen exactamente iguales. Balance provisional sujeto a pruebas de partidas reales.
+
 ## La casa — balance de v0.1
 
 | Dificultad | Población inicial | Probabilidad de variante mutante tras la tirada dorada |

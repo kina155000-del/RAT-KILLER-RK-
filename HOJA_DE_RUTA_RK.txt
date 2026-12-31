@@ -292,7 +292,11 @@ LOBBY (P1)
 PROGRESIÓN (P1)
 - Monedas = recurso obtenido por exterminación. Mantener gasto y precios
   calibrados para que la primera compra llegue con partidas razonables, sin
-  saltar a equipo de élite inmediatamente.
+  saltar a equipo de élite inmediatamente. Balance v0.2 actualizado:
+  pistola 250, escopeta 1500, traje reforzado 900, élite 5000.
+  Escoba y traje básicos siguen gratuitos. Mejora: redondear((50 +
+  0,20 * precio base) * 1,65^(nivel actual - 1)), hasta nivel 10.
+  No afecta saldos, inventarios, niveles ya adquiridos ni los pagos de ratas.
 - Armas con niveles propios, daño/cadencia/precisión/capacidad/recarga según tipo.
   La fórmula debe ser configurable y acotada. Mejorar una escoba debe aportar
   utilidad sin hacer obsoletos los restantes tipos.
@@ -1050,7 +1054,8 @@ RK-015  P1           PARCIAL      Atardecer, niebla de distancia, avenida,
 RK-016  P1           HECHO        Guardado esquema 2, migración y recuperación;
                                   83/83 economía, cierre/reinicio 3/3.
                                   Sin prueba de corte físico de alimentación.
-RK-017  P1           PENDIENTE    Profesión/rangos y catálogo de equipo
+RK-017  P1           PARCIAL      Balance de precios v0.2 más exigente;
+                                  faltan profesión/rangos y equipo ampliado
                                   (detalles sujetos a aprobación).
 RK-018  P1           PENDIENTE    Optimización medida de hordas y efectos
                                   en PC/móvil/TV; pruebas prolongadas.
@@ -1229,6 +1234,18 @@ REGISTRO DE DESARROLLO - RK-015 (ambientación inicial)
   detalles secundarios; sin niebla volumétrica ni sombras de luces locales.
   Pendiente: revisión visual en hardware, FPS, sonido, y 15 combinaciones.
   Mantener RK-008 a RK-014 según la prioridad previa y coordinación entre chats.
+
+REGISTRO DE DESARROLLO - Balance económico v0.2 (RK-017 parcial)
+  Solicitud: progresión más exigente, sin alterar los seis pagos pactados.
+  Precios anteriores -> nuevos: pistola 55 -> 250, escopeta 240 -> 1500,
+  traje reforzado 180 -> 900, élite 650 -> 5000. Primera mejora de escoba
+  25 -> 50; pistola 100; escopeta 350. Curva por nivel: 1,55 -> 1,65.
+  Cambios solo en coste: se mantiene propiedad, saldo, niveles, atributos,
+  ingresos y bono dorado. No se añaden bloqueos por rango, desgaste ni
+  munición de pago en esta revisión.
+  Pruebas: regresión de 95 casos económicos, 48 smoke, controles e
+  interruptores. Pendiente calibrar el tiempo real hasta cada compra.
+  Los rangos profesionales y nuevas armas de RK-017 siguen pendientes.
 
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.
