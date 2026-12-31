@@ -692,7 +692,7 @@ func wall_x_hole(a: float,b: float,z: float,mid: float,width: float,height: floa
 	wall_x(right,b,z,color)
 	box(Vector3(mid,(height+3.04)*0.5,z),Vector3(width,3.04-height,WALL_THICKNESS),color,true)
 	rat_passages.append({"id":id,"center":Vector3(mid,0,z),"a":Vector3(mid,0,z-0.85),"b":Vector3(mid,0,z+0.85),"width":width,"height":height})
-	rodent_hole_finish(Vector3(mid,0,z),width,height,false,color)
+	rodent_hole_arch(Vector3(mid,0,z),width,height,false,color)
 
 
 func wall_z_hole(a: float,b: float,x: float,mid: float,width: float,height: float,color: Color,id: String) -> void:
@@ -702,48 +702,71 @@ func wall_z_hole(a: float,b: float,x: float,mid: float,width: float,height: floa
 	wall_z(high,b,x,color)
 	box(Vector3(x,(height+3.04)*0.5,mid),Vector3(WALL_THICKNESS,3.04-height,width),color,true)
 	rat_passages.append({"id":id,"center":Vector3(x,0,mid),"a":Vector3(x-0.85,0,mid),"b":Vector3(x+0.85,0,mid),"width":width,"height":height})
-	rodent_hole_finish(Vector3(x,0,mid),width,height,true,color)
+	rodent_hole_arch(Vector3(x,0,mid),width,height,true,color)
 
-# Thin, recessed dark jambs and torn plaster/baseboard silhouette. Only
-# existing masonry blocks bodies: decorative chips are wholly OUTSIDE the hole.
-func rodent_hole_finish(c: Vector3,w: float,h: float,along_z: bool,color: Color) -> void:
-	var tangent:=Vector3.FORWARD if along_z else Vector3.RIGHT
+# Real arched masonry: the top crown is built from shallow convex
+# extrusions matching the curved visible reveal. The throat stays open;
+# no dark decal, chipped overlay, false wall or decorative collision.
+func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -> void:
+	var tangent:=Vector3.BACK if along_z else Vector3.RIGHT
 	var normal:=Vector3.RIGHT if along_z else Vector3.BACK
-	var depth:=WALL_THICKNESS*0.5
-	for side in [-1.0,1.0]:
-		var face: Vector3=c+normal*(depth+.003)*side
-		for edge in [-1.0,1.0]:
-			var p: Vector3=face+tangent*(w*.5*edge)
-			# Non-intersecting jagged damage framing the actual small opening.
-			hole_chip(p, tangent*edge, h, Color(.23,.20,.16), side, normal)
-			hole_chip(p+tangent*.026*edge,tangent*edge,h*.77,color.darkened(.31),side,normal)
-		var cap: Vector3=face+Vector3.UP*h
-		hole_chip(cap-tangent*w*.41,Vector3.UP,w*.36,color.darkened(.30),side,normal,tangent)
-		hole_chip(cap+tangent*w*.20,Vector3.UP,w*.27,Color(.29,.25,.20),side,normal,tangent)
-	# Jamb liners lie within the actual wall; their visible surfaces are just
-	# behind the damaged outer face, not a fake black panel across the opening.
+	var depth:=WALL_THICKNESS*.5
+	var shoulder:=h*.66
+	var sections:=20
+	var body:=StaticBody3D.new()
+	body.name="RodentArchMasonry"
+	body.collision_layer=1;body.collision_mask=0
+	add_child(body)
+	var masonry:=SurfaceTool.new();masonry.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var reveal:=SurfaceTool.new();reveal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in sections:
+		var x0: float=-w*.5+w*float(i)/sections
+		var x1: float=-w*.5+w*float(i+1)/sections
+		var y0:=shoulder+(h-shoulder)*sqrt(maxf(0,1-pow(2*x0/w,2)))
+		var y1:=shoulder+(h-shoulder)*sqrt(maxf(0,1-pow(2*x1/w,2)))
+		var low0:=c+tangent*x0+Vector3.UP*y0
+		var low1:=c+tangent*x1+Vector3.UP*y1
+		var top0:=c+tangent*x0+Vector3.UP*(h+.004)
+		var top1:=c+tangent*x1+Vector3.UP*(h+.004)
+		var hull:=PackedVector3Array()
+		for side in [-1.0,1.0]:
+			var shift: Vector3=normal*depth*side
+			arch_quad(masonry,low0+shift,low1+shift,top1+shift,top0+shift,normal*side)
+			for vertex in [low0,low1,top0,top1]:hull.append(vertex+shift)
+		var collision:=CollisionShape3D.new()
+		var shape:=ConvexPolygonShape3D.new();shape.points=hull
+		collision.shape=shape;body.add_child(collision)
+		# Conservative nav strips use the same minimum arch height as the
+		# convex slice. The ordinary size-aware AStar grid remains unchanged.
+		var center:=c+tangent*((x0+x1)*.5)
+		var size:=Vector2(WALL_THICKNESS,x1-x0) if along_z else Vector2(x1-x0,WALL_THICKNESS)
+		rat_obstacles.append({"rect":Rect2(Vector2(center.x,center.z)-size*.5,size),"bottom":minf(y0,y1),"top":h})
+		var underside: Vector3=(Vector3.UP*(-(x1-x0))+tangent*(y1-y0)).normalized()
+		arch_quad(reveal,low0-normal*depth,low1-normal*depth,low1+normal*depth,low0+normal*depth,underside)
+	# Match the smooth existing wall surface exactly, using world-triplanar
+	# plaster instead of a contrasting white border.
+	var wall_mat: StandardMaterial3D=RKHouseMaterials.surface("wall_plaster",.8,Color(.96,.96,.93)).duplicate()
+	wall_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	masonry.set_material(wall_mat)
+	# Deep shadow only on the true interior surfaces of the opening.
+	var inner:=StandardMaterial3D.new()
+	inner.albedo_color=Color(.22,.19,.16);inner.roughness=1.0
+	inner.cull_mode=BaseMaterial3D.CULL_DISABLED
+	reveal.set_material(inner)
 	for edge in [-1.0,1.0]:
-		var jp: Vector3=c+tangent*(w*.5+.006)*edge+Vector3.UP*h*.5
-		var dims:=Vector3(WALL_THICKNESS,.99*h,.012) if along_z else Vector3(.012,.99*h,WALL_THICKNESS)
-		box(jp,dims,Color(.14,.12,.10),false,false)
-	var top_dims:=Vector3(WALL_THICKNESS,.012,w) if along_z else Vector3(w,.012,WALL_THICKNESS)
-	box(c+Vector3.UP*(h+.006),top_dims,Color(.13,.11,.09),false,false)
+		var foot: Vector3=c+tangent*(w*.5*edge)
+		arch_quad(reveal,foot-normal*depth,foot+normal*depth,foot+normal*depth+Vector3.UP*shoulder,foot-normal*depth+Vector3.UP*shoulder,-tangent*edge)
+	var model:=MeshInstance3D.new()
+	model.name="RodentArchReveal"
+	var mesh:=masonry.commit()
+	reveal.commit(mesh)
+	model.mesh=mesh
+	add_child(model)
 
-func hole_chip(p: Vector3,outward: Vector3,length: float,tint: Color,side: float,normal: Vector3,axis: Vector3=Vector3.UP) -> void:
-	var vertices:=PackedVector3Array([p,p+axis*length*.36+outward*.035,p+axis*length*.70+outward*.016,p+axis*length,p+axis*length*.78+outward*.064,p+axis*length*.26+outward*.047])
-	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=vertices
-	arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([normal*side,normal*side,normal*side,normal*side,normal*side,normal*side])
-	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,5,1,2,5,2,4,5,2,3,4])
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var instance:=MeshInstance3D.new()
-	instance.name="RodentHoleChippedPlaster"
-	instance.mesh=mesh
-	var mat:=StandardMaterial3D.new()
-	mat.albedo_color=tint;mat.roughness=1.0;mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	instance.material_override=mat;instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+func arch_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,n: Vector3) -> void:
+	for p in [a,b,c,a,c,d]:
+		surface.set_normal(n)
+		surface.add_vertex(p)
 
 func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bool:
 	if is_instance_valid(basement):

@@ -113,7 +113,10 @@ func _physics_process(delta: float) -> void:
 	if lure_time>0 and not refuge_path.is_empty():leave_refuge()
 	var following:=not refuge_path.is_empty()
 	if following:
-		while not refuge_path.is_empty() and global_position.distance_to(refuge_path[0])<0.22:refuge_path.pop_front()
+		while not refuge_path.is_empty():
+			var tolerance:=.045 if is_passage_alignment() else .22
+			if global_position.distance_to(refuge_path[0])>=tolerance:break
+			refuge_path.pop_front()
 		if refuge_path.is_empty():
 			if refuge_is_passage:
 				leave_refuge()
@@ -128,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			# Use at most three line-of-sight points to remove grid jitter.
 			for i in 3:
-				if refuge_path.size()<2 or not refuge_segment_clear(global_position,refuge_path[1]):break
+				if refuge_path.size()<2 or is_passage_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
 				refuge_path.pop_front()
 			direction=(refuge_path[0]-global_position).normalized()
 			direction.y=0
@@ -154,6 +157,8 @@ func _physics_process(delta: float) -> void:
 		if not viable:
 			direction = -direction
 	var pace: float = data.speed * speed_factor
+	if following and is_passage_alignment():
+		pace=minf(pace,global_position.distance_to(refuge_path[0])/maxf(delta,.0001))
 	if data.damage > 0 and distance < 0.8 * float(data.size) and can_bite_player():
 		pace = 0.0
 		if bite_timer <= 0.0:
@@ -191,6 +196,9 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(head):
 		head.rotation.x = sin(phase*2.0)*0.035*amplitude
 	model.position.y = absf(sin(phase))*0.018*amplitude
+
+func is_passage_alignment()->bool:
+	return not basement_level and refuge_path.size()>=2 and house.rat_navigation.passage_alignment(refuge_path[0],refuge_path[1])
 
 func refuge_segment_clear(a:Vector3,b:Vector3)->bool:
 	if basement_level and is_instance_valid(house.basement):

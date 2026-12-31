@@ -1,18 +1,6 @@
 name: Vídeo de recorrido RK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'tests/house_preview.gd'
-      - 'tests/house_preview.tscn'
-      - 'tests/crouch_preview.gd'
-      - 'tests/crouch_preview.tscn'
-      - 'tests/lights_preview.gd'
-      - 'tests/lights_preview.tscn'
-      - 'tests/basement_preview.gd'
-      - 'tests/basement_preview.tscn'
-      - '.github/workflows/house-preview.yml'
 permissions:
   contents: read
 concurrency:

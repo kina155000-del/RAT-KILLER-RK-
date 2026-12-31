@@ -81,7 +81,41 @@ func _nearest(grid: AStarGrid2D,p: Vector3,size: float) -> Variant:
 				closest=id
 	return closest
 
+# Explicit passage escape destinations retain their near-side centering
+# waypoint. A long rectangular body must face along the arch, not clip
+# the upper corner while taking a diagonal shortcut.
 func route(from: Vector3,to: Vector3,size: float) -> Array[Vector3]:
+	for opening in house.rat_passages:
+		var a: Vector3=opening.a
+		var b: Vector3=opening.b
+		var near: Vector3
+		if to.distance_to(a)<.02:near=b
+		elif to.distance_to(b)<.02:near=a
+		else:continue
+		var axis: Vector3=(to-near).normalized()
+		if (from-opening.center).dot(axis)>=0:continue
+		if float(opening.width)<size*.60+.02 or float(opening.height)<size*.455+.015:continue
+		# Align just before the actual wall face, past adjacent furniture.
+		# .62 leaves clearance for the longest eligible rodent body.
+		var align: Vector3=opening.center-axis*.62
+		if not segment_clear(align,to,size,true):continue
+		var aligned:=_ordinary_route(from,align,size)
+		if aligned.is_empty() or aligned.back().distance_to(align)>.02:continue
+		aligned.append(to)
+		return aligned
+	return _ordinary_route(from,to,size)
+
+func passage_alignment(near: Vector3,far: Vector3) -> bool:
+	for opening in house.rat_passages:
+		var a: Vector3=opening.a
+		var b: Vector3=opening.b
+		var center: Vector3=opening.center
+		var align_a:=center+(a-center).normalized()*.62
+		var align_b:=center+(b-center).normalized()*.62
+		if (near.distance_to(align_a)<.02 and far.distance_to(b)<.02) or (near.distance_to(align_b)<.02 and far.distance_to(a)<.02):return true
+	return false
+
+func _ordinary_route(from: Vector3,to: Vector3,size: float) -> Array[Vector3]:
 	var result: Array[Vector3]=[]
 	from.y=0;to.y=0
 	if segment_clear(from,to,size,true):

@@ -1340,3 +1340,15 @@ REGISTRO - Refugios discretos y bodega subterránea (31/12/2026)
   Pulido de escalera: se recorta también la malla visual de césped lejano
   (sin tocar colisiones) para que ambos sentidos muestren los escalones.
   Prueba explícita de apertura visual: 37/37 sótano.
+
+REGISTRO - Pasos arqueados (31/12/2026)
+  Los cuatro huecos conservan sus medidas exteriores reducidas, ahora con
+  arco real de mampostería y sección curva, sin solapas de textura o bordes
+  artificiales. Colisión convexa y ruta por tamaño coinciden; se prueba
+  paso de los ratones/ratas normales en ambos sentidos y bloqueo de las
+  esquinas del arco. No se cambia el tamaño de ninguna especie.
+  Se incorpora escena de revisión grabable del catálogo de juego: ocho
+  modelos originales, giro de 360 grados y estadísticas virtuales visibles.
+  En arco estrecho, la navegación conserva una aproximación centrada antes
+  del cruce y no permite atajos diagonales. 124 comprobaciones de casa
+  (incluyendo 16 cruces desde lados desalineados) verifican ambas direcciones.

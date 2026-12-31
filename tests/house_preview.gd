@@ -18,6 +18,8 @@ var rat: RKRat
 var rat_crossed:=false
 var bed_hidden:=false
 var sofa_hidden:=false
+var reverse_rat_crossed:=false
+var reverse_mouse_crossed:=false
 var mouse_crossed:=false
 var camera_collisions:=0
 
@@ -55,7 +57,14 @@ func _ready() -> void:
 	camera.fov=75;camera.near=.06
 	game.world.add_child(camera)
 	camera.make_current()
-	if mode=="rats":
+	if mode=="arches":
+		segments=[
+			{"id":"hole_rat","duration":2.5,"a":Vector3(-8.77,.53,1.48),"b":Vector3(-8.93,.42,1.24),"look_a":Vector3(-9.2,.22,0),"look_b":Vector3(-9.2,.20,.06)},
+			{"id":"hole_rat_reverse","duration":2.5,"a":Vector3(-8.81,.48,-1.53),"b":Vector3(-8.95,.38,-1.28),"look_a":Vector3(-9.2,.21,0),"look_b":Vector3(-9.2,.19,-.06)},
+			{"id":"hole_mouse","duration":2.5,"a":Vector3(1.38,.36,-6.37),"b":Vector3(1.14,.28,-6.55),"look_a":Vector3(0,.12,-6.8),"look_b":Vector3(.03,.12,-6.8)},
+			{"id":"hole_mouse_reverse","duration":2.5,"a":Vector3(-1.4,.35,-6.40),"b":Vector3(-1.16,.28,-6.56),"look_a":Vector3(0,.12,-6.8),"look_b":Vector3(-.04,.10,-6.8)}
+		]
+	elif mode=="rats":
 		# Two true traversal demonstrations, bed and newly accessible sofa refuge.
 		segments=[
 			{"id":"hole_rat","duration":2.5,"a":Vector3(-8.7,.65,1.78),"b":Vector3(-8.9,.48,1.48),"look_a":Vector3(-9.2,.24,0),"look_b":Vector3(-9.2,.22,.15)},
@@ -103,8 +112,8 @@ func _process(_delta: float) -> void:
 	if not started:return
 	if frame>=count:
 		started=false
-		var pass_check:=camera_collisions==0 and (mode!="rats" or (rat_crossed and mouse_crossed and bed_hidden and sofa_hidden))
-		print("RK HOUSE PREVIEW END mode=",mode," frames=",frame," camera_collisions=",camera_collisions," rat=",rat_crossed," mouse=",mouse_crossed," bed=",bed_hidden," sofa=",sofa_hidden," result=",("PASS" if pass_check else "FAIL")," draw_frame=",Engine.get_frames_drawn()," process_frame=",Engine.get_process_frames())
+		var pass_check:=camera_collisions==0 and (mode!="rats" or (rat_crossed and mouse_crossed and bed_hidden and sofa_hidden)) and (mode!="arches" or (rat_crossed and mouse_crossed and reverse_rat_crossed and reverse_mouse_crossed))
+		print("RK HOUSE PREVIEW END mode=",mode," frames=",frame," camera_collisions=",camera_collisions," rat=",rat_crossed," mouse=",mouse_crossed," bed=",bed_hidden," sofa=",sofa_hidden," reverse_rat=",reverse_rat_crossed," reverse_mouse=",reverse_mouse_crossed," result=",("PASS" if pass_check else "FAIL")," draw_frame=",Engine.get_frames_drawn()," process_frame=",Engine.get_process_frames())
 		get_tree().quit(0 if pass_check else 1)
 		return
 	var local_time:=float(frame)/float(fps)
@@ -123,6 +132,12 @@ func _process(_delta: float) -> void:
 			"hole_mouse":
 				var hole: Dictionary=stage.rat_passages[2]
 				_new_rat("mouse",hole.a,hole.b,true)
+			"hole_rat_reverse":
+				var hole: Dictionary=stage.rat_passages[0]
+				_new_rat("common",hole.b,hole.a,true)
+			"hole_mouse_reverse":
+				var hole: Dictionary=stage.rat_passages[2]
+				_new_rat("mouse",hole.b,hole.a,true)
 			"bed":
 				_new_rat("common",Vector3(-7.55,0,-4.65),stage.rat_hideouts[0].point,false)
 			"sofa_hide":
@@ -137,6 +152,8 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(rat):
 		if seg.id=="hole_rat" and rat.position.z>0.55:rat_crossed=true
 		if seg.id=="hole_mouse" and rat.position.x>0.55:mouse_crossed=true
+		if seg.id=="hole_rat_reverse" and rat.position.z<-.55:reverse_rat_crossed=true
+		if seg.id=="hole_mouse_reverse" and rat.position.x<-.55:reverse_mouse_crossed=true
 		if seg.id=="bed" and rat.hiding:bed_hidden=true
 		if seg.id=="sofa_hide" and rat.hiding:sofa_hidden=true
 	frame+=1

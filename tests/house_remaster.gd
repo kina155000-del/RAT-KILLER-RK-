@@ -71,6 +71,12 @@ func run() -> void:
 		ck(not ray(a,b).is_empty(),"upper masonry physically blocks: "+str(hole.id))
 		ck(float(hole.width)<=0.60 and float(hole.height)<=0.40,"discreet smaller opening dimensions "+str(hole.id))
 		var center: Vector3=hole.center
+		var across: Vector3=(hole.b-hole.a).normalized()
+		var lateral:=across.cross(Vector3.UP)
+		var crest:=center+Vector3.UP*float(hole.height)*.92
+		var corner:=crest+lateral*float(hole.width)*.46
+		ck(ray(crest-across*.6,crest+across*.6).is_empty() and ray(crest+across*.6,crest-across*.6).is_empty(),"open physical arch crown both ways "+str(hole.id))
+		ck(not ray(corner-across*.6,corner+across*.6).is_empty() and not ray(corner+across*.6,corner-across*.6).is_empty(),"curved upper corner is solid masonry both ways "+str(hole.id))
 		ck(stage.rat_clear_at(center,0.37),"mouse collision fits "+str(hole.id))
 		if hole.height<0.30:
 			ck(not stage.rat_clear_at(center,0.72),"normal rat cannot fit narrow mouse hole")
@@ -87,8 +93,10 @@ func run() -> void:
 	var path:=stage.rat_navigation.route(from,goal,.72)
 	ck(not path.is_empty(),"cached route finds valid floor path through hole beside closed door")
 	var common:=make_rat("common",passage.a)
+	common.set_physics_process(false)
 	await ticks(2)
 	ck(command_rat(common,passage.b,"test_passage",true),"actual rat accepts route")
+	common.set_physics_process(true)
 	var crossed:=false
 	for i in 95:
 		await ticks(1)
@@ -99,8 +107,10 @@ func run() -> void:
 	for passage_index in [1,3]:
 		var other_hole: Dictionary=stage.rat_passages[passage_index]
 		var other_rat:=make_rat("common",other_hole.a)
+		other_rat.set_physics_process(false)
 		await ticks(2)
 		ck(command_rat(other_rat,other_hole.b,"test_"+str(other_hole.id),true),"route through smaller "+str(other_hole.id))
+		other_rat.set_physics_process(true)
 		var reached:=false
 		for i in 110:
 			await ticks(1)
@@ -110,14 +120,65 @@ func run() -> void:
 		await ticks(2)
 	var mouse_hole: Dictionary=stage.rat_passages[2]
 	var mouse:=make_rat("mouse",mouse_hole.a)
+	mouse.set_physics_process(false)
 	await ticks(2)
 	ck(command_rat(mouse,mouse_hole.b,"test_mouse",true),"actual mouse accepts narrow passage route")
+	mouse.set_physics_process(true)
 	var mouse_crossed:=false
 	for i in 95:
 		await ticks(1)
 		if mouse.position.x>0.64:mouse_crossed=true;break
 	ck(mouse_crossed and absf(mouse.position.z-float(mouse_hole.center.z))<0.55,"mouse physically traverses smaller hole")
 	mouse.queue_free()
+	await ticks(2)
+	for reverse_hole in stage.rat_passages:
+		var species: String="mouse" if reverse_hole.height<.30 else "common"
+		var reverse_rat:=make_rat(species,reverse_hole.b)
+		reverse_rat.set_physics_process(false)
+		await ticks(2)
+		ck(command_rat(reverse_rat,reverse_hole.a,"reverse_"+str(reverse_hole.id),true),"reverse route "+str(reverse_hole.id))
+		reverse_rat.set_physics_process(true)
+		var reverse_crossed:=false
+		for i in 125:
+			await ticks(1)
+			if reverse_rat.position.distance_to(reverse_hole.a)<.35:reverse_crossed=true;break
+		ck(reverse_crossed,"actual reverse traversal through curved arch "+str(reverse_hole.id))
+		reverse_rat.queue_free()
+		await ticks(2)
+	# Repeat each real passage from off-axis starting points, without setting
+	# the body's heading or teleporting along the path; the rat aligns itself.
+	for hole in stage.rat_passages:
+		var species: String="mouse" if hole.height<.30 else "common"
+		var axis: Vector3=(hole.b-hole.a).normalized()
+		var lateral:=axis.cross(Vector3.UP)
+		for offset in [-.10,.10]:
+			for reverse in [false,true]:
+				var start: Vector3=hole.b if reverse else hole.a
+				var offset_goal: Vector3=hole.a if reverse else hole.b
+				var spawn:=start+lateral*float(offset)
+				var species_size: float=RKRules.SPECIES[species].size
+				# Do not instantiate inside furniture: the original sala mouth is
+				# close to a bookcase. Test that same lateral offset at the first
+				# clear position towards the real hole if needed.
+				for attempt in 5:
+					if stage.rat_clear_at(spawn,species_size):break
+					spawn+=(offset_goal-start).normalized()*.05
+				ck(stage.rat_clear_at(spawn,species_size),"valid off-axis spawn "+str(hole.id)+" offset="+str(offset)+" reverse="+str(reverse))
+				var off_axis_rat:=make_rat(species,spawn)
+				# Suspend just the setup tick, then command a genuine route from the
+				# requested offset, preventing random pre-test wander.
+				off_axis_rat.set_physics_process(false)
+				await ticks(2)
+				var has_path:=command_rat(off_axis_rat,offset_goal,"offset_"+str(hole.id),true)
+				var centered: bool=off_axis_rat.refuge_path.size()>=2 and stage.rat_navigation.passage_alignment(off_axis_rat.refuge_path[-2],off_axis_rat.refuge_path[-1])
+				off_axis_rat.set_physics_process(true)
+				var reached:=false
+				for i in 125:
+					await ticks(1)
+					if off_axis_rat.position.distance_to(offset_goal)<.35:reached=true;break
+				ck(has_path and centered and reached,"real self-aligned arch crossing "+str(hole.id)+" offset="+str(offset)+" reverse="+str(reverse))
+				off_axis_rat.queue_free()
+				await ticks(2)
 	var bed: Dictionary=stage.rat_hideouts[0]
 	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,.72) and not stage.rat_clear_at(bed.point,1.16),"lower bed clears common mouse/rat, not mutant")
 	ck(ray(Vector3(-7.55,.30,-4.8),Vector3(-7.55,.30,-6.2)).is_empty() and not ray(Vector3(-7.55,.50,-4.8),Vector3(-7.55,.50,-6.2)).is_empty(),"actual low bed opening and solid frame")
