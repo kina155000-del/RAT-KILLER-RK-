@@ -55,72 +55,177 @@ func click(button: Button) -> void:
 		get_viewport().push_input(event,true)
 		await tick()
 
+func touch_start(id: int,at: Vector2,down: bool) -> void:
+	var event:=InputEventScreenTouch.new()
+	event.index=id
+	event.position=at
+	event.pressed=down
+	get_viewport().push_input(event,true)
+	await tick()
+
+func touch_drag(id: int,at: Vector2,rel: Vector2) -> void:
+	var event:=InputEventScreenDrag.new()
+	event.index=id
+	event.position=at
+	event.relative=rel
+	get_viewport().push_input(event,true)
+	await tick()
+
+func mouse_press(at: Vector2,down: bool) -> void:
+	var event:=InputEventMouseButton.new()
+	event.position=at
+	event.global_position=at
+	event.button_index=MOUSE_BUTTON_LEFT
+	event.pressed=down
+	get_viewport().push_input(event,true)
+	await tick()
+
+func mouse_drag(at: Vector2,rel: Vector2) -> void:
+	var event:=InputEventMouseMotion.new()
+	event.position=at
+	event.global_position=at
+	event.relative=rel
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(event,true)
+	await tick()
+
+func axis(which: JoyAxis,value: float) -> void:
+	var event:=InputEventJoypadMotion.new()
+	event.device=0
+	event.axis=which
+	event.axis_value=value
+	Input.parse_input_event(event)
+	await tick()
+
 func run() -> void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1" or not OS.get_environment("XDG_DATA_HOME").contains("rk_catalog_qa"):
 		get_tree().quit(2)
 		return
-	var initial_coins:=10000
+	var initial_coins:=100000
 	var pistol_cost: int=RKRules.WEAPONS.pistol.price
+	var shotgun_cost: int=RKRules.WEAPONS.shotgun.price
 	var reinforced_cost: int=RKRules.SUITS.reinforced.price
 	var elite_cost: int=RKRules.SUITS.elite.price
-	Profile.coins=initial_coins
+	var expected_balance:=initial_coins
+	Profile.coins=expected_balance
 	Profile.quality=0
 	Profile.save_profile()
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await tick()
-	# Actual lobby menu, actual keyboard navigation.
 	await key(KEY_DOWN);await key(KEY_DOWN);await key(KEY_ENTER)
 	catalog=game.screen.get_node_or_null("ShopCatalog")
 	check(is_instance_valid(catalog) and game.state=="menu","lobby keyboard opens real showroom")
 	if not is_instance_valid(catalog):
 		get_tree().quit(1);return
-	check(get_viewport().get_visible_rect().encloses(catalog.action.get_global_rect()),"purchase button remains within 16:9 viewport")
 	check(catalog.entries.size()==6 and catalog.cards.size()==6,"all six original products")
 	check(catalog.preview.own_world_3d and catalog.preview_container.stretch_shrink==2,"isolated viewport reduced on low quality")
 	check(not game.world.visible and catalog.turntable.get_child_count()==1,"lobby hidden; exactly one live display model")
-	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled,"starter item selected, already equipped")
+	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled and not catalog.upgrade_action.disabled,"starter equipped with available upgrade")
 	check(catalog.display_model.find_children("*","MeshInstance3D",true,false).size()>0,"starter has actual 3D mesh")
-	var before:=catalog.turntable.rotation.y
-	await get_tree().create_timer(0.18).timeout
-	check(catalog.turntable.rotation.y!=before,"actual automatic rotation")
-	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==1 and catalog.display_model.name=="Model_pistol" and catalog.action.text==("COMPRAR · %d" % pistol_cost),"D-pad selects pistol and exact price")
+	check(get_viewport().get_visible_rect().encloses(catalog.action.get_global_rect()) and get_viewport().get_visible_rect().encloses(catalog.upgrade_action.get_global_rect()),"purchase and upgrade stay within 16:9")
+	var has_spin_button:=false
+	for b: Button in catalog.find_children("*","Button",true,false):
+		has_spin_button=has_spin_button or b.text.contains("GIRAR") or b.text.contains("GIRO")
+	check(not has_spin_button,"no rotation buttons")
+	var center:=catalog.preview_container.get_global_rect().get_center()
+	var before:=catalog.orbit_yaw
+	await get_tree().create_timer(0.08).timeout
+	check(is_equal_approx(catalog.orbit_yaw,before),"model remains still until direct gesture")
+	await touch_start(2,center,true)
+	await touch_drag(2,center+Vector2(120,30),Vector2(120,30))
+	check(catalog.orbit_touch==2 and absf(angle_difference(before,catalog.orbit_yaw))>0.2 and catalog.orbit_pitch>0.16,"actual viewport touch swipe orbits yaw and pitch")
+	var turned:=catalog.orbit_yaw
+	await touch_drag(3,center+Vector2(-90,0),Vector2(-90,0))
+	check(is_equal_approx(catalog.orbit_yaw,turned),"second finger cannot steal orbit")
+	await touch_start(2,Vector2(5,5),false)
+	await touch_drag(2,center+Vector2(40,0),Vector2(40,0))
+	check(catalog.orbit_touch==-1 and is_equal_approx(catalog.orbit_yaw,turned),"finger release outside viewport clears ownership")
+	await mouse_press(center,true)
+	await mouse_drag(center+Vector2(-80,-30),Vector2(-80,-30))
+	await mouse_press(Vector2(10,10),false)
+	check(not catalog.orbit_mouse and absf(angle_difference(turned,catalog.orbit_yaw))>0.1,"actual mouse drag rotates, release outside clears")
+	before=catalog.orbit_yaw
+	await axis(JOY_AXIS_RIGHT_X,0.8)
+	await get_tree().create_timer(0.15).timeout
+	await axis(JOY_AXIS_RIGHT_X,0.0)
+	check(absf(angle_difference(before,catalog.orbit_yaw))>0.01,"right stick rotates model without moving list")
+	turned=catalog.orbit_yaw
+	await get_tree().create_timer(0.1).timeout
+	check(is_equal_approx(catalog.orbit_yaw,turned) and catalog.selected_index==0,"stick neutral stops rotation; list remains selected")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
-	check(get_viewport().gui_get_focus_owner()==catalog.rotate_left,"D-pad explicitly enters rotation row")
+	check(get_viewport().gui_get_focus_owner()==catalog.upgrade_action,"D-pad reaches owned broom upgrade, not rotation buttons")
+	var upgrade_cost: int=RKRules.upgrade_price("broom",1)
 	await pad(JOY_BUTTON_A)
-	check(not catalog.rotating,"manual rotation pauses auto")
-	await pad(JOY_BUTTON_DPAD_RIGHT);await pad(JOY_BUTTON_A)
-	check(catalog.rotating,"controller toggles auto")
-	await pad(JOY_BUTTON_DPAD_RIGHT);await pad(JOY_BUTTON_DPAD_RIGHT)
-	check(get_viewport().gui_get_focus_owner()==catalog.action,"controller reaches purchase")
+	expected_balance-=upgrade_cost
+	check(Profile.weapons.broom==2 and Profile.coins==expected_balance and catalog.stats.text.contains(str(RKRules.weapon_stats("broom",2).damage)),"actual broom upgrade exact cost and live damage")
+	check(catalog.balance.text==("%d MONEDAS" % expected_balance),"header wallet updates on upgrade")
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	await axis(JOY_AXIS_LEFT_Y,0.85)
+	await axis(JOY_AXIS_LEFT_Y,0.0)
+	check(catalog.selected_index==1 and catalog.display_model.name=="Model_pistol" and catalog.action.text==("COMPRAR · %d" % pistol_cost) and not catalog.upgrade_action.visible,"left stick selects pistol; no upgrades before purchase")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(get_viewport().gui_get_focus_owner()==catalog.action,"controller reaches actual purchase")
 	await pad(JOY_BUTTON_A)
-	check(Profile.coins==initial_coins-pistol_cost and Profile.weapons.has("pistol") and Profile.equipped_weapon=="pistol","real purchase and automatic equip exact")
-	check(catalog.action.disabled and catalog.action.text=="EQUIPADO","equipped button disabled after purchase")
+	expected_balance-=pistol_cost
+	check(Profile.coins==expected_balance and Profile.weapons.has("pistol") and Profile.equipped_weapon=="pistol","real pistol purchase and auto-equip")
+	check(catalog.action.disabled and catalog.upgrade_action.visible and not catalog.upgrade_action.disabled,"owns pistol; equip disabled and upgrade active")
 	check(get_viewport().gui_get_focus_owner()==catalog.cards[1],"purchase focus stays on item")
 	catalog._buy_or_equip()
-	check(Profile.coins==initial_coins-pistol_cost,"repeated buy cannot charge twice")
-	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==2 and catalog.display_model.name=="Model_shotgun","second weapon actual model")
-	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==3 and catalog.display_model.name=="Model_basic" and catalog.display_model.find_children("*","MeshInstance3D",true,false).size()>0,"basic suit uses exact character GLB")
+	check(Profile.coins==expected_balance,"repeated purchase cannot charge twice")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(get_viewport().gui_get_focus_owner()==catalog.upgrade_action,"D-pad reaches pistol upgrade")
+	upgrade_cost=RKRules.upgrade_price("pistol",1)
+	await pad(JOY_BUTTON_A)
+	expected_balance-=upgrade_cost
+	check(Profile.weapons.pistol==2 and Profile.coins==expected_balance and catalog.displayed_level==2,"actual pistol upgrade exact cost")
+	await pad(JOY_BUTTON_DPAD_LEFT);await pad(JOY_BUTTON_DPAD_DOWN)
+	check(catalog.selected_index==2 and catalog.display_model.name=="Model_shotgun","second weapon exact model")
+	await click(catalog.action)
+	expected_balance-=shotgun_cost
+	check(Profile.weapons.has("shotgun") and Profile.coins==expected_balance,"actual mouse purchase shotgun exact")
+	upgrade_cost=RKRules.upgrade_price("shotgun",1)
+	await click(catalog.upgrade_action)
+	expected_balance-=upgrade_cost
+	check(Profile.weapons.shotgun==2 and Profile.coins==expected_balance and catalog.stats.text.contains(str(RKRules.weapon_stats("shotgun",2).damage)),"actual mouse upgrade shotgun exact")
+	# Force only a disposable test profile to the penultimate level and verify the real cap.
+	Profile.weapons.shotgun=RKRules.MAX_WEAPON_LEVEL-1
+	catalog._refresh()
+	upgrade_cost=RKRules.upgrade_price("shotgun",RKRules.MAX_WEAPON_LEVEL-1)
+	await click(catalog.upgrade_action)
+	expected_balance-=upgrade_cost
+	check(Profile.weapons.shotgun==RKRules.MAX_WEAPON_LEVEL and Profile.coins==expected_balance and catalog.upgrade_action.disabled and catalog.upgrade_action.text=="NIVEL MÁXIMO","real final upgrade hits max; no further purchase")
+	catalog._upgrade_weapon()
+	check(Profile.coins==expected_balance,"max level cannot charge again")
+	await pad(JOY_BUTTON_DPAD_UP)
+	check(catalog.selected_index==1,"return to pistol for funds test")
+	Profile.coins=0
+	catalog._refresh()
+	check(catalog.upgrade_action.disabled and catalog.notice.text.contains("para mejorar"),"upgrade without funds is disabled")
+	catalog._upgrade_weapon()
+	check(Profile.coins==0 and Profile.weapons.pistol==2,"insufficient funds do not upgrade")
+	Profile.coins=expected_balance
+	catalog._refresh()
+	await pad(JOY_BUTTON_DPAD_DOWN);await pad(JOY_BUTTON_DPAD_DOWN)
+	check(catalog.selected_index==3 and catalog.display_model.name=="Model_basic" and not catalog.upgrade_action.visible,"basic suit uses exact GLB and no weapon upgrade")
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	check(catalog.selected_index==4 and catalog.action.text==("COMPRAR · %d" % reinforced_cost),"reinforced price")
-	# Mouse/emulated touchscreen route operates the real purchase button.
 	await click(catalog.action)
-	check(Profile.coins==initial_coins-pistol_cost-reinforced_cost and Profile.equipped_suit=="reinforced","touch-emulated click completes suit purchase")
+	expected_balance-=reinforced_cost
+	check(Profile.coins==expected_balance and Profile.equipped_suit=="reinforced","touch-emulated click completes suit purchase")
 	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==5 and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite 3D with correct price")
+	check(catalog.selected_index==5 and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite exact model and price")
 	check(catalog.scroll.scroll_vertical>0,"TV focus scroll follows last card")
-	check(catalog.turntable.get_child_count()==1,"only one preview model after all products")
+	check(catalog.turntable.get_child_count()==1,"only one preview model after six products")
 	Profile.coins=10
 	catalog._refresh()
-	check(catalog.action.disabled and catalog.notice.text.contains(str(elite_cost-10)),"true insufficient funds shown")
+	check(catalog.action.disabled and catalog.notice.text.contains(str(elite_cost-10)),"true insufficient suit funds shown")
 	var preview_id:=catalog.preview.get_instance_id()
 	await pad(JOY_BUTTON_B)
 	await tick(6)
 	check(game.state=="lobby" and game.world.visible and not is_instance_id_valid(preview_id),"back destroys preview and restores lobby")
-	check(Profile.load_profile() and Profile.coins==initial_coins-pistol_cost-reinforced_cost and Profile.equipped_suit=="reinforced" and Profile.equipped_weapon=="pistol","purchases persisted without extra cost")
+	check(Profile.load_profile() and Profile.coins==expected_balance and Profile.equipped_suit=="reinforced" and Profile.equipped_weapon=="shotgun","purchases and upgrades persisted without extra cost")
+	check(Profile.weapons.broom==2 and Profile.weapons.pistol==2 and Profile.weapons.shotgun==RKRules.MAX_WEAPON_LEVEL,"all three weapon upgrades persist on reload")
 	Profile.quality=2
 	for i in 4:
 		game.show_shop()

@@ -21,9 +21,12 @@ var scene: Node3D
 var turntable: Node3D
 var display_model: Node3D
 var camera: Camera3D
-var rotation_base:=0.0
-var rotation_time:=0.0
-var rotating:=true
+var orbit_yaw:=0.0
+var orbit_pitch:=0.16
+var orbit_touch: int=-1
+var orbit_mouse:=false
+var orbit_stick:=Vector2.ZERO
+var stick_device: int=-1
 var title: Label
 var code: Label
 var description: Label
@@ -33,9 +36,8 @@ var stats: Label
 var balance: Label
 var notice: Label
 var action: Button
-var rotate_left: Button
-var rotate_right: Button
-var toggle_spin: Button
+var upgrade_action: Button
+var displayed_level: int=1
 var back_button: Button
 var armory_button: Button
 var list: VBoxContainer
@@ -59,6 +61,8 @@ func open(owner: Node, previous_id: String = "") -> void:
 		if entries[i].id==previous_id:
 			selected_index=i
 	_build()
+	Input.joy_connection_changed.connect(func(device: int, connected: bool):
+		if not connected and device==stick_device: orbit_stick=Vector2.ZERO)
 	# Selection by focus is immediate; click/touch and accept select as well.
 	_select(selected_index)
 	cards[selected_index].grab_focus()
@@ -168,13 +172,10 @@ func _build() -> void:
 	preview.gui_disable_input=true
 	preview_container.add_child(preview)
 	_build_world()
-	var buttons:=row(showroom,6)
-	rotate_left=btn(buttons,"GIRAR IZQ.",func(): _turn(-PI/4))
-	toggle_spin=btn(buttons,"PAUSAR GIRO",func(): rotating=not rotating; toggle_spin.text="PAUSAR GIRO" if rotating else "GIRAR AUTO")
-	rotate_right=btn(buttons,"GIRAR DER.",func(): _turn(PI/4))
-	for b in [rotate_left,toggle_spin,rotate_right]:
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size",14)
+	var hint:=text(showroom,"ARRASTRA EL MODELO PARA GIRAR  /  STICK DERECHO EN MANDO",13,MUTED)
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
 	var right:=box(content,Color(0.08,0.12,0.13),BORDER,14)
 	right.custom_minimum_size.x=302
 	var details_shell:=column(right,10)
@@ -201,31 +202,24 @@ func _build() -> void:
 	notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	price_label=text(details_shell,"",22,GOLD)
 	action=btn(details_shell,"COMPRAR",_buy_or_equip,true)
+	upgrade_action=btn(details_shell,"MEJORAR",_upgrade_weapon,true)
+	upgrade_action.name="UpgradeWeapon"
+	upgrade_action.add_theme_font_size_override("font_size",17)
 	# Focus neighbors are explicit: D-pad never falls into the 3D viewport.
 	for i in cards.size():
 		var b:=cards[i]
 		b.focus_neighbor_top=b.get_path_to(back_button if i==0 else cards[i-1])
 		b.focus_neighbor_bottom=b.get_path_to(armory_button if i==cards.size()-1 else cards[i+1])
 		b.focus_neighbor_left=b.get_path_to(b)
-		b.focus_neighbor_right=b.get_path_to(rotate_left)
+		b.focus_neighbor_right=b.get_path_to(action)
 	armory_button.focus_neighbor_top=armory_button.get_path_to(cards.back())
 	armory_button.focus_neighbor_bottom=armory_button.get_path_to(back_button)
-	armory_button.focus_neighbor_right=armory_button.get_path_to(rotate_left)
+	armory_button.focus_neighbor_right=armory_button.get_path_to(action)
 	back_button.focus_neighbor_bottom=back_button.get_path_to(cards[0])
 	back_button.focus_neighbor_top=back_button.get_path_to(armory_button)
 	back_button.focus_neighbor_left=back_button.get_path_to(cards[0])
-	rotate_left.focus_neighbor_right=rotate_left.get_path_to(toggle_spin)
-	toggle_spin.focus_neighbor_left=toggle_spin.get_path_to(rotate_left)
-	toggle_spin.focus_neighbor_right=toggle_spin.get_path_to(rotate_right)
-	rotate_right.focus_neighbor_left=rotate_right.get_path_to(toggle_spin)
-	action.focus_neighbor_top=action.get_path_to(back_button)
-	action.focus_neighbor_bottom=action.get_path_to(rotate_right)
 	action.focus_neighbor_right=action.get_path_to(action)
-	rotate_right.focus_neighbor_top=rotate_right.get_path_to(back_button)
-	rotate_left.focus_neighbor_top=rotate_left.get_path_to(back_button)
-	toggle_spin.focus_neighbor_top=toggle_spin.get_path_to(back_button)
-	for b in [rotate_left,toggle_spin,rotate_right]:
-		b.focus_neighbor_bottom=b.get_path_to(b)
+	upgrade_action.focus_neighbor_right=upgrade_action.get_path_to(upgrade_action)
 
 func _build_world() -> void:
 	scene=Node3D.new()
@@ -280,7 +274,7 @@ func _select(index: int) -> void:
 	var changed:=index!=selected_index or not is_instance_valid(display_model)
 	selected_index=index
 	if changed:
-		rotation_base=0.0;rotation_time=0.0
+		orbit_yaw=0.0;orbit_pitch=0.16
 		_show_model(entries[index])
 		notice.text=""
 	_refresh()
@@ -323,7 +317,7 @@ func _show_model(item: Dictionary) -> void:
 		product.position-=center*factor
 		# Suit feet sit on the display; weapons hover at center as a holographic display.
 		display_model.position.y=0.0 if item.kind=="suit" else 0.16
-	turntable.rotation.y=rotation_base
+	_apply_orbit()
 
 func _refresh() -> void:
 	for i in entries.size():
@@ -345,6 +339,7 @@ func _refresh() -> void:
 	ownership.text="EQUIPADO" if equipped else ("EN INVENTARIO" if owned else "DISPONIBLE")
 	if item.kind=="weapon":
 		var level: int=Profile.weapons.get(item.id,1)
+		displayed_level=level
 		var w:=RKRules.weapon_stats(item.id,level)
 		# Display only abstract in-game statistics, not real firearm specifications.
 		description.text="Equipo ficticio de exterminio. "+("Ataque de proximidad." if w.type=="melee" else ("Ataque de dispersión." if w.type=="spread" else "Ataque a distancia."))
@@ -355,17 +350,35 @@ func _refresh() -> void:
 	price_label.text="ADQUIRIDO" if owned else "%d MONEDAS" % item_data.price
 	action.text="EQUIPADO" if equipped else ("EQUIPAR" if owned else "COMPRAR · %d" % item_data.price)
 	action.disabled=equipped or (not owned and Profile.coins<item_data.price) or Profile.write_blocked
+	upgrade_action.visible=item.kind=="weapon" and owned
+	var upgrade_cost:=0
+	if upgrade_action.visible:
+		upgrade_cost=RKRules.upgrade_price(item.id,displayed_level)
+		var maxed:=displayed_level>=RKRules.MAX_WEAPON_LEVEL
+		upgrade_action.text="NIVEL MÁXIMO" if maxed else "MEJORAR · %d" % upgrade_cost
+		upgrade_action.disabled=maxed or Profile.coins<upgrade_cost or Profile.write_blocked
+	else:
+		upgrade_action.disabled=true
 	if Profile.write_blocked:
 		notice.text="Guardado local no disponible."
 	elif not owned and Profile.coins<item_data.price:
 		notice.text="Te faltan %d monedas." % (item_data.price-Profile.coins)
+	elif upgrade_action.visible and displayed_level<RKRules.MAX_WEAPON_LEVEL and Profile.coins<upgrade_cost:
+		notice.text="Te faltan %d monedas para mejorar." % (upgrade_cost-Profile.coins)
 	elif not Profile.save_error.is_empty():
 		notice.text=Profile.save_error
 	else:
 		notice.text=""
-	rotate_left.focus_neighbor_left=rotate_left.get_path_to(cards[selected_index])
-	action.focus_neighbor_left=action.get_path_to(rotate_right)
-	rotate_right.focus_neighbor_right=rotate_right.get_path_to(back_button if action.disabled else action)
+	var destination: Button=action if not action.disabled else (upgrade_action if not upgrade_action.disabled else back_button)
+	for b in cards:
+		b.focus_neighbor_right=b.get_path_to(destination)
+	armory_button.focus_neighbor_right=armory_button.get_path_to(destination)
+	action.focus_neighbor_left=action.get_path_to(cards[selected_index])
+	action.focus_neighbor_top=action.get_path_to(back_button)
+	action.focus_neighbor_bottom=action.get_path_to(upgrade_action if not upgrade_action.disabled else action)
+	upgrade_action.focus_neighbor_left=upgrade_action.get_path_to(cards[selected_index])
+	upgrade_action.focus_neighbor_top=upgrade_action.get_path_to(action if not action.disabled else back_button)
+	upgrade_action.focus_neighbor_bottom=upgrade_action.get_path_to(upgrade_action)
 
 func _buy_or_equip() -> void:
 	if selection_locked or action.disabled:
@@ -386,15 +399,96 @@ func _buy_or_equip() -> void:
 		cards[selected_index].grab_focus()
 	selection_locked=false
 
-func _turn(amount: float) -> void:
-	rotating=false
-	rotation_base=turntable.rotation.y+amount
-	rotation_time=0.0
-	toggle_spin.text="GIRAR AUTO"
+func _upgrade_weapon() -> void:
+	if selection_locked or upgrade_action.disabled or not upgrade_action.visible:
+		return
+	var item:=entries[selected_index]
+	if item.kind!="weapon" or not _owned(item):
+		return
+	selection_locked=true
+	var old_level:=displayed_level
+	var improved: bool=Profile.upgrade_weapon(item.id,old_level)
+	_refresh()
+	if improved:
+		notice.text="Mejorado al nivel %d. Guardado en tu perfil." % displayed_level
+	# A second intentional press can buy the next level, at its new exact
+	# price. Focus moves away on max level or insufficient balance.
+	if upgrade_action.disabled:
+		cards[selected_index].grab_focus()
+	selection_locked=false
+
+func _apply_orbit() -> void:
+	if not is_instance_valid(turntable) or not is_instance_valid(camera):
+		return
+	turntable.rotation.y=orbit_yaw
+	var target:=Vector3(0,-0.15,0)
+	camera.position=target+Vector3(0,sin(orbit_pitch)*6.0,cos(orbit_pitch)*6.0)
+	camera.look_at(target)
+
+func _orbit_delta(relative: Vector2) -> void:
+	var dimensions:=preview_container.size
+	orbit_yaw=wrapf(orbit_yaw-relative.x/maxf(dimensions.x,1.0)*TAU, -PI, PI)
+	orbit_pitch=clampf(orbit_pitch+relative.y/maxf(dimensions.y,1.0)*1.7,-0.16,0.56)
+	_apply_orbit()
+
+func _clear_orbit_input() -> void:
+	orbit_touch=-1
+	orbit_mouse=false
+	orbit_stick=Vector2.ZERO
+	stick_device=-1
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(preview_container) or not is_visible_in_tree():
+		return
+	var handled:=false
+	if event is InputEventScreenTouch:
+		if event.pressed and not event.canceled and orbit_touch==-1 and preview_container.get_global_rect().has_point(event.position):
+			orbit_touch=event.index
+			handled=true
+		elif event.index==orbit_touch and (not event.pressed or event.canceled):
+			orbit_touch=-1
+			handled=true
+	elif event is InputEventScreenDrag and event.index==orbit_touch:
+		_orbit_delta(event.relative)
+		handled=true
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		var inside:=preview_container.get_global_rect().has_point(event.position)
+		if event.device==InputEvent.DEVICE_ID_EMULATION:
+			# Touch has its own index/drag path. Never turn twice from mouse emulation.
+			handled=inside or orbit_touch!=-1
+		elif event.pressed and inside and orbit_touch==-1:
+			orbit_mouse=true
+			handled=true
+		elif not event.pressed and orbit_mouse:
+			orbit_mouse=false
+			handled=true
+	elif event is InputEventMouseMotion:
+		if event.device==InputEvent.DEVICE_ID_EMULATION:
+			handled=orbit_touch!=-1 or preview_container.get_global_rect().has_point(event.position)
+		elif orbit_mouse:
+			_orbit_delta(event.relative)
+			handled=true
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]:
+		var value: float=event.axis_value if absf(event.axis_value)>=0.21 else 0.0
+		stick_device=event.device
+		if event.axis==JOY_AXIS_RIGHT_X:
+			orbit_stick.x=value
+		else:
+			orbit_stick.y=value
+		handled=true
+	if handled:
+		get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_EXIT_TREE]:
+		_clear_orbit_input()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(turntable) or not is_visible_in_tree():
 		return
-	if rotating:
-		rotation_time+=delta*0.55
-	turntable.rotation.y=lerp_angle(turntable.rotation.y,rotation_base+rotation_time,minf(1.0,delta*10))
+	if orbit_touch!=-1 or orbit_mouse:
+		return
+	if orbit_stick.length_squared()>0.0:
+		orbit_yaw=wrapf(orbit_yaw-orbit_stick.x*delta*2.4,-PI,PI)
+		orbit_pitch=clampf(orbit_pitch+orbit_stick.y*delta*1.2,-0.16,0.56)
+		_apply_orbit()

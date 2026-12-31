@@ -51,7 +51,7 @@ jobs:
           XDG_DATA_HOME="$qa/move-fire" timeout -k 10s 180s godot --headless --path . res://tests/move_fire.tscn 2>&1 | tee logs/move-fire.log
           grep -Fx 'RK MOVE FIRE: 21/21' logs/move-fire.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
-          grep -Fx 'RK CATALOG CHECKS 35/35' logs/shop-catalog.log
+          grep -Fx 'RK CATALOG CHECKS 52/52' logs/shop-catalog.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/economy" timeout -k 10s 180s godot --headless --path . res://tests/economy.tscn 2>&1 | tee logs/economy.log
           grep -Fx 'RK ECONOMY CHECKS 95/95' logs/economy.log
           for mode in playing paused result; do
