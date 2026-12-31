@@ -1,6 +1,7 @@
 class_name RKTrapKit
 extends Node3D
-# Mission inventory of traps: charges, selection, placement preview and limit.
+# Mission bag of traps: a shared number of units that can be placed, picked up
+# again and swapped for another unlocked type. Picking one up rearms it.
 
 signal changed
 signal notice(text: String)
@@ -8,17 +9,16 @@ signal notice(text: String)
 var stage: RKHouse
 var player: RKPlayer
 var owned: Array = []
-var charges: Dictionary = {}
+var capacity := RKRules.TRAP_SLOTS_START
 var selected := "snap"
 var marker: MeshInstance3D
 
-func setup(house: RKHouse, who: RKPlayer, traps: Array, equipped: String) -> void:
+func setup(house: RKHouse, who: RKPlayer, traps: Array, equipped: String, slots: int) -> void:
 	stage = house
 	player = who
 	owned = traps.duplicate()
 	selected = equipped if equipped in owned else "snap"
-	for id in owned:
-		charges[id] = RKRules.TRAPS[id].charges
+	capacity = slots
 	marker = MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.26
@@ -28,15 +28,39 @@ func setup(house: RKHouse, who: RKPlayer, traps: Array, equipped: String) -> voi
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 
-func active_count() -> int:
-	var count := 0
-	for trap in get_tree().get_nodes_in_group("traps"):
-		if trap.get_parent() == self and not trap.spent:
-			count += 1
-	return count
+# Every trap on the floor counts, sprung or not, until it is picked up.
+func placed() -> Array[RKTrap]:
+	var list: Array[RKTrap] = []
+	for child in get_children():
+		if child is RKTrap and not child.is_queued_for_deletion():
+			list.append(child)
+	return list
+
+func in_bag() -> int:
+	return capacity - placed().size()
 
 func summary() -> String:
-	return "%s ×%d\nColocadas %d/%d" % [RKRules.TRAPS[selected].name, charges[selected], active_count(), RKRules.MAX_ACTIVE_TRAPS]
+	return "%s\nTrampas en la mochila %d/%d" % [RKRules.TRAPS[selected].name, in_bag(), capacity]
+
+# The placed trap being pointed at, or the one right at the player's feet.
+func focused_trap() -> RKTrap:
+	var aim := target_point()
+	var best: RKTrap = null
+	var best_distance := 0.65
+	for trap in placed():
+		var flat := trap.global_position - aim
+		flat.y = 0.0
+		var feet := trap.global_position - player.global_position
+		feet.y = 0.0
+		var distance := minf(flat.length(), feet.length())
+		if distance < best_distance and reachable(trap.global_position):
+			best = trap
+			best_distance = distance
+	return best
+
+func reachable(point: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0,0.5,0), point + Vector3(0,0.2,0), 1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 # Where the player looks on the floor, or a step ahead when looking elsewhere.
 func target_point() -> Vector3:
@@ -54,24 +78,32 @@ func target_point() -> Vector3:
 	return point
 
 func can_place_at(point: Vector3) -> bool:
-	if not stage.clear_at(point, 0.24):
+	if not stage.clear_at(point, 0.24) or not reachable(point):
 		return false
-	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0,0.5,0), point + Vector3(0,0.2,0), 1)
-	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-		return false
-	for trap in get_tree().get_nodes_in_group("traps"):
-		if trap.get_parent() == self and trap.global_position.distance_to(point) < 0.7:
+	for trap in placed():
+		if trap.global_position.distance_to(point) < 0.7:
 			return false
+	return true
+
+# The single trap button: picks up the trap pointed at, otherwise places one.
+func use() -> bool:
+	if not can_process() or not player.enabled:
+		return false
+	var trap := focused_trap()
+	return pick_up(trap) if trap != null else place()
+
+func pick_up(trap: RKTrap) -> bool:
+	remove_child(trap)
+	trap.queue_free()
+	notice.emit("%s retirada" % RKRules.TRAPS[trap.kind].name)
+	changed.emit()
 	return true
 
 func place() -> bool:
 	if not can_process() or not player.enabled:
 		return false
-	if charges[selected] <= 0:
-		notice.emit("Sin cargas de %s" % RKRules.TRAPS[selected].name)
-		return false
-	if active_count() >= RKRules.MAX_ACTIVE_TRAPS:
-		notice.emit("Máximo %d trampas colocadas" % RKRules.MAX_ACTIVE_TRAPS)
+	if in_bag() <= 0:
+		notice.emit("Mochila vacía: retira una trampa o compra más en la tienda")
 		return false
 	var point := target_point()
 	if not can_place_at(point):
@@ -84,7 +116,6 @@ func place() -> bool:
 	trap.setup(selected)
 	trap.state_changed.connect(func(): changed.emit())
 	trap.play_sound("place")
-	charges[selected] -= 1
 	notice.emit("%s colocada" % RKRules.TRAPS[selected].name)
 	changed.emit()
 	return true
@@ -100,11 +131,17 @@ func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(player) or not player.enabled:
 		marker.hide()
 		return
-	# Preview ring only while looking down: green fits, red does not.
+	# Yellow: this trap can be picked up. Green or red: room to place one.
+	var trap := focused_trap()
 	var looking_down := (-player.camera.global_basis.z).y < -0.35
-	marker.visible = looking_down and charges[selected] > 0
-	if marker.visible:
+	marker.visible = trap != null or (looking_down and in_bag() > 0)
+	if not marker.visible:
+		return
+	var color := Color(0.96,0.76,0.28)
+	if trap != null:
+		marker.global_position = trap.global_position + Vector3(0,0.03,0)
+	else:
 		var point := target_point()
 		marker.global_position = point + Vector3(0,0.02,0)
-		var ok := can_place_at(point) and active_count() < RKRules.MAX_ACTIVE_TRAPS
-		marker.material_override = RKVisuals.material(Color(0.35,0.85,0.45) if ok else Color(0.90,0.25,0.20),0.8,0.8)
+		color = Color(0.35,0.85,0.45) if can_place_at(point) else Color(0.90,0.25,0.20)
+	marker.material_override = RKVisuals.material(color,0.8,0.8)

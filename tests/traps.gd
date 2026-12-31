@@ -98,7 +98,7 @@ func run() -> void:
 
 	await start()
 	var t := place("snap")
-	check(t != null and game.trap_kit.charges.snap == 4 and t.hammer != null, "snap placed, one charge used")
+	check(t != null and game.trap_kit.in_bag() == 2 and t.hammer != null, "snap placed, one trap leaves the bag")
 	var r := rat("common", Vector3(t.position.x, 0, t.position.z))
 	await ticks()
 	check(r == null or not is_instance_valid(r) or r.dead, "snap kills common rat")
@@ -162,9 +162,16 @@ func run() -> void:
 		await ticks()
 		game.trap_kit.selected = "snap"
 		game.trap_kit.place()
-	check(game.trap_kit.active_count() == 3 and game.trap_kit.charges.snap == 2, "limit of three traps, no charge lost")
+	check(game.trap_kit.placed().size() == 3 and game.trap_kit.in_bag() == 0, "three traps to start, no fourth")
+	game.player.rotation.y = -1.35
+	await ticks()
+	var aimed: RKTrap = game.trap_kit.focused_trap()
+	check(aimed != null and game.trap_control == null, "pointing at a placed trap selects it")
+	check(game.trap_kit.use() and game.trap_kit.in_bag() == 1, "same button picks it up")
+	game.trap_kit.selected = "glue"
+	check(game.trap_kit.use() and game.trap_kit.in_bag() == 0 and game.trap_kit.placed()[-1].kind == "glue", "swap for another type")
 	game.pause_match()
-	check(not game.trap_kit.place(), "cannot place while paused")
+	check(not game.trap_kit.use(), "cannot use traps while paused")
 	game.resume_match()
 	await ticks()
 	game.trap_kit.selected = "snap"
@@ -172,11 +179,36 @@ func run() -> void:
 	check(game.trap_kit.selected == "glue", "cycle selects the next owned trap")
 
 	await start()
-	check(game.trap_kit.charges.snap == 5 and game.trap_kit.active_count() == 0, "new mission refills and clears")
-	game.player.position = Vector3(0, 0.05, 6.6)
-	game.player.rotation.y = 0
-	game.trap_kit.charges.snap = 0
-	check(not game.trap_kit.place(), "no charges, no trap")
+	check(game.trap_kit.in_bag() == 3 and game.trap_kit.placed().is_empty(), "new mission starts with a full bag")
+	t = place("snap")
+	rat("common", t.position)
+	await ticks(150)
+	check(is_instance_valid(t) and t.spent and game.trap_kit.in_bag() == 2, "sprung trap stays on the floor")
+	check(game.trap_kit.use() and game.trap_kit.in_bag() == 3, "picking it up returns it to the bag")
+	await ticks()
+	t = place("snap")
+	check(t != null and not t.spent, "placed again it is armed")
+
+	# Extra traps: exact rising prices, limit and persistence.
+	Profile.coins = 100
+	var spent: Array = []
+	while Profile.trap_slots < RKRules.TRAP_SLOTS_MAX:
+		var before := Profile.coins
+		if not Profile.buy_trap_slot():
+			break
+		spent.append(int(before - Profile.coins))
+	check(spent == [5, 10, 10, 10, 15, 20, 25] and Profile.trap_slots == 10, "extra trap prices rise up to the limit")
+	check(not Profile.buy_trap_slot() and Profile.coins == 5, "no purchase past the limit")
+	Profile.trap_slots = 3
+	Profile.load_profile()
+	check(Profile.trap_slots == 10, "bought traps persist")
+	Profile.trap_slots = 3
+	Profile.coins = 4
+	check(not Profile.buy_trap_slot() and Profile.trap_slots == 3, "one coin short buys nothing")
+	Profile.coins = 50
+	check(Profile.buy_trap_slot(3) and not Profile.buy_trap_slot(3) and Profile.coins == 45, "a repeated press buys once")
+	await start()
+	check(game.trap_kit.capacity == 4 and game.trap_kit.in_bag() == 4, "bought trap is carried into the house")
 
 	# A rat walking free is drawn to the bait and caught.
 	await start()
@@ -201,7 +233,7 @@ func run() -> void:
 	key.pressed = false
 	Input.parse_input_event(key)
 	await ticks()
-	check(game.trap_kit.active_count() == 1, "keyboard G places")
+	check(game.trap_kit.placed().size() == 1, "keyboard G places")
 	game.player.rotation.y += 1.6
 	for pressed in [true, false]:
 		var pad := InputEventJoypadButton.new()
@@ -209,7 +241,7 @@ func run() -> void:
 		pad.pressed = pressed
 		Input.parse_input_event(pad)
 		await ticks()
-	check(game.trap_kit.active_count() == 2, "pad LB places")
+	check(game.trap_kit.placed().size() == 2, "pad LB places")
 	Profile.touch = true
 	await start()
 	game.trap_kit.selected = "snap"
@@ -219,7 +251,7 @@ func run() -> void:
 	touch.pressed = true
 	get_viewport().push_input(touch, true)
 	await ticks()
-	check(game.trap_kit.active_count() == 1 and game.player.look_touch == -1 and not game.player.touch_fire, "touch button places once without attacking")
+	check(game.trap_kit.placed().size() == 1 and game.player.look_touch == -1 and not game.player.touch_fire, "touch button places once without attacking")
 
 	print("RK traps: %d/%d passed" % [checks - failures, checks])
 	get_tree().quit(1 if failures else 0)

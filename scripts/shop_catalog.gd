@@ -59,6 +59,7 @@ func open(owner: Node, previous_id: String = "") -> void:
 		entries.append({"id":id,"kind":"suit"})
 	for id in RKRules.TRAP_ORDER:
 		entries.append({"id":id,"kind":"trap"})
+	entries.append({"id":"slot","kind":"slot"})
 	for i in entries.size():
 		if entries[i].id==previous_id:
 			selected_index=i
@@ -264,16 +265,22 @@ func _build_world() -> void:
 	camera.current=true
 
 func _entry_data(item: Dictionary) -> Dictionary:
+	if item.kind=="slot":
+		return {"name":"Trampa adicional","price":RKRules.trap_slot_price(Profile.trap_slots),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
 	if item.kind=="trap":
 		return RKRules.TRAPS[item.id]
 	return RKRules.WEAPONS[item.id] if item.kind=="weapon" else RKRules.SUITS[item.id]
 
 func _owned(item: Dictionary) -> bool:
+	if item.kind=="slot":
+		return Profile.trap_slots>=RKRules.TRAP_SLOTS_MAX
 	if item.kind=="trap":
 		return item.id in Profile.traps
 	return Profile.weapons.has(item.id) if item.kind=="weapon" else item.id in Profile.suits
 
 func _equipped(item: Dictionary) -> bool:
+	if item.kind=="slot":
+		return false
 	if item.kind=="trap":
 		return Profile.equipped_trap==item.id
 	return (Profile.equipped_weapon if item.kind=="weapon" else Profile.equipped_suit)==item.id
@@ -285,7 +292,7 @@ func _select(index: int) -> void:
 	selected_index=index
 	if changed:
 		# Flat traps need a higher starting view than weapons and suits.
-		orbit_yaw=0.0;orbit_pitch=0.50 if entries[index].kind=="trap" else 0.16
+		orbit_yaw=0.0;orbit_pitch=0.50 if entries[index].kind in ["trap","slot"] else 0.16
 		_show_model(entries[index])
 		notice.text=""
 	_refresh()
@@ -301,8 +308,8 @@ func _show_model(item: Dictionary) -> void:
 	if item.kind=="weapon":
 		product=RKVisuals.weapon(display_model,item.id)
 		product.rotation.y=PI/2
-	elif item.kind=="trap":
-		var trap_scene:=RKVisuals.character_scene("res://assets/traps/trap_%s.glb" % item.id)
+	elif item.kind in ["trap","slot"]:
+		var trap_scene:=RKVisuals.character_scene("res://assets/traps/trap_%s.glb" % ("snap" if item.kind=="slot" else item.id))
 		if trap_scene==null:
 			return
 		product=trap_scene.instantiate() as Node3D
@@ -344,6 +351,8 @@ func _refresh() -> void:
 	for i in entries.size():
 		var x:=entries[i];var data:=_entry_data(x)
 		var indicator: String="EQUIPADO" if _equipped(x) else ("EN INVENTARIO" if _owned(x) else "%d MONEDAS" % data.price)
+		if x.kind=="slot":
+			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · LLEVAS %d" % [data.price,Profile.trap_slots]
 		cards[i].text="%s\n%s%s" % [data.name,(">  " if i==selected_index else ""),indicator]
 		var frame:=StyleBoxFlat.new()
 		frame.bg_color=Color(0.19,0.22,0.17) if i==selected_index else Color(0.095,0.145,0.15)
@@ -355,7 +364,7 @@ func _refresh() -> void:
 	var item:=entries[selected_index];var item_data:=_entry_data(item)
 	var owned:=_owned(item);var equipped:=_equipped(item)
 	balance.text="%s MONEDAS" % RKRules.money(Profile.coins)
-	code.text=("%02d / " % (selected_index+1))+("ARMA RK" if item.kind=="weapon" else ("TRAMPA RK" if item.kind=="trap" else "VESTUARIO RK"))
+	code.text=("%02d / " % (selected_index+1))+("ARMA RK" if item.kind=="weapon" else ("TRAMPA RK" if item.kind in ["trap","slot"] else "VESTUARIO RK"))
 	title.text=item_data.name
 	ownership.text="EQUIPADO" if equipped else ("EN INVENTARIO" if owned else "DISPONIBLE")
 	if item.kind=="weapon":
@@ -367,13 +376,21 @@ func _refresh() -> void:
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
 	elif item.kind=="trap":
 		description.text=item_data.description
-		stats.text="CARGAS POR MISIÓN    %d\nMÁXIMO COLOCADAS    %d" % [item_data.charges,RKRules.MAX_ACTIVE_TRAPS]
+		stats.text="LLEVAS    %d TRAMPAS" % Profile.trap_slots
+	elif item.kind=="slot":
+		description.text=item_data.description
+		stats.text="LLEVAS    %d\nLÍMITE    %d" % [Profile.trap_slots,RKRules.TRAP_SLOTS_MAX]
 	else:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
 	price_label.text="ADQUIRIDO" if owned else "%d MONEDAS" % item_data.price
 	action.text="EQUIPADO" if equipped else ("EQUIPAR" if owned else "COMPRAR · %d" % item_data.price)
 	action.disabled=equipped or (not owned and Profile.coins<item_data.price) or Profile.write_blocked
+	if item.kind=="slot":
+		ownership.text="LÍMITE ALCANZADO" if owned else "DISPONIBLE"
+		price_label.text="MÁXIMO" if owned else "%d MONEDAS" % item_data.price
+		action.text="MÁXIMO" if owned else "COMPRAR · %d" % item_data.price
+		action.disabled=owned or Profile.coins<item_data.price or Profile.write_blocked
 	upgrade_action.visible=item.kind=="weapon" and owned
 	var upgrade_cost:=0
 	if upgrade_action.visible:
@@ -410,7 +427,9 @@ func _buy_or_equip() -> void:
 	selection_locked=true
 	var item:=entries[selected_index]
 	var result:=false
-	if item.kind=="trap":
+	if item.kind=="slot":
+		result=Profile.buy_trap_slot()
+	elif item.kind=="trap":
 		result=Profile.equip_trap(item.id) if _owned(item) else Profile.buy_trap(item.id)
 	elif item.kind=="weapon":
 		result=Profile.equip_weapon(item.id) if _owned(item) else Profile.buy_weapon(item.id)

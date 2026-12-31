@@ -51,14 +51,14 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 
 ## Trampas (RK-009)
 
-| Trampa | Precio | Por misión | Efecto |
-| --- | ---: | ---: | --- |
-| Cepo de resorte | gratis | 5 | Elimina ratas pequeñas; hiere y frena a las grandes |
-| Bandeja de pegamento | 90 | 3 | Inmoviliza hasta 3 ratas |
-| Jaula de captura | 260 | 2 | Retira una rata (no la tanque) |
-| Placa eléctrica | 520 | 1 | 6 descargas en área |
+| Trampa | Desbloqueo | Efecto |
+| --- | ---: | --- |
+| Cepo de resorte | gratis | Elimina ratones y ratas pequeñas; hiere y frena a las grandes |
+| Bandeja de pegamento | 90 | Inmoviliza hasta 3 ratas |
+| Jaula de captura | 260 | Retira una rata (no la tanque) |
+| Placa eléctrica | 520 | 6 descargas en área |
 
-Se compran una vez y las cargas vuelven en cada misión. Máximo 3 colocadas; el cebo atrae ratas cercanas. Las bajas pagan la recompensa base, sin multiplicadores propios. Precios y valores son provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
+Se llevan 3 trampas a la casa, de los tipos desbloqueados. El mismo botón coloca o retira; al retirarla vuelve armada a la mochila y se puede cambiar de tipo. Cada trampa adicional cuesta 5, 10, 10, 10, 15, 20 y 25 monedas (máximo 10). Las bajas pagan la recompensa base, sin multiplicadores propios. Valores provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
 
 ## La casa — balance de v0.1
 
@@ -84,7 +84,7 @@ Se compran una vez y las cargas vuelven en cada misión. Máximo 3 colocadas; el
 | Atacar | Clic izquierdo / F | RT / RB | Atacar |
 | Recargar | R | X | Recargar |
 | Correr | Shift | LT | — |
-| Colocar trampa | G | LB | Trampa |
+| Colocar o retirar trampa | G | LB | Trampa |
 | Cambiar trampa | Q | Back/Select | Cambiar |
 | Pausa | Esc | Start/B | Pausa |
 | Interactuar con puerta o interruptor cercano | E | Y | Botón contextual |

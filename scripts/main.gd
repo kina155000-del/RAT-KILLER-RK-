@@ -346,7 +346,7 @@ func show_armory() -> void:
 	label(list,"TRAMPAS · la elegida es la primera que colocas",18,MUTED)
 	for id in Profile.traps:
 		var t: Dictionary = RKRules.TRAPS[id]
-		var row := item_row(list,t.name,"%d por misión · %s" % [t.charges,t.description],trap_icon(id))
+		var row := item_row(list,t.name,t.description,trap_icon(id))
 		var equip := button(row,"EQUIPADA" if Profile.equipped_trap==id else "EQUIPAR",func(): Profile.equip_trap(id); show_armory())
 		equip.disabled = Profile.equipped_trap==id
 	button(list,"ABRIR TIENDA",show_shop)
@@ -423,8 +423,8 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interruptores · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interruptores · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interruptores · G coloca o retira trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interruptores · LB coloca o retira trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interruptor cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
@@ -454,10 +454,10 @@ func start_match() -> void:
 	player.weapon_changed.connect(update_hud)
 	trap_kit = RKTrapKit.new()
 	world.add_child(trap_kit)
-	trap_kit.setup(stage,player,Profile.traps,Profile.equipped_trap)
+	trap_kit.setup(stage,player,Profile.traps,Profile.equipped_trap,Profile.trap_slots)
 	trap_kit.changed.connect(update_hud)
 	trap_kit.notice.connect(func(text: String): status_line=text; status_time=2.0; update_hud())
-	player.trap_requested.connect(trap_kit.place)
+	player.trap_requested.connect(trap_kit.use)
 	player.trap_cycle_requested.connect(trap_kit.cycle)
 	settled=false
 	kills=0
@@ -579,7 +579,7 @@ func build_hud() -> void:
 		reload_button.focus_mode=Control.FOCUS_NONE
 		reload_control = reload_button
 		# Trap buttons sit above the reload button, clear of the look area centre.
-		var trap_button := button(r,"TRAMPA",func(): trap_kit.place())
+		var trap_button := button(r,"TRAMPA",func(): trap_kit.use())
 		var next_button := button(r,"CAMBIAR",func(): trap_kit.cycle())
 		var slot := 0
 		for b in [trap_button,next_button]:
@@ -620,7 +620,11 @@ func update_hud() -> void:
 	var ammo_text := "CUERPO A CUERPO" if player.stats.mag==0 else ("RECARGANDO" if player.reloading>0 else "%d / %d" % [player.ammo,player.stats.mag])
 	hud_weapon.text="%s  ·  Nv.%d\n%s" % [player.stats.name,Profile.weapons[player.weapon_id],ammo_text]
 	if is_instance_valid(trap_kit) and is_instance_valid(hud_trap):
-		hud_trap.text=trap_kit.summary()
+		var picking := trap_kit.focused_trap() != null
+		var key := "Toca RETIRAR" if touch_controls_enabled() else ("LB" if not Input.get_connected_joypads().is_empty() else "G")
+		hud_trap.text=trap_kit.summary()+("\n%s para retirar" % key if picking and not touch_controls_enabled() else "")
+		if is_instance_valid(trap_control):
+			trap_control.text="RETIRAR" if picking else "TRAMPA"
 
 func pause_match() -> void:
 	if state!="playing":
@@ -720,7 +724,7 @@ func _input(event: InputEvent) -> void:
 				player.reload_weapon()
 			elif is_instance_valid(trap_control) and trap_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = true
-				trap_kit.place()
+				trap_kit.use()
 			elif is_instance_valid(trap_next_control) and trap_next_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = true
 				trap_kit.cycle()

@@ -44,7 +44,7 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/doors.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/atmosphere.log; then exit 1; fi
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/traps.tscn 2>&1 | tee logs/traps.log
-          grep -Fx 'RK traps: 36/36 passed' logs/traps.log
+          grep -Fx 'RK traps: 47/47 passed' logs/traps.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/traps.log; then exit 1; fi
       - name: Regresión de controles, economía y cierre/reinicio
         shell: bash

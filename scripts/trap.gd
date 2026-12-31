@@ -12,7 +12,6 @@ var data: Dictionary
 var uses := 0
 var cooldown := 0.0
 var spent := false
-var expire := 0.0
 var scan := 0.0
 var flash := 0.0
 var clock := 0.0
@@ -54,12 +53,7 @@ func _physics_process(delta: float) -> void:
 	if lamp != null:
 		lamp.visible = not spent and cooldown <= 0.0
 	if spent:
-		expire -= delta
-		if expire <= 0.0:
-			remove_from_group("traps")
-			queue_free()
-			state_changed.emit()
-		return
+		return # Stays on the floor until the player picks it up.
 	scan -= delta
 	var bait_nearby := scan <= 0.0
 	if bait_nearby:
@@ -99,7 +93,7 @@ func trigger(targets: Array[RKRat]) -> void:
 			var rat := targets[0]
 			swing_hammer()
 			play_sound("snap")
-			finish(1.4)
+			finish()
 			rat.hold(data.hold)
 			rat.hit(data.damage)
 		"glue":
@@ -111,28 +105,27 @@ func trigger(targets: Array[RKRat]) -> void:
 			if bait != null:
 				bait.visible = false
 			if uses <= 0:
-				finish(data.hold)
+				finish()
 		"cage":
 			var rat := targets[0]
 			show_captive(rat.species)
 			close_door()
 			play_sound("cage")
-			finish(3.0)
+			finish()
 			rat.hit(rat.hp)
 		"shock":
 			flash = 0.45
 			cooldown = data.cooldown
 			play_sound("shock")
 			if uses <= 0:
-				finish(0.6)
+				finish()
 			for rat in targets:
 				rat.hold(data.hold)
 				rat.hit(data.damage)
 	state_changed.emit()
 
-func finish(linger: float) -> void:
+func finish() -> void:
 	spent = true
-	expire = linger
 
 func swing_hammer() -> void:
 	if hammer == null:

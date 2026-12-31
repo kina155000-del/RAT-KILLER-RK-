@@ -35,16 +35,19 @@ const UPGRADE_START_COST = 50
 const UPGRADE_WEAPON_PRICE_FACTOR = 0.20
 const UPGRADE_LEVEL_GROWTH = 1.65
 
-# Provisional balance. Traps are bought once; charges refill every mission.
+# Provisional balance. Each type is unlocked once. How many traps can be carried
+# (and therefore placed) is shared by all types and bought one at a time.
 # Kills made by traps pay the same base reward: traps never multiply coins.
 const TRAPS = {
-	"snap":{"name":"Cepo de resorte","description":"Elimina un ratón o una rata común, veloz o dorada. A las grandes las hiere y frena.","price":0,"charges":5,"radius":0.34,"lure":3.2,"damage":60,"hold":1.2,"uses":1,"cooldown":0.0},
-	"glue":{"name":"Bandeja de pegamento","description":"Inmoviliza hasta 3 ratas durante 8 s para rematarlas. La tanque se libera antes.","price":90,"charges":3,"radius":0.44,"lure":3.8,"damage":0,"hold":8.0,"uses":3,"cooldown":0.0},
-	"cage":{"name":"Jaula de captura","description":"Captura y retira una rata de cualquier especie, salvo la tanque.","price":260,"charges":2,"radius":0.40,"lure":4.5,"damage":0,"hold":0.0,"uses":1,"cooldown":0.0},
-	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"charges":1,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5}
+	"snap":{"name":"Cepo de resorte","description":"Elimina un ratón o una rata común, veloz o dorada. A las grandes las hiere y frena.","price":0,"radius":0.34,"lure":3.2,"damage":60,"hold":1.2,"uses":1,"cooldown":0.0},
+	"glue":{"name":"Bandeja de pegamento","description":"Inmoviliza hasta 3 ratas durante 8 s para rematarlas. La tanque se libera antes.","price":90,"radius":0.44,"lure":3.8,"damage":0,"hold":8.0,"uses":3,"cooldown":0.0},
+	"cage":{"name":"Jaula de captura","description":"Captura y retira una rata de cualquier especie, salvo la tanque.","price":260,"radius":0.40,"lure":4.5,"damage":0,"hold":0.0,"uses":1,"cooldown":0.0},
+	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5}
 }
 const TRAP_ORDER = ["snap", "glue", "cage", "shock"]
-const MAX_ACTIVE_TRAPS = 3
+const TRAP_SLOTS_START = 3
+const TRAP_SLOT_PRICES = [5, 10, 10, 10, 15, 20, 25] # Price of each extra trap, in order.
+const TRAP_SLOTS_MAX = TRAP_SLOTS_START + 7
 const SUITS = {
 	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
 	"reinforced":{"name":"Traje reforzado","price":900,"health":145,"color":Color(0.34,0.54,0.52)},
@@ -86,6 +89,11 @@ static func target(difficulty: int, mode: int) -> int:
 static func reward_for(id: String, multiplier_active: bool) -> float:
 	var base: float = SPECIES[id].reward
 	return base * GOLD_MULTIPLIER if multiplier_active and id != "gold" else base
+
+# Price of the next trap when already carrying "slots"; 0 once at the limit.
+static func trap_slot_price(slots: int) -> int:
+	var index := slots - TRAP_SLOTS_START
+	return TRAP_SLOT_PRICES[index] if index >= 0 and index < TRAP_SLOT_PRICES.size() else 0
 
 static func money(amount: float) -> String:
 	return ("%.1f" % amount).trim_suffix(".0").replace(".",",")
