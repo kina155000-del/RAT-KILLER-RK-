@@ -73,7 +73,7 @@ func make_soft_token(kind:int)->ArrayMesh:
 				# Narrow the meridians near the rounded top/bottom of the token.
 				var v:=planar*2.0
 				p.x=.5*pow(sin(a),3.0)*v
-				p.z=-(13.0*cos(a)-5.0*cos(2.0*a)-2.0*cos(3.0*a)-cos(4.0*a))*.031*v+.08*v
+				p.z=(13.0*cos(a)-5.0*cos(2.0*a)-2.0*cos(3.0*a)-cos(4.0*a))*.031*v-.08*v
 				p.y*=.72
 			2:
 				# Scallops read as a cartoon bubble/cloud icon.
