@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 # Builds all three Android APKs from one commit, with signature/manifest checks.
 set -euo pipefail
+# Godot 4.4.1 and its Android Gradle template require Java 17.
+# The CI image usually contains it, but verify rather than relying on PATH.
+if command -v javac >/dev/null 2>&1; then
+  java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+else
+  java_home=""
+fi
+if [[ -z "$java_home" ]] || ! "$java_home/bin/javac" -version 2>&1 | grep -Eq '^javac 17([.]|$)'; then
+  DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends openjdk-17-jdk-headless
+  java_home="/usr/lib/jvm/java-17-openjdk-amd64"
+fi
+export JAVA_HOME="$java_home"
+export PATH="$JAVA_HOME/bin:$PATH"
+java -version
+javac -version 2>&1 | grep -Eq '^javac 17([.]|$)'
 sdk="${ANDROID_HOME:-/usr/lib/android-sdk}"
 sdkmanager="$(find "$sdk" -type f -name sdkmanager -print -quit)"
 test -n "$sdkmanager"
@@ -8,8 +23,13 @@ export ANDROID_HOME="$sdk"
 export ANDROID_SDK_ROOT="$sdk"
 # Licenses can close the input pipe before yes exits; check SDK installation separately.
 yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null || true
-"$sdkmanager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
-java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+"$sdkmanager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
+test -x "$sdk/platform-tools/adb"
+test -x "$sdk/build-tools/34.0.0/apksigner"
+test -s "$sdk/platforms/android-34/android.jar"
+template_dir="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+test -s "$template_dir/android_release.apk"
+test -s "$template_dir/android_source.zip"
 mkdir -p "$HOME/.config/godot"
 cat > "$HOME/.config/godot/editor_settings-4.tres" <<SETTINGS
 [gd_resource type="EditorSettings" format=3]
@@ -82,6 +102,9 @@ verify_apk() {
   grep -F "versionCode='$GITHUB_RUN_NUMBER'" "logs/$name-badging.log"
   grep -F 'armeabi-v7a' "logs/$name-badging.log"
   grep -F 'arm64-v8a' "logs/$name-badging.log"
+  if [[ "$tv" == no ]]; then
+    grep -F 'x86_64' "logs/$name-badging.log"
+  fi
   if [[ "$tv" == yes ]]; then
     grep -F 'leanback-launchable-activity:' "logs/$name-badging.log"
     grep -F "uses-feature-not-required: name='android.hardware.touchscreen'" "logs/$name-badging.log"
