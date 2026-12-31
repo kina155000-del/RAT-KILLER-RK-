@@ -121,5 +121,25 @@ func run() -> void:
 	check(not p.touch_fire and game.attack_touch==-1,"pause clears all held action input")
 	game.resume_match();await ticks()
 	check(is_instance_valid(game.hud_ui) and game.hud_ui!=h and not game.hud_ui.attack.held,"rebuilt HUD no stuck visual or action")
+	var new_hud: RKGameHUD=game.hud_ui
+	check(new_hud.weapon_rect.position.y<screen.size.y*.34 and new_hud.attack.get_global_rect().position.y>screen.size.y*.72,"mobile ammo above, attack under thumb")
+	check(not new_hud.weapon_rect.intersects(new_hud.trap_rect) and not new_hud.weapon_rect.intersects(new_hud.attack.get_global_rect()),"redistributed ammo and trap never obstruct action buttons")
+	check(is_instance_valid(RKCoin.TEXTURE) and RKCoin.TEXTURE.get_size()==Vector2(80,80),"one rat coin source texture")
+	game.finish_match(false,"HUD QA")
+	await ticks()
+	check(game.screen.find_children("RatCoin","TextureRect",true,false).size()>=3,"result reward, saved wallet and header coins")
+	game.build_lobby();game.show_lobby();await ticks()
+	check(game.screen.find_children("RatCoin","TextureRect",true,false).size()>=1,"lobby wallet displays rat coin")
+	Profile.coins=0.5
+	game.show_shop();await ticks()
+	var catalog: Node=game.screen.get_node("ShopCatalog")
+	check(catalog.balance.text.contains(RKRules.money(Profile.coins)) and catalog.balance.get_parent().has_node("RatCoin"),"shop fractional wallet with shared rat coin")
+	check(catalog.upgrade_action.icon==RKCoin.TEXTURE and catalog.notice_coin.visible,"upgrade cost and insufficient funds show rat coin")
+	for idx in range(catalog.entries.size()):
+		catalog._select(idx);await ticks(1)
+		if not catalog._owned(catalog.entries[idx]):
+			check(catalog.cards[idx].icon==RKCoin.TEXTURE and catalog.action.icon==RKCoin.TEXTURE and catalog.price_coin.visible,"unowned product cost uses rat coin: "+catalog.entries[idx].id)
+	game.show_stats();await ticks()
+	check(game.screen.find_children("RatCoin","TextureRect",true,false).size()>=2,"stats wallet and reward list use currency art")
 	print("RK HUD CHECKS ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)

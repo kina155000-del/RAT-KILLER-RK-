@@ -35,6 +35,8 @@ var price_label: Label
 var stats: Label
 var balance: Label
 var notice: Label
+var price_coin: TextureRect
+var notice_coin: TextureRect
 var action: Button
 var upgrade_action: Button
 var displayed_level: int=1
@@ -117,6 +119,7 @@ func _build() -> void:
 	items_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if balance==null:
 		balance=text(top,"",20,GOLD)
+		RKCoin.wrap(balance,28)
 		balance.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	back_button=btn(top,"VOLVER",func(): game.show_lobby())
 	back_button.custom_minimum_size.x=132
@@ -204,7 +207,9 @@ func _build() -> void:
 	stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	notice=text(detail,"",14,MUTED)
 	notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	notice_coin=RKCoin.wrap(notice,20)
 	price_label=text(details_shell,"",22,GOLD)
+	price_coin=RKCoin.wrap(price_label,28)
 	action=btn(details_shell,"COMPRAR",_buy_or_equip,true)
 	upgrade_action=btn(details_shell,"MEJORAR",_upgrade_weapon,true)
 	upgrade_action.name="UpgradeWeapon"
@@ -344,6 +349,7 @@ func _refresh() -> void:
 	for i in entries.size():
 		var x:=entries[i];var data:=_entry_data(x)
 		var indicator: String="EQUIPADO" if _equipped(x) else ("EN INVENTARIO" if _owned(x) else "%d MONEDAS" % data.price)
+		RKCoin.mark_button(cards[i],not _owned(x))
 		cards[i].text="%s\n%s%s" % [data.name,(">  " if i==selected_index else ""),indicator]
 		var frame:=StyleBoxFlat.new()
 		frame.bg_color=Color(0.19,0.22,0.17) if i==selected_index else Color(0.095,0.145,0.15)
@@ -372,6 +378,8 @@ func _refresh() -> void:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
 	price_label.text="ADQUIRIDO" if owned else "%d MONEDAS" % item_data.price
+	price_coin.visible=not owned
+	RKCoin.mark_button(action,not owned)
 	action.text="EQUIPADO" if equipped else ("EQUIPAR" if owned else "COMPRAR · %d" % item_data.price)
 	action.disabled=equipped or (not owned and Profile.coins<item_data.price) or Profile.write_blocked
 	upgrade_action.visible=item.kind=="weapon" and owned
@@ -380,6 +388,7 @@ func _refresh() -> void:
 		upgrade_cost=RKRules.upgrade_price(item.id,displayed_level)
 		var maxed:=displayed_level>=RKRules.MAX_WEAPON_LEVEL
 		upgrade_action.text="NIVEL MÁXIMO" if maxed else "MEJORAR · %d" % upgrade_cost
+		RKCoin.mark_button(upgrade_action,not maxed)
 		upgrade_action.disabled=maxed or Profile.coins<upgrade_cost or Profile.write_blocked
 	else:
 		upgrade_action.disabled=true
@@ -393,6 +402,7 @@ func _refresh() -> void:
 		notice.text=Profile.save_error
 	else:
 		notice.text=""
+	notice_coin.visible=notice.text.begins_with("Te faltan ")
 	var destination: Button=action if not action.disabled else (upgrade_action if not upgrade_action.disabled else back_button)
 	for b in cards:
 		b.focus_neighbor_right=b.get_path_to(destination)

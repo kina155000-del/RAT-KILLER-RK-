@@ -169,6 +169,11 @@ func label(parent: Node,content: String,size: int=19,color: Color=Color(0.95,0.9
 	parent.add_child(l)
 	return l
 
+func coin_label(parent: Node,content: String,size: int=19,color: Color=GOLD) -> Label:
+	var l:=label(parent,content,size,color)
+	RKCoin.wrap(l,roundi(size*1.15))
+	return l
+
 func button(parent: Node,content: String,action: Callable,primary: bool=false) -> Button:
 	var b := Button.new()
 	b.text = content
@@ -213,7 +218,7 @@ func header(parent: Control) -> void:
 	label(names,"RAT KILLER",25)
 	label(names,"División de exterminio · v0.1",14,MUTED)
 	var wallet := vbox(row,0)
-	var c := label(wallet,"%s MONEDAS" % RKRules.money(Profile.coins),23,GOLD)
+	var c := coin_label(wallet,"%s MONEDAS" % RKRules.money(Profile.coins),23,GOLD)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stat := label(wallet,"%s bajas totales" % Profile.total_kills,14,MUTED)
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -343,6 +348,7 @@ func show_armory() -> void:
 		equip.disabled = Profile.equipped_weapon==id
 		var price := RKRules.upgrade_price(id,level)
 		var upgrade := button(row,"MÁXIMO" if level>=RKRules.MAX_WEAPON_LEVEL else "MEJORAR · %d" % price,func(): Profile.upgrade_weapon(id,level); show_armory(),true)
+		RKCoin.mark_button(upgrade,level<RKRules.MAX_WEAPON_LEVEL)
 		upgrade.disabled = level>=RKRules.MAX_WEAPON_LEVEL or Profile.coins<price
 	label(list,"TRAMPAS · la elegida es la primera que colocas",18,MUTED)
 	for id in Profile.traps:
@@ -368,7 +374,7 @@ func item_row(parent: Node,title_text: String,description: String,icon: Texture2
 		picture.texture = icon
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size = Vector2(104,104)
+		picture.custom_minimum_size = Vector2(34,34) if icon==RKCoin.TEXTURE else Vector2(104,104)
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
 	var holder := vbox(row,3)
@@ -397,9 +403,9 @@ func show_shop() -> void:
 func show_stats() -> void:
 	var list := page("ESTADÍSTICAS","Tu historial local de exterminador.")
 	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
-		var row := item_row(list,pair[0],str(pair[1]))
+		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
-	label(list,"Recompensa base: Común 1 · Veloz 5 · Mutante 30 · Radiactiva 50 · Tanque 75 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coin_label(list,"Recompensa base: Común 1 · Veloz 5 · Mutante 30 · Radiactiva 50 · Tanque 75 · Dorada 500",16,GOLD).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"VOLVER AL LOBBY",show_lobby)
 	focus_menu(list)
 
@@ -552,7 +558,7 @@ func pause_match() -> void:
 	var p := panel(r,Vector4(0.28,0.25,0.72,0.75),Vector4(0,0,0,0))
 	label(p,"MISIÓN EN PAUSA",30,GOLD)
 	button(p,"CONTINUAR",resume_match,true).grab_focus()
-	button(p,"FINALIZAR Y CONSERVAR MONEDAS",func(): finish_match(false,"Misión abandonada"))
+	RKCoin.mark_button(button(p,"FINALIZAR Y CONSERVAR MONEDAS",func(): finish_match(false,"Misión abandonada")),true)
 
 func resume_match() -> void:
 	if state!="paused":
@@ -588,13 +594,13 @@ func finish_match(success: bool, reason: String) -> void:
 	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
 	label(p,reason,30,GOLD)
 	label(p,"Roedores eliminados: %d" % kills,23)
-	label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
+	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if settled:
-		label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
+		coin_label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
 		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
 		button(p,"REPETIR MISIÓN",start_match)
 	else:
-		label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		coin_label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()
 
 func _process(delta: float) -> void:

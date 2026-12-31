@@ -140,8 +140,8 @@ func _layout() -> void:
 	objective_rect=_rect(22,18,286,100)
 	coins_rect=_rect(w-226,18,204,82)
 	health_rect=_rect(22,h-94,252,72)
-	weapon_rect=_rect(w-268,h-105,246,83)
-	trap_rect=_rect(w-268,h-161,246,48)
+	weapon_rect=_rect(w-286,112,264,83) if touch else _rect(w-286,h-105,264,83)
+	trap_rect=_rect(22,166,252,48) if touch else _rect(w-286,h-161,264,48)
 	gold_rect=_rect(22,124,218,32)
 	notice_rect=_rect(w*.5-222,22,444,37)
 	place_rect(objective_tag,_rect(37,26,256,24))
@@ -151,22 +151,22 @@ func _layout() -> void:
 	place_rect(coin_tag,_rect(w-178,25,144,22))
 	place_rect(coins,_rect(w-178,49,144,39))
 	coins.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	place_rect(gold,_rect(39,125,194,30))
+	place_rect(gold,_rect(55,125,176,30))
 	place_rect(health_tag,_rect(51,h-88,83,24))
 	place_rect(health_label,_rect(140,h-90,118,29))
 	health_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	place_rect(health,_rect(36,h-53,224,19))
-	place_rect(weapon,_rect(w-253,h-101,215,25))
-	place_rect(ammo,_rect(w-253,h-74,153,39))
-	place_rect(ammo_tag,_rect(w-114,h-65,76,26))
+	place_rect(weapon,Rect2(weapon_rect.position+Vector2(15,4)*scale_ui,Vector2(235,25)*scale_ui))
+	place_rect(ammo,Rect2(weapon_rect.position+Vector2(15,31)*scale_ui,Vector2(153,39)*scale_ui))
+	place_rect(ammo_tag,Rect2(weapon_rect.position+Vector2(172,40)*scale_ui,Vector2(76,26)*scale_ui))
 	ammo_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	place_rect(trap,_rect(w-224,h-155,192,35))
+	place_rect(trap,Rect2(trap_rect.position+Vector2(44,6)*scale_ui,Vector2(194,35)*scale_ui))
 	place_rect(notice,notice_rect)
 	if touch:
-		place_rect(attack,_rect(w-130,h-287,108,108))
-		place_rect(reload,_rect(w-238,h-253,78,78))
-		place_rect(place,_rect(w-238,h-343,78,78))
-		place_rect(cycle,_rect(w-117,h-371,76,76))
+		place_rect(attack,_rect(w-154,h-155,128,128))
+		place_rect(reload,_rect(w-252,h-120,82,82))
+		place_rect(place,_rect(w-130,h-253,82,82))
+		place_rect(cycle,_rect(w-227,h-212,66,66))
 		place_rect(pause,_rect(w*.5-25,66,50,50))
 	if interaction!=null and is_instance_valid(interaction):
 		interaction.anchor_left=1.0 if touch else 0.5
@@ -175,8 +175,8 @@ func _layout() -> void:
 		interaction.anchor_bottom=interaction.anchor_top
 		interaction.offset_left=(-350 if touch else -205)*scale_ui
 		interaction.offset_right=(-22 if touch else 205)*scale_ui
-		interaction.offset_top=(-436 if touch else 0)*scale_ui
-		interaction.offset_bottom=(-382 if touch else 48)*scale_ui
+		interaction.offset_top=(-321 if touch else 0)*scale_ui
+		interaction.offset_bottom=(-267 if touch else 48)*scale_ui
 		interaction.add_theme_font_size_override("font_size",roundi((15 if touch else 17)*scale_ui))
 		interaction.clip_text=true
 	queue_redraw()
@@ -253,23 +253,23 @@ func _draw() -> void:
 	var hc:=health_rect.position+Vector2(16,20)*scale_ui
 	draw_line(hc-Vector2(7,0)*scale_ui,hc+Vector2(7,0)*scale_ui,Color(0.43,0.86,0.69),2.5*scale_ui,true)
 	draw_line(hc-Vector2(0,7)*scale_ui,hc+Vector2(0,7)*scale_ui,Color(0.43,0.86,0.69),2.5*scale_ui,true)
-	var cc:=coins_rect.position+Vector2(25,45)*scale_ui
-	draw_circle(cc,17*scale_ui,Color(0.40,0.29,0.08,.95))
-	draw_arc(cc,15*scale_ui,0,TAU,24,GOLD,2*scale_ui,true)
-	draw_line(cc+Vector2(-4,-8)*scale_ui,cc+Vector2(4,8)*scale_ui,GOLD,2*scale_ui,true)
+	draw_texture_rect(RKCoin.TEXTURE,Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
 	var tc:=trap_rect.position+Vector2(21,24)*scale_ui
 	draw_polyline(PackedVector2Array([tc+Vector2(-10,-7)*scale_ui,tc+Vector2(10,-7)*scale_ui,tc+Vector2(13,6)*scale_ui,tc+Vector2(-13,6)*scale_ui,tc+Vector2(-10,-7)*scale_ui]),GOLD,1.7*scale_ui,true)
 	draw_line(tc+Vector2(0,-10)*scale_ui,tc+Vector2(0,0)*scale_ui,GOLD,1.7*scale_ui,true)
 	if gold!=null and not gold.text.is_empty():
 		panel_poly(gold_rect,GOLD)
+		draw_texture_rect(RKCoin.TEXTURE,Rect2(gold_rect.position+Vector2(3,3)*scale_ui,Vector2(26,26)*scale_ui),false)
 	if notice!=null and not notice.text.is_empty():
 		panel_poly(notice_rect,GOLD)
+		if notice.text.begins_with("+") or notice.text.contains("MONEDAS"):
+			draw_texture_rect(RKCoin.TEXTURE,Rect2(notice_rect.position+Vector2(7,4)*scale_ui,Vector2(29,29)*scale_ui),false)
 	if reload_progress>0.0:
 		var rr:=Rect2(weapon_rect.position+Vector2(13,73)*scale_ui,Vector2(220*reload_progress,3)*scale_ui)
 		draw_rect(rr,GOLD)
 	if touch and is_instance_valid(game.player):
 		var player: RKPlayer=game.player
-		var center:=Vector2(124*scale_ui,size.y-182*scale_ui)
+		var center:=Vector2(124*scale_ui,size.y-178*scale_ui)
 		var active:=player.move_touch!=-1
 		if active:center=player.move_origin
 		var rad:=53*scale_ui
