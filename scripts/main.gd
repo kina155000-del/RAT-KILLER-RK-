@@ -356,29 +356,19 @@ func item_row(parent: Node,title_text: String,description: String) -> HBoxContai
 	return row
 
 func show_shop() -> void:
-	var list := page("TIENDA","Compra equipo con monedas ganadas durante las misiones.")
-	label(list,"ARMAS",18,MUTED)
-	for id in RKRules.WEAPON_ORDER:
-		var w: Dictionary = RKRules.WEAPONS[id]
-		var row := item_row(list,w.name,w.description)
-		var owned: bool = Profile.weapons.has(id)
-		var b := button(row,"ADQUIRIDA" if owned else "COMPRAR · %s" % w.price,func(): Profile.buy_weapon(id); refresh_avatar(); show_shop(),true)
-		b.disabled = owned or Profile.coins < w.price
-	label(list,"TRAJES",18,MUTED)
-	for id in RKRules.SUIT_ORDER:
-		var s: Dictionary = RKRules.SUITS[id]
-		var row := item_row(list,s.name,"Salud máxima: %d" % s.health)
-		var owned: bool = id in Profile.suits
-		var b := button(row,("EQUIPADO" if Profile.equipped_suit==id else "EQUIPAR") if owned else "COMPRAR · %s" % s.price,func(): 
-			if id in Profile.suits:
-				Profile.equip_suit(id)
-			else:
-				Profile.buy_suit(id)
-			refresh_avatar()
-			show_shop(),true)
-		b.disabled = Profile.equipped_suit==id or (not owned and Profile.coins<s.price)
-	button(list,"ABRIR ARMERÍA",show_armory)
-	focus_menu(list)
+	state="menu"
+	var r:=new_screen()
+	header(r)
+	var catalog:=RKShopCatalog.new()
+	catalog.name="ShopCatalog"
+	r.add_child(catalog)
+	# The opaque showroom needs no second rendered 3D world behind it.
+	var lobby_world:=world
+	if is_instance_valid(lobby_world):
+		lobby_world.hide()
+		catalog.tree_exiting.connect(func():
+			if is_instance_valid(lobby_world): lobby_world.show())
+	catalog.open(self)
 
 func show_stats() -> void:
 	var list := page("ESTADÍSTICAS","Tu historial local de exterminador.")
@@ -513,11 +503,13 @@ func build_hud() -> void:
 	bottom.add_child(hud_health)
 	var right_bottom := panel(r,Vector4(1,1,1,1),Vector4(-255,-115,-18,-18),true)
 	hud_weapon=label(right_bottom,"",16)
-	var crosshair := label(r,"+",31,Color(1,0.96,0.75))
-	crosshair.anchor_left=0.5
-	crosshair.anchor_top=0.5
-	crosshair.offset_left=-14
-	crosshair.offset_top=-22
+	var aim_center := CenterContainer.new()
+	aim_center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	r.add_child(aim_center)
+	aim_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var crosshair := label(aim_center,"+",31,Color(1,0.96,0.75))
+	crosshair.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var notice := label(r,"",22,GOLD)
 	notice.anchor_left=0.5
 	notice.anchor_right=0.5
@@ -541,7 +533,9 @@ func build_hud() -> void:
 		attack_button.focus_mode=Control.FOCUS_NONE
 		attack_control = attack_button
 		attack_button.button_down.connect(func():
-			if is_instance_valid(player) and state=="playing": player.touch_fire=true)
+			if is_instance_valid(player) and state=="playing":
+				player.touch_fire=true
+				player.queue_attack())
 		attack_button.button_up.connect(func():
 			if is_instance_valid(player): player.touch_fire=false)
 		var reload_button := button(r,"RECARGAR",func(): player.reload_weapon())
@@ -669,6 +663,7 @@ func _input(event: InputEvent) -> void:
 				if attack_touch == -1:
 					attack_touch = event.index
 					player.touch_fire = true
+					player.queue_attack()
 				button_touches[event.index] = true
 			elif is_instance_valid(reload_control) and reload_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = true
@@ -689,7 +684,11 @@ func _input(event: InputEvent) -> void:
 			player.handle_touch(event)
 	elif event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
-		if not button_touches.has(event.index):
+		if event.index == attack_touch and player.look_touch == -1:
+			# Two-thumb phone play: move with the left thumb, hold & drag fire
+			# with the right thumb to aim. A third dedicated look finger still works.
+			player.look(event.relative,0.0035*Profile.sensitivity)
+		elif not button_touches.has(event.index):
 			player.handle_touch(event)
 
 func handle_back() -> void:

@@ -24,6 +24,11 @@ var touch_fire := false
 var move_touch := -1
 var look_touch := -1
 var move_origin := Vector2.ZERO
+# A short input press may begin and end between two physics ticks.
+# Store at most one pending press; the existing cooldown/ammunition rules still apply.
+const ATTACK_ACTIONS = ["rk_attack","rk_attack_enter","rk_attack_pad_a","rk_attack_pad_rb","rk_attack_trigger","rk_mouse_attack"]
+var pending_attack := 0.0
+var fire_input_armed := false
 var attack_anim := 0.0
 var gait := 0.0
 var rng := RandomNumberGenerator.new()
@@ -40,7 +45,7 @@ static func bind_inputs() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = keys[id]
 		add_binding(id,e)
-	var extras := {"rk_forward":KEY_UP,"rk_back":KEY_DOWN,"rk_left":KEY_LEFT,"rk_right":KEY_RIGHT,"rk_pause":KEY_BACKSPACE,"rk_attack":KEY_ENTER}
+	var extras := {"rk_forward":KEY_UP,"rk_back":KEY_DOWN,"rk_left":KEY_LEFT,"rk_right":KEY_RIGHT,"rk_pause":KEY_BACKSPACE,"rk_attack_enter":KEY_ENTER}
 	for id in extras:
 		var e := InputEventKey.new()
 		e.physical_keycode = extras[id]
@@ -48,7 +53,7 @@ static func bind_inputs() -> void:
 	var m := InputEventMouseButton.new()
 	m.button_index = MOUSE_BUTTON_LEFT
 	add_binding("rk_mouse_attack",m)
-	for pair in [["rk_attack",JOY_AXIS_TRIGGER_RIGHT,1.0],["rk_sprint",JOY_AXIS_TRIGGER_LEFT,1.0]]:
+	for pair in [["rk_attack_trigger",JOY_AXIS_TRIGGER_RIGHT,1.0],["rk_sprint",JOY_AXIS_TRIGGER_LEFT,1.0]]:
 		var e := InputEventJoypadMotion.new()
 		e.axis = pair[1]
 		e.axis_value = pair[2]
@@ -59,14 +64,14 @@ static func bind_inputs() -> void:
 		e.axis_value = pair[2]
 		add_binding(pair[0],e)
 		InputMap.action_set_deadzone(pair[0],pair[3])
-	for pair in [["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
+	for pair in [["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
 		add_binding(pair[0],e)
 
 func block_held_inputs() -> void:
 	blocked_actions.clear()
-	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_attack","rk_mouse_attack","rk_reload","rk_sprint","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"]:
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
 		if Input.is_action_pressed(action):
 			blocked_actions[action] = true
 
@@ -81,6 +86,9 @@ func action_ready(action: StringName) -> bool:
 	return action_strength_ready(action) > 0.0
 
 func resume_inputs() -> void:
+	# Leave one physics tick for buffered pre-menu input to drain.
+	fire_input_armed = false
+	pending_attack = 0.0
 	clear_touch()
 	block_held_inputs()
 	enabled = true
@@ -124,9 +132,22 @@ func setup() -> void:
 	RKVisuals.shape(weapon_model,"sphere",Vector3(0.10,-0.12,-0.08),Vector3(0.23,0.25,0.30),glove)
 	RKVisuals.shape(weapon_model,"cylinder",Vector3(0.19,-0.23,0.10),Vector3(0.23,0.50,0.23),RKRules.SUITS[Profile.equipped_suit].color,Vector3(-1.0,0,-0.3))
 
-func _unhandled_input(event: InputEvent) -> void:
-	if enabled and event is InputEventMouseMotion and not touch_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+func queue_attack() -> void:
+	if enabled and fire_input_armed and reloading <= 0.0:
+		pending_attack = 0.10
+
+func _input(event: InputEvent) -> void:
+	if not enabled:
+		return
+	# Capture aim before GUI panels can eat mouse motion in gameplay.
+	if event is InputEventMouseMotion and not touch_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look(event.relative,0.0022*Profile.sensitivity)
+		get_viewport().set_input_as_handled()
+	elif not event.is_echo() and not (event is InputEventMouseButton and (touch_enabled or event.device == InputEvent.DEVICE_ID_EMULATION)):
+		for action in ATTACK_ACTIONS:
+			if not blocked_actions.has(action) and event.is_action_pressed(action):
+				queue_attack()
+				break
 
 # Main routes all gameplay touches, including releases on top of HUD controls.
 func handle_touch(event: InputEvent) -> void:
@@ -180,7 +201,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = world.z * pace
 	velocity.y = -2.4 if not is_on_floor() else -0.1
 	move_and_slide()
-	gait += delta * move.length() * 9.0
+	var real_move := Vector2(get_real_velocity().x,get_real_velocity().z)
+	var movement_amount := clampf(real_move.length()/pace,0.0,1.0)
+	gait += delta * movement_amount * 9.0
 	cooldown = maxf(0,cooldown-delta)
 	attack_anim = maxf(0,attack_anim-delta*4.0)
 	if reloading > 0.0:
@@ -190,13 +213,37 @@ func _physics_process(delta: float) -> void:
 			weapon_changed.emit()
 	elif action_ready("rk_reload") and Input.is_action_just_pressed("rk_reload"):
 		reload_weapon()
-	var attack_ready := action_ready("rk_attack")
-	var mouse_ready := action_ready("rk_mouse_attack")
-	if attack_ready or (not touch_enabled and mouse_ready) or (touch_enabled and touch_fire):
+	var fire_held := touch_enabled and touch_fire
+	if not fire_input_armed:
+		# An OS/input-buffer pair may have arrived after the screen changed.
+		# Never let that old confirmation or press fire on the first tick.
+		fire_input_armed = true
+		pending_attack = 0.0
+		for action in ATTACK_ACTIONS:
+			if Input.is_action_pressed(action):
+				blocked_actions[action] = true
+		fire_held = false
+	for action in ATTACK_ACTIONS:
+		# Physical mouse input is not gameplay fire when using the touch HUD.
+		var pressed := action_ready(action)
+		if action != "rk_mouse_attack" or not touch_enabled:
+			fire_held = fire_held or pressed
+	if (fire_held or pending_attack > 0.0) and cooldown <= 0.0 and reloading <= 0.0:
 		attack()
-	var base := Vector3(0.30,-0.34+sin(gait)*0.016*move.length(),-0.38)
-	weapon_model.position = base + Vector3(0,-0.16 if reloading>0.0 else 0.0,attack_anim*0.10)
-	weapon_model.rotation.x = -0.06 + attack_anim*(-1.35 if stats.type=="melee" else 0.45)
+		pending_attack = 0.0
+	else:
+		pending_attack = maxf(0.0,pending_attack-delta)
+	# The weapon is a visual layer only; aiming and hits remain tied to the
+	# camera centre. Keep the viewmodel steadier during moving attacks.
+	var firing := fire_held or attack_anim > 0.0
+	var bob_amp := 0.008 if firing else 0.016
+	var base := Vector3(0.30,-0.34+sin(gait)*bob_amp*movement_amount,-0.38)
+	var melee: bool = stats.type == "melee"
+	var target := base + Vector3(0,-0.16 if reloading>0.0 else 0.0,attack_anim*0.10)
+	var smoothing := 1.0-exp(-delta*24.0)
+	weapon_model.position = weapon_model.position.lerp(target,smoothing)
+	weapon_model.rotation.x = lerpf(weapon_model.rotation.x,-0.06 + attack_anim*(-1.35 if melee else 0.45),smoothing)
+	weapon_model.rotation.z = lerpf(weapon_model.rotation.z,-move.x*0.025*movement_amount,smoothing)
 
 func reload_weapon() -> void:
 	if enabled and stats.mag > 0 and ammo < stats.mag and reloading <= 0.0:
@@ -249,6 +296,8 @@ func attack() -> void:
 
 func suspend() -> void:
 	enabled = false
+	fire_input_armed = false
+	pending_attack = 0.0
 	velocity = Vector3.ZERO
 	clear_touch()
 	block_held_inputs()

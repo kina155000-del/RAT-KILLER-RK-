@@ -136,7 +136,8 @@ func run() -> void:
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check("ABRIR ARMERÍA" in seen and seen.size()>=4,"TV traverses shop list and reaches armory link")
 	var shop_scroll: ScrollContainer
-	for node in game.screen.find_children("*","ScrollContainer",true,false): shop_scroll=node
+	for node in game.screen.find_children("*","ScrollContainer",true,false):
+		if node.name=="CatalogScroll": shop_scroll=node
 	check(is_instance_valid(shop_scroll) and shop_scroll.scroll_vertical>0,"focused shop row scrolls into view")
 	await tap_pad(JOY_BUTTON_B)
 	# Navigate to actual mission via setup controls.
