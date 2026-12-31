@@ -58,11 +58,11 @@ func run()->void:
 	verify(used.size()==12,"all 12 distinct generated art PNGs are used")
 	verify(all_mounted,"all wall artwork actually mounts on solid wall")
 	verify(all_separate,"no intersecting frames on same wall surface")
-	verify(house.furniture_geometry.size()==63 and house.doors.size()==9 and house.rat_passages.size()==4,"approved geometry and gameplay layout unchanged")
+	verify(house.furniture_geometry.size()==64 and house.doors.size()==9 and house.rat_passages.size()==4,"approved geometry and gameplay layout unchanged")
 	# Actual evaluated Blender vertices must sit on each declared real tabletop.
 	var support_path:="res://assets/house/ambient_support.json"
 	var support_data:Variant=JSON.parse_string(FileAccess.get_file_as_string(support_path))
-	verify(support_data is Array and support_data.size()>=25,"ambient surface checks exported from evaluated meshes")
+	verify(support_data is Array and support_data.size()==33,"ambient surface checks exported from evaluated meshes")
 	if support_data is Array:
 		for entry:Dictionary in support_data:
 			var lo:=RKHouseLayout.vec(entry.lo);var hi:=RKHouseLayout.vec(entry.hi)
@@ -75,6 +75,30 @@ func run()->void:
 				var q:=PhysicsRayQueryParameters3D.create(Vector3(c.x,.80,c.z),Vector3(c.x,.68,c.z),1)
 				var hit:=world.intersect_ray(q)
 				verify(not hit.is_empty() and hit.collider.get_meta("furniture_id","")=="escritorio" and absf(hit.position.y-.76)<.01,"desk lamp rests directly on physical desktop, no floating")
+	# A single external 1024px atlas is shared by printed spine/cover meshes.
+	# Inspect actual GLB-loaded mesh materials, not dummy texture references.
+	var books_model_count:=0
+	var atlas_paths:Dictionary={}
+	var pages_count:=0
+	var lava_count:=0
+	for room_name in ["sala","dormitorio","invitados","bodega"]:
+		var models:=house.get_node("RK_Furniture_Art/Art_rebuild_"+room_name)
+		var room_has_print:=false
+		for child:MeshInstance3D in models.find_children("*","MeshInstance3D",true,false):
+			for i in child.mesh.get_surface_count():
+				var mat:=child.mesh.surface_get_material(i) as StandardMaterial3D
+				if not is_instance_valid(mat):continue
+				if mat.resource_name.contains("Printed collector"):
+					var tex:=mat.albedo_texture
+					if is_instance_valid(tex):
+						atlas_paths[tex.resource_path]=true
+						room_has_print=room_has_print or (tex.get_width()==1024 and tex.get_height()==1024 and child.mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV]!=null)
+				if mat.resource_name.contains("Book pages ivory"):pages_count+=1
+				if mat.resource_name.contains("Glowing amber lava"):lava_count+=1
+		if room_has_print:books_model_count+=1
+	verify(books_model_count==4 and atlas_paths.size()==1,"four imported book collections share one printed cover/spine atlas")
+	verify(pages_count>=4,"bound ivory page blocks exist in every book room")
+	verify(lava_count==3,"three assembled shelf lava lamps have real glowing wax")
 	var lower:=0
 	for item in house.picture_records:
 		if item.layer==2:lower+=1

@@ -1316,6 +1316,24 @@
     "flat": true
   },
   {
+    "id": "repisas_coleccion_dormitorio",
+    "room": "dormitorio",
+    "lo": [
+      -5.59,
+      1.234,
+      0.645
+    ],
+    "hi": [
+      -4.31,
+      2.3,
+      0.9955
+    ],
+    "boxes": [],
+    "perches": [],
+    "hide": [],
+    "flat": true
+  },
+  {
     "id": "cama_invitados",
     "room": "invitados",
     "lo": [
@@ -1510,7 +1528,7 @@
     ],
     "hi": [
       -8.875,
-      1.6065,
+      1.6825,
       -5.085
     ],
     "boxes": [
@@ -2052,7 +2070,7 @@
     ],
     "hi": [
       3.9,
-      0.676,
+      0.645,
       -7.9
     ],
     "boxes": [

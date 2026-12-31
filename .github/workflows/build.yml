@@ -86,7 +86,9 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_art_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_art.tscn 2>&1 | tee logs/house-art.log
           grep -Fx 'RK HOUSE ART 52/52' logs/house-art.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_house_pictures_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/house_pictures.tscn 2>&1 | tee logs/house-pictures.log
-          grep -Fx 'RK HOUSE PICTURES 62/62' logs/house-pictures.log
+          grep -Fx 'RK HOUSE PICTURES 73/73' logs/house-pictures.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_curtains_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/curtains.tscn 2>&1 | tee logs/curtains.log
+          grep -Fx 'RK CURTAINS 129/129' logs/curtains.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_basement_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/basement.tscn 2>&1 | tee logs/basement.log
           grep -Fx 'RK BASEMENT 43/43' logs/basement.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_jump_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump.tscn 2>&1 | tee logs/rat-jump.log

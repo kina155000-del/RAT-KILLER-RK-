@@ -22,7 +22,7 @@ jobs:
       LIBGL_ALWAYS_SOFTWARE: "1"
       RK_ISOLATED_TEST: "1"
       RK_REVIEW_FPS: "30"
-      RK_REVIEW_MODE: ${{ github.ref_name == 'preview-house-rebuild' && 'ambient' || 'tour' }}
+      RK_REVIEW_MODE: ${{ github.ref_name == 'preview-house-rebuild' && 'collectors' || 'tour' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in house_realism house_remaster house_art house_pictures lights_audit rat_jump basement rat_escape; do
+          for test in house_realism house_remaster house_art house_pictures lights_audit rat_jump basement rat_escape curtains; do
             label="$test"
             if [ "$test" = house_remaster ]; then label=house; fi
             if [ "$test" = house_art ]; then label=art; fi

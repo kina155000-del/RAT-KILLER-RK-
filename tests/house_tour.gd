@@ -156,6 +156,26 @@ func build_shots() -> void:
 			if item.room==id:inspect_picture(item)
 	for item in stage.picture_records:
 		if item.room=="pasillo":inspect_picture(item)
+	# Detailed review of the redesigned physical books, vinyl figures and lamps.
+	for data in [
+		["collector_library_full","SALA · Repisa de colección",Vector3(-6.60,1.47,3.38),Vector3(-6.43,1.48,3.30),Vector3(-6.60,1.07,1.85),62.0],
+		["collector_library_bottom","SALA · Lomos, páginas y figura",Vector3(-6.58,.64,2.75),Vector3(-6.47,.66,2.75),Vector3(-6.60,.35,1.85),59.0],
+		["collector_library_middle","SALA · Novelas y lámpara de lava",Vector3(-6.61,1.15,2.79),Vector3(-6.49,1.17,2.79),Vector3(-6.60,.91,1.85),60.0],
+		["collector_library_upper","SALA · Portadas, figuras y vinilos",Vector3(-6.62,1.68,2.79),Vector3(-6.49,1.70,2.79),Vector3(-6.60,1.48,1.85),60.0],
+		["collector_wall_shelves","DORMITORIO · Repisas de pared",Vector3(-4.95,1.79,-.86),Vector3(-4.80,1.79,-.83),Vector3(-4.95,1.89,.82),59.0],
+		["collector_wall_detail","DORMITORIO · Manga y decoración",Vector3(-4.98,1.85,-.20),Vector3(-4.84,1.87,-.20),Vector3(-4.95,1.72,.82),58.0],
+		["collector_flat_bed","DORMITORIO · Cama y textiles más lisos",Vector3(-5.89,1.65,-.10),Vector3(-6.06,1.67,-.19),Vector3(-7.35,.86,-1.58),65.0],
+		["collector_guest_shelf","INVITADOS · Libros y figuras",Vector3(-9.43,1.44,-6.40),Vector3(-9.45,1.46,-6.31),Vector3(-9.35,.94,-5.30),62.0],
+		["collector_guest_bed","INVITADOS · Ropa de cama lisa",Vector3(-7.10,1.53,-6.35),Vector3(-7.10,1.53,-6.50),Vector3(-8.45,.85,-7.23),72.0]]:
+		if rail_clear(data[2],data[3]):
+			shot(data[0],data[1],3.9,data[2],data[3],data[4],data[4],data[5])
+		else:print("HOUSE_TOUR_COLLECTOR_BLOCK ",data[0]);problems+=1
+	var curtain:RKCurtain=stage.curtains["dormitorio_lateral"]
+	var ca:=curtain.to_global(Vector3(-.08,curtain.height*.55,2.35))
+	var cb:=curtain.to_global(Vector3(.08,curtain.height*.55,2.35))
+	var look:=curtain.to_global(Vector3(0,curtain.height*.55,RKCurtain.AIM_PLANE))
+	if rail_clear(ca,cb):shot("collector_curtain","CORTINAS · Abierta / cerrada / abierta",8.6,ca,cb,look,look,63.0)
+	else:print("HOUSE_TOUR_CURTAIN_BLOCK");problems+=1
 	# Both real species and genuine hiding locations shown clearly at floor height.
 	shot("sofa_refuge","SALA · Rata se esconde bajo el sofá",4.2,Vector3(-7.4,.34,3.10),Vector3(-7.65,.26,3.25),Vector3(-9.03,.20,3.70),Vector3(-9.03,.20,3.70),72)
 	shot("bed_refuge","DORMITORIO · Refugio bajo la cama",4.2,Vector3(-5.74,.33,-.35),Vector3(-5.78,.27,-.47),Vector3(-7.35,.24,-1.20),Vector3(-7.35,.22,-1.20),70)
@@ -249,6 +269,9 @@ func _ready() -> void:
 	mode=OS.get_environment("RK_REVIEW_MODE") if OS.has_environment("RK_REVIEW_MODE") else "tour"
 	if mode=="rats":
 		shots.assign(shots.filter(func(item:Dictionary):return item.id in ["arch","mouse_arch","bed_refuge","sofa_refuge"]))
+	elif mode=="collectors":
+		shots.assign(shots.filter(func(item:Dictionary):return item.id.begins_with("collector_") or item.id in ["overview_sala","overview_dormitorio","overview_invitados"]))
+		expected_rat_actions=0
 	elif mode=="ambient":
 		# Short revision reel: bedroom lamp, details on real table surfaces,
 		# and every newly decorated room; the full tour remains unchanged.
@@ -309,6 +332,20 @@ func _process(_delta: float) -> void:
 	var floor_y:=RKBasement.FLOOR_Y if item.level=="lower" else (stage.basement.stair_surface(pos.x) if item.level=="stair" else 0.0)
 	p.global_position=Vector3(pos.x,floor_y,pos.z)
 	if cut:stage._process(.8)
+	if item.id=="collector_curtain":
+		var curtain:RKCurtain=stage.curtains["dormitorio_lateral"]
+		if local==roundi(float(item.frames)*.15):
+			curtain.toggle()
+			detail.text="CORTINAS · Cerrando"
+		if local==roundi(float(item.frames)*.43):
+			if curtain.openness>.025:problems+=1
+			detail.text="CORTINAS · Cerrada"
+		if local==roundi(float(item.frames)*.57):
+			curtain.toggle()
+			detail.text="CORTINAS · Abriendo"
+		if local==roundi(float(item.frames)*.93):
+			if curtain.openness<.975:problems+=1
+			detail.text="CORTINAS · Abierta"
 	if item.id=="switch_sotano" and local==roundi(float(item.frames)*.30):
 		if not stage.set_room_light("sotano",false) or stage.room_lights.sotano.on:problems+=1
 	if item.id=="switch_sotano" and local==roundi(float(item.frames)*.65):

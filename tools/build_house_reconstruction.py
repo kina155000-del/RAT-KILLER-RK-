@@ -42,9 +42,101 @@ def on_top(id,x,y,z,w,d,fn):
  mounted.append(dict(id=id,room=room,lo=[round(v,5) for v in lo],hi=[round(v,5) for v in hi],surface=[x,y,z,w,d]))
 def supported_lamp(id,x,y,z,sx,sz,w,d,h=.40,r=.095):
  on_top(id,sx,y,sz,w,d,lambda:lamp((x,y,z),h,r))
-def books(x,y,z,w=.22,d=.17,n=3):
+# Books are real three-part bound volumes: page block, two covers and
+# narrow spine; original printed graphic-novel art appears on a separate UV face.
+collector_atlas=mat('Printed collector cover and spine',(.7,.7,.7),.78)
+tex=bpy.data.images.load(str(pathlib.Path(ROOT)/'collector_atlas.png'));tex.pack()
+nt=collector_atlas.node_tree
+tn=nt.nodes.new('ShaderNodeTexImage');tn.image=tex;tn.interpolation='Linear'
+nt.links.new(tn.outputs['Color'],nt.nodes.get('Principled BSDF').inputs['Base Color'])
+page_color=mat('Book pages ivory',(.78,.75,.68),.94)
+cover_colors=[blue,iron,clay,teal,navy,red,cream,gold,navy,blue,iron,tealdark]
+def page_face(id,vs,kind,index):
+ ob=mesh(id,vs,[(0,1,2,3)],collector_atlas,False,False)
+ if kind=='cover':
+  x0=(index%4)*256+2;x1=x0+252;y0=(index//4)*256+2;y1=y0+252
+ else:
+  x0=round(index*1024/12)+2;x1=round((index+1)*1024/12)-2;y0=770;y1=1022
+ uv=[(x0/1024,1-y1/1024),(x1/1024,1-y1/1024),(x1/1024,1-y0/1024),(x0/1024,1-y0/1024)]
+ for loop in ob.data.loops:ob.data.uv_layers.active.data[loop.index].uv=uv[loop.vertex_index]
+def upright_book(x,y,z,index,w=.18,h=.28,d=.041,spine_out=False):
+ # Draw a front-facing volume then rotate it 90 degrees to show spine.
+ before=set(bpy.context.scene.objects)
+ m=cover_colors[index%12]
+ box('Bound paper pages',(x,y+h/2,z),(w-.012,h-.014,d-.006),page_color,.004,False)
+ for side in [-1,1]:
+  box('Printed board cover',(x,y+h/2,z+side*(d/2-.0015)),(w,h,.004),m,.0015,False)
+ box('Book spine',(x-w/2+.002,y+h/2,z),(.005,h,d),m,.0015,False)
+ for j in range(4):
+  yy=y+.012+(h-.024)*(j+1)/5
+  box('Page fore-edge fine line',(x+w/2-.005,yy,z),(.002,.001,d-.010),paper,.0,False)
+ zz=z+d/2+.001
+ page_face('Illustrated novel cover',[(x-w/2+.003,y+.003,zz),(x+w/2-.003,y+.003,zz),(x+w/2-.003,y+h-.003,zz),(x-w/2+.003,y+h-.003,zz)],'cover',index%12)
+ xx=x-w/2-.001
+ page_face('Lettered book spine',[(xx,y+.003,z-d/2+.001),(xx,y+.003,z+d/2-.001),(xx,y+h-.003,z+d/2-.001),(xx,y+h-.003,z-d/2+.001)],'spine',index%12)
+ if spine_out:
+  from mathutils import Matrix
+  pivot=Vector(xyz((x,y,z)));tr=Matrix.Translation(pivot)@Matrix.Rotation(pi/2,4,'Z')@Matrix.Translation(-pivot)
+  for ob in set(bpy.context.scene.objects)-before:ob.matrix_world=tr@ob.matrix_world
+def horizontal_book(x,y,z,index,w=.22,d=.16,t=.032):
+ # Build upright then lay the book face-up: real title and paper layers remain.
+ before=set(bpy.context.scene.objects)
+ upright_book(x,y,z,index,w,d,t)
+ from mathutils import Matrix
+ pivot=Vector(xyz((x,y,z)))
+ tr=Matrix.Translation(Vector(xyz((x,y+t/2,z+d/2))))@Matrix.Rotation(-pi/2,4,'X')@Matrix.Translation(-pivot)
+ for ob in set(bpy.context.scene.objects)-before:ob.matrix_world=tr@ob.matrix_world
+def books(x,y,z,w=.22,d=.17,n=3,offset=0):
  for i in range(n):
-  book((x+.01*(i%2),y+.024+.048*i,z),w-.014*i,d,.048,[blue,clay,teal,cream][i%4])
+  horizontal_book(x+.005*(i%2),y+.032*i,z,(offset+i)%12,w-.009*i,d,.032)
+# Original collectible figurines: small grounded painted vinyl animals and
+# a stylized original explorer on a molded display stand.
+vinyl_black=mat('Vinyl black',(.045,.045,.055),.46)
+vinyl_skin=mat('Vinyl peach',(.82,.52,.33),.67)
+vinyl_hair=mat('Vinyl amber',(.68,.31,.075),.55)
+vinyl_white=mat('Vinyl warm white',(.86,.86,.78),.68)
+wax=mat('Glowing amber lava wax',(.90,.18,.055),.29)
+nd=wax.node_tree.nodes.get('Principled BSDF');nd.inputs['Emission Color'].default_value=(1,.24,.035,1);nd.inputs['Emission Strength'].default_value=.6
+lava_glass=mat('Tinted lava lamp glass',(.75,.32,.22),.20)
+nd=lava_glass.node_tree.nodes.get('Principled BSDF');nd.inputs['Alpha'].default_value=.20
+lava_glass.surface_render_method='DITHERED'
+def lava_lamp(x,y,z,h=.32):
+ r=h*.18
+ lathe('Brushed lava lamp foot',(x,y,z),[(0,r),(.025,r*1.10),(.065,r*.82)],steel,False,20)
+ lathe('Tinted tapered lava vessel',(x,y+.065,z),[(0,r*.76),(.04,r*.91),(h-.12,r*.65)],lava_glass,False,24)
+ for i,(dy,dx,k) in enumerate([(h*.31,-.010,1.0),(h*.53,.012,.74),(h*.71,-.008,.48)]):
+  soft('Lava wax blob',(x+dx,y+dy,z),(r*1.34*k,r*1.0*k,r*1.2*k),wax,False,.74,16,10)
+ lathe('Lava lamp silver cap',(x,y+h-.055,z),[(0,r*.67),(.043,r*.47),(.055,r*.27)],steel,False,20)
+def vinyl_cat(x,y,z,bunny=False):
+ h=.19 if bunny else .15;c=vinyl_white if bunny else cream
+ soft('Collectible vinyl body',(x,y+h*.40,z),(.11,h*.75,.095),c,False,.55,18,10)
+ soft('Collectible vinyl head',(x,y+h*.72,z+.012),(.13,.11,.11),c,False,.62,18,10)
+ for side in [-1,1]:
+  if bunny:soft('Long rabbit ear',(x+side*.043,y+h*.72+.084,z),(.035,.095,.040),c,False,.72,12,8)
+  else:rod('Pointed cat ear',(x+side*.05,y+h*.72+.033,z),(x+side*.055,y+h*.72+.085,z),.029,c,False,.003)
+  soft('Tiny eye',(x+side*.029,y+h*.74,z+.065),(.014,.020,.009),vinyl_black,False,.7,10,6)
+  soft('Vinyl foot',(x+side*.033,y+.022,z+.025),(.049,.044,.057),c,False,.55,12,6)
+ soft('Tiny nose',(x,y+h*.59,z+.065),(.018,.012,.007),clay,False,.7,10,6)
+def explorer(x,y,z,col=blue):
+ lathe('Collectible circular plinth',(x,y,z),[(0,.054),(.012,.054),(.017,.043)],iron,False,20)
+ for side in [-1,1]:
+  rod('Vinyl leg',(x+side*.020,y+.017,z),(x+side*.020,y+.078,z),.016,navy,False,.019)
+  soft('Boot',(x+side*.020,y+.026,z+.012),(.032,.023,.051),iron,False,.50,12,6)
+  rod('Collectible arm',(x+side*.032,y+.10,z),(x+side*.047,y+.065,z+.014),.014,col)
+ soft('Miniature jacket',(x,y+.09,z),(.075,.073,.052),col,False,.48,16,8)
+ soft('Miniature head',(x,y+.156,z),(.105,.103,.09),vinyl_skin,False,.66,20,12)
+ soft('Sculpted hair cap',(x,y+.181,z-.008),(.112,.080,.101),vinyl_hair,False,.55,18,10)
+ for side in [-1,1]:
+  soft('Figurine eye',(x+side*.021,y+.154,z+.044),(.015,.018,.009),vinyl_black,False,.7,10,6)
+  rod('Pointed sculpted fringe',(x+side*.029,y+.20,z+.031),(x+side*.035,y+.161,z+.046),.017,vinyl_hair,False,.002)
+def small_plant(x,y,z):
+ lathe('Tiny ceramic planter',(x,y,z),[(0,.043),(.025,.050),(.087,.061),(.10,.06)],terracotta,False,18)
+ lathe('Planter soil',(x,y+.092,z),[(0,.053),(.005,.053)],soil,False,18)
+ for i in range(6):
+  a=i*pi/3
+  tip=(x+.048*cos(a),y+.15+.028*sin(i),z+.045*sin(a))
+  rod('Tiny succulent stem',(x,y+.10,z),tip,.005,green)
+  soft('Succulent leaf',tip,(.062,.064,.039),green2 if i%2 else green,False,.74,12,8)
 def clock(x,y,z):
  box('Bedside clock casing',(x,y+.081,z),(.15,.162,.075),iron,.025,False)
  disc('Ivory clock face',(x,y+.081,z+.041),.060,.007,ivory,'z')
@@ -103,7 +195,7 @@ def bed(id,x,z,w,d,blank):
   for sx in [-1,1]:
    for dz in [-1,1]:
     rod('Bed leg',(x+sx*(w/2-.16),.018,z+dz*(d/2-.16)),(x+sx*(w/2-.16),clear,z+dz*(d/2-.16)),.053,oak,True,.064)
-  soft('Mattress',(x,.705,z),(w-.12,.25,d-.12),cream,True,.35)
+  box('Low rounded mattress',(x,.705,z),(w-.12,.25,d-.12),cream,.045,True)
   box('Timber headboard',(x,.66,z-d/2+.075),(w,1.12,.15),oak,.06)
   soft('Headboard fabric',(x,.87,z-d/2+.17),(w-.20,.60,.13),teal,True,.44)
   # Quilted bed covering fitted to mattress, with shallow irregular folds.
@@ -111,17 +203,15 @@ def bed(id,x,z,w,d,blank):
   for j in range(nz+1):
    v=j/nz
    for i in range(nx+1):
-    u=i/nx;vs.append((x+(u-.5)*(w-.15),.856+.010*sin(13*u+9*v)+.005*cos(30*u-9*v),z-d*.13+v*d*.56))
+    u=i/nx;vs.append((x+(u-.5)*(w-.15),.837+.0015*sin(13*u+9*v)+.0008*cos(30*u-9*v),z-d*.13+v*d*.56))
   for j in range(nz):
    for i in range(nx):
     k=j*(nx+1)+i;fs.append((k,k+nx+1,k+nx+2,k+1))
-  ob=mesh('Folded woven quilt',vs,fs,blank);mod=ob.modifiers.new('Quilt thickness','SOLIDIFY');mod.thickness=.012
-  for i in [3,8,13,18]:tube('Quilt stitch',[(vs[j*(nx+1)+i][0],vs[j*(nx+1)+i][1]+.007,vs[j*(nx+1)+i][2]) for j in range(nz+1)],.005,cream)
+  ob=mesh('Folded woven quilt',vs,fs,blank);mod=ob.modifiers.new('Quilt thickness','SOLIDIFY');mod.thickness=.007
+  for i in [3,8,13,18]:tube('Quilt stitch',[(vs[j*(nx+1)+i][0],vs[j*(nx+1)+i][1]+.002,vs[j*(nx+1)+i][2]) for j in range(nz+1)],.0015,blank)
   np=2 if w>1.5 else 1
-  for i in range(np):soft('Pillow',(x+(i-(np-1)/2)*w*.43,.91,z-d*.32),(w*.37 if np==2 else w*.73,.18,.52),cream,True,.43)
-  soft('Folded cover',(x,.90,z+d*.34),(w-.24,.10,.38),teallight,True,.45)
-  # Decorative folded throw at foot, not in the rodent space below.
-  soft('Contrasting folded throw',(x-w*.26,.974,z+d*.34),(.35,.055,.30),gold if blank==blue else cream,False,.44,18,8)
+  for i in range(np):soft('Pillow',(x+(i-(np-1)/2)*w*.43,.881,z-d*.32),(w*.37 if np==2 else w*.73,.102,.52),cream,True,.43)
+  box('Flat folded sheet trim',(x,.845,z+d*.34),(w-.24,.017,.32),teallight,.007,False)
  group(id,make,[basebox(x,.51,z,w,.14,d),basebox(x,.705,z,w-.12,.25,d-.12),basebox(x,.66,z-d/2+.075,w,1.12,.15)]+legs(x,z,w,d,clear,.16),[dict(name=id,rect=[x-(w-.12)/2,z-(d-.12)/2,w-.12,d-.12],top=top)],dict(id=id,point=[x,0,z+.25],height=clear,radius=.38))
 def wardrobe(id,x,z,w,face=1):
  credenza(id,x,z,w,.66,1.95,sage,face)
@@ -163,16 +253,45 @@ def sink(id,x,z,face=1):
 def shelf(id,x,z,w,h=1.9):
  def make():
   for sx in [-1,1]:box('Shelf upright',(x+sx*(w/2-.04),h/2,z),(.08,h,.43),walnut,.018)
-  for yy in [.15,.70,1.25,h-.05]:
+  levels=[.15,.70,1.25,h-.05] if h>1.6 else [.15,.56,.99,h-.05]
+  for j,yy in enumerate(levels):
    box('Shelf plank',(x,yy,z),(w,.09,.43),oak,.014)
-   if yy<h-.1:
-    for i in range(4):
-     xx=x+(i-1.5)*w*.18
-     box('Book or carton',(xx,yy+.18,z),(.13+.02*(i%2),.27,.29),[blue,clay,card,cream][i],.017,False)
-   elif id=='biblioteca':
-    on_top(id+'_top',x,yy+.045,z,w,.43,lambda:(vase(x-.35,yy+.045,z),books(x+.25,yy+.045,z,.25,.19,3)))
-   elif id=='estante_invitados':
-    on_top(id+'_top',x,yy+.045,z,w,.43,lambda:(tissue(x-.23,yy+.045,z),books(x+.21,yy+.045,z,.22,.18,2)))
+   y=yy+.045
+   def shelf_display():
+    if id=='biblioteca':
+     if j==0:
+      for i in range(5):upright_book(x-.47+i*.060,y,z, i,.19,.26+.008*(i%2),.043,True)
+      upright_book(x-.04,y,z-.055,5,.20,.30,.045)
+      books(x+.22,y,z+.022,.20,.16,3,6)
+      vinyl_cat(x+.43,y,z+.025)
+     elif j==1:
+      upright_book(x-.38,y,z-.035,8,.21,.30,.045)
+      books(x-.10,y,z+.015,.22,.17,3,9)
+      lava_lamp(x+.15,y,z,.34)
+      small_plant(x+.39,y,z+.025)
+     elif j==2:
+      for i in range(4):upright_book(x-.45+i*.068,y,z,8+i,.18,.28+.01*(i%2),.046,True)
+      upright_book(x-.02,y,z-.03,1,.21,.32,.037)
+      explorer(x+.23,y,z+.04,red)
+      vinyl_cat(x+.43,y,z+.01,True)
+     else:
+      vase(x-.35,y,z);books(x+.20,y,z,.24,.18,3,3);explorer(x+.43,y,z,teal)
+    else:
+     if j==0:
+      for i in range(4):upright_book(x-.32+i*.056,y,z,i+4,.18,.26+.01*(i%2),.039,True)
+      books(x+.03,y,z,.20,.16,3,10)
+      vinyl_cat(x+.29,y,z+.035)
+     elif j==1:
+      upright_book(x-.25,y,z-.035,6,.18,.28,.038)
+      lava_lamp(x+.02,y,z,.29)
+      explorer(x+.26,y,z+.015,blue)
+     elif j==2:
+      upright_book(x-.24,y,z-.04,9,.18,.28,.04)
+      books(x+.025,y,z+.035,.18,.15,2,0)
+      small_plant(x+.28,y,z)
+     else:
+      tissue(x-.23,y,z);small_plant(x+.20,y,z)
+   on_top(id+('_top' if j==3 else '_shelf_'+str(j+1)),x,y,z,w-.16 if j<3 else w,.43,lambda:around(x,z,pi,shelf_display) if id=='estante_invitados' else shelf_display())
  group(id,make)
 
 reset()
@@ -274,6 +393,25 @@ seat("silla_escritorio",-4.95,-.20,1)
 credenza("comoda",-8.70,.64,1.65,.57,.88,oak,-1,lambda x,y,z:(lamp((x-.48,y,z),.45),bottle((x+.43,y,z),sage,.20),tray(x+.18,y,z),tissue(x-.10,y,z)))
 wall_frame("cuadro_dormitorio",-7.35,-2.96,1.90,1)
 group("alfombra_dormitorio",lambda:rug_model((-7.35,.043,.12),(1.95,.65)),[],flat=True)
+# Wall-mounted reading nook: real brackets, printed comics, miniature
+# vinyl figures, a lava lamp and succulent, just like a collector's display.
+def bedroom_wall_shelves():
+ x,z=-4.95,.82;w,d=1.28,.35
+ for j,y in enumerate([1.48,2.00]):
+  box('Floating collector shelf',(x,y-.025,z),(w,.05,d),white,.014)
+  for dx in [-.49,.49]:
+   box('Wall shelf bracket',(x+dx,y-.14,.974),(.05,.20,.043),white,.008,False)
+   rod('Shelf diagonal brace',(x+dx,y-.23,.96),(x+dx,y-.05,.68),.019,white,False)
+  def items():
+   if j==0:
+    upright_book(x-.43,y,z-.01,6,.19,.30,.04)
+    for i in range(3):upright_book(x-.20+i*.056,y,z,2+i,.16,.26,.041,True)
+    vinyl_cat(x+.10,y,z+.018,True);lava_lamp(x+.36,y,z,.32)
+   else:
+    books(x-.38,y,z,.22,.16,3,2);upright_book(x-.08,y,z-.015,9,.19,.30,.04)
+    explorer(x+.16,y,z+.02,red);small_plant(x+.40,y,z)
+  on_top("repisa_principal_"+str(j+1),x,y,z,w,d,lambda:around(x,z,pi,items))
+group("repisas_coleccion_dormitorio",bedroom_wall_shelves,[],flat=True)
 endroom("rebuild_dormitorio")
 room="invitados"
 bed("cama_invitados",-8.45,-7.23,1.30,2.08,teal)

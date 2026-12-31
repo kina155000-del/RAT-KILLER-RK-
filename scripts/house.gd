@@ -10,6 +10,7 @@ var upper_perches: Array[Dictionary]=[]
 var furniture_geometry: Array=[]
 var picture_records:Array[Dictionary]=[]
 var windows: Array[Dictionary]=[]
+var curtains: Dictionary={}
 var rat_navigation: RKRatNavigation
 var basement:RKBasement
 var basement_blend:=0.0
@@ -34,6 +35,9 @@ var render_quality:=1
 var active_shadow_room:=""
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
+# Broad window fabric is reachable over fixed furniture and stair rails,
+# but the same exact pointer ray, indoor-side and occlusion checks apply.
+const CURTAIN_REACH := 2.85
 const LAMP_ON := Color(1.0,0.86,0.59)
 const LAMP_OFF := Color(0.25,0.26,0.25)
 
@@ -352,12 +356,12 @@ func build_window(origin: Vector3,width: float,height: float,side_axis: bool,id:
 	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var normal:=Vector3(outward,0,0) if side_axis else Vector3(0,0,outward)
 	windows.append({"id":id,"center":origin+Vector3(0,height*0.5,0),"origin":origin,"normal":normal,"glass":glass,"width":width,"height":height})
-	# Fabric side curtains on inside face only, leaving a real visible opening.
-	for side in [-1,1]:
-		var curtain_color:=Color(0.29,0.43,0.43).lightened(0.12 if id.begins_with("dormitorio") else 0.0)
-		for k in 3:
-			_window_box(origin,side*(width*0.5+0.025-float(k)*0.088),height*0.5,-outward*0.33,0.10,height+0.14,0.085,side_axis,curtain_color.lightened(k*0.026))
-	_window_box(origin,0,height+0.16,-outward*0.33,width+0.18,0.065,0.065,side_axis,outer_color)
+	# Draw the real fabric along the existing window: no added collision or
+	# second interaction system.
+	var curtain:=RKCurtain.new()
+	add_child(curtain)
+	curtain.setup(id,origin,width,height,normal,render_quality)
+	curtains[id]=curtain
 
 func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector3,normal: Vector3) -> void:
 	var base := box(fixture+Vector3(0,0.08,0),Vector3(0.83,0.13,0.83),Color(0.25,0.29,0.29),false,false)
@@ -567,6 +571,22 @@ func nearby_switch(camera: Camera3D) -> String:
 		chosen=id
 	return chosen
 
+func nearby_curtain(camera:Camera3D)->String:
+	if not is_instance_valid(camera):return ""
+	var start:=camera.global_position
+	var forward:Vector3=-camera.global_basis.z
+	var shortest:=CURTAIN_REACH+.001
+	var chosen:=""
+	for id in curtains:
+		var curtain:RKCurtain=curtains[id]
+		var t:=curtain.aim_distance(start,forward,CURTAIN_REACH)
+		if t<0.0 or t>=shortest:continue
+		var query:=PhysicsRayQueryParameters3D.create(start,start+forward*t,1)
+		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():continue
+		shortest=t
+		chosen=id
+	return chosen
+
 func nearby_interactable(camera: Camera3D) -> String:
 	if interaction_guard.is_valid() and interaction_guard.call():return ""
 	if not is_instance_valid(camera):
@@ -576,7 +596,10 @@ func nearby_interactable(camera: Camera3D) -> String:
 	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty() and hit.collider is RKDoor:
 		return "door:"+hit.collider.door_id
-	return nearby_switch(camera)
+	var switch_id:=nearby_switch(camera)
+	if switch_id!="":return switch_id
+	var curtain_id:=nearby_curtain(camera)
+	return "curtain:"+curtain_id if curtain_id!="" else ""
 
 func accepts_light_touch(at: Vector2) -> bool:
 	return is_instance_valid(light_prompt) and light_prompt.visible and is_instance_valid(resident) and resident.touch_enabled and light_prompt.get_global_rect().has_point(at)
@@ -594,6 +617,10 @@ func toggle_nearby_light() -> void:
 		var door: RKDoor=doors[id.trim_prefix("door:")]
 		door.toggle()
 		update_light_prompt(id)
+	elif id.begins_with("curtain:"):
+		var curtain:RKCurtain=curtains[id.trim_prefix("curtain:")]
+		curtain.toggle()
+		update_light_prompt(id)
 	elif id!="":
 		set_room_light(id,not room_lights[id].on)
 		update_light_prompt(id)
@@ -608,6 +635,9 @@ func update_light_prompt(id: String) -> void:
 	if id.begins_with("door:"):
 		var door: RKDoor=doors[id.trim_prefix("door:")]
 		light_prompt.text="%s · %s puerta de %s" % [control,"Cerrar" if door.target_open else "Abrir",door.title]
+	elif id.begins_with("curtain:"):
+		var curtain:RKCurtain=curtains[id.trim_prefix("curtain:")]
+		light_prompt.text="%s · %s cortinas" % [control,"Cerrar" if curtain.target_open else "Abrir"]
 	else:
 		var data: Dictionary=room_lights[id]
 		light_prompt.text="%s · %s luz de %s" % [control,"Apagar" if data.on else "Prender",data.title.to_lower()]
@@ -619,6 +649,8 @@ func _physics_process(delta: float) -> void:
 		return
 	for door in doors.values():
 		door.update_motion(delta)
+	for curtain in curtains.values():
+		curtain.update_motion(delta)
 	var p := find_resident()
 	if not is_instance_valid(p) or not p.enabled:
 		update_light_prompt("")
