@@ -67,10 +67,14 @@ func _ready() -> void:
 			{"id":"fachada_lateral","duration":2.5,"a":Vector3(12.4,2.65,11.5),"b":Vector3(11.8,2.55,10.7),"look_a":Vector3(2.5,1.7,-.5),"look_b":Vector3(3.5,1.7,1.0)},
 			{"id":"exterior","duration":2.5,"a":Vector3(0,1.66,11.4),"b":Vector3(0,1.64,7.3),"look_a":Vector3(0,1.48,6),"look_b":Vector3(0,1.44,4.8)},
 			{"id":"vestibulo","duration":2.2,"a":Vector3(0,1.57,5.25),"b":Vector3(-2.25,1.57,5.15),"look_a":Vector3(0,1.32,4.25),"look_b":Vector3(-6.2,1.1,3.8)},
-			{"id":"sala","duration":2.6,"a":Vector3(-3.15,1.58,2.6),"b":Vector3(-3.7,1.58,1.4),"look_a":Vector3(-7.4,.95,3.2),"look_b":Vector3(-7.6,1.0,3.8)},
-			{"id":"cocina","duration":2.6,"a":Vector3(2.7,1.58,2.0),"b":Vector3(3.7,1.58,3.5),"look_a":Vector3(7.6,1.05,3.2),"look_b":Vector3(9.0,1.05,4.4)},
-			{"id":"dormitorio","duration":2.6,"a":Vector3(-4.9,1.58,-1.45),"b":Vector3(-5.6,1.58,-3.6),"look_a":Vector3(-7.55,1.0,-6.25),"look_b":Vector3(-7.55,.95,-6.25)},
-			{"id":"lavanderia","duration":2.6,"a":Vector3(3.7,1.58,-1.5),"b":Vector3(4.5,1.58,-3.8),"look_a":Vector3(8.85,1.0,-4.25),"look_b":Vector3(8.85,1.1,-4.25)},
+			{"id":"sala","duration":3.0,"a":Vector3(-3.15,1.58,2.6),"b":Vector3(-3.7,1.58,1.4),"look_a":Vector3(-7.4,.95,3.2),"look_b":Vector3(-7.6,1.0,3.8)},
+			{"id":"sala_detalle","duration":2.4,"a":Vector3(-4.2,1.24,2.65),"b":Vector3(-5.45,1.26,2.15),"look_a":Vector3(-7.42,.64,4.55),"look_b":Vector3(-7.25,.68,3.4)},
+			{"id":"cocina","duration":3.0,"a":Vector3(2.7,1.58,2.0),"b":Vector3(3.7,1.58,3.5),"look_a":Vector3(7.6,1.05,3.2),"look_b":Vector3(9.0,1.05,4.4)},
+			{"id":"cocina_detalle","duration":2.0,"a":Vector3(7.0,1.40,2.8),"b":Vector3(7.22,1.38,4.3),"look_a":Vector3(9.1,1.04,3.95),"look_b":Vector3(9.15,1.10,5.1)},
+			{"id":"dormitorio","duration":3.0,"a":Vector3(-4.9,1.58,-1.45),"b":Vector3(-5.6,1.58,-3.6),"look_a":Vector3(-7.55,1.0,-6.25),"look_b":Vector3(-7.55,.95,-6.25)},
+			{"id":"cama_detalle","duration":2.3,"a":Vector3(-6.05,1.22,-4.65),"b":Vector3(-6.18,1.20,-5.05),"look_a":Vector3(-7.55,.87,-6.2),"look_b":Vector3(-7.55,.82,-6.65)},
+			{"id":"lavanderia","duration":3.0,"a":Vector3(3.7,1.58,-1.5),"b":Vector3(4.5,1.58,-3.8),"look_a":Vector3(8.85,1.0,-4.25),"look_b":Vector3(8.85,1.1,-4.25)},
+			{"id":"lavanderia_detalle","duration":2.0,"a":Vector3(6.15,1.28,-2.65),"b":Vector3(6.45,1.15,-2.65),"look_a":Vector3(8.2,.58,-4.25),"look_b":Vector3(8.9,.62,-4.25)},
 			{"id":"bodega","duration":2.6,"a":Vector3(4.7,1.58,-6.6),"b":Vector3(6.4,1.58,-7.1),"look_a":Vector3(8.8,1.0,-7.15),"look_b":Vector3(9.1,1.0,-7.15)}
 		]
 	var duration:=0.0

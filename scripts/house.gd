@@ -69,10 +69,8 @@ func build(lobby: bool, quality: int) -> void:
 		[Vector3(5.2,0.015,-2.85),Vector3(10.0,0.03,5.4),Color(0.39,0.40,0.37)],
 		[Vector3(5.2,0.015,-7.3),Vector3(10.0,0.03,2.7),Color(0.43,0.39,0.33)]]:
 		box(data[0],data[1],data[2],false,false)
-	for x in range(-10,11):
-		box(Vector3(x,0.035,3),Vector3(0.025,0.008,5.7),Color(0.36,0.29,0.22),false,false)
-	for z in range(1,6):
-		box(Vector3(5.2,0.036,z),Vector3(10.0,0.008,0.025),Color(0.37,0.43,0.42),false,false)
+	# The authored timber and stone textures now provide true surface seams,
+	# avoiding oversized dark grid lines over the furniture.
 	for x in [-13.8,13.8]:
 		box(Vector3(x,0.58,0),Vector3(0.18,1.2,26.5),wood,true)
 	box(Vector3(0,0.58,-13.1),Vector3(27.8,1.2,0.18),wood,true)
@@ -228,6 +226,21 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 
 func box(pos: Vector3, size: Vector3, color: Color, collision: bool, obstacle: bool = true, rotation_value: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var m := RKVisuals.shape(self,"box",pos,size,color,rotation_value)
+	# Per-house material enrichment only; physics and object scale unchanged.
+	if size.y<0.08 and size.x>5.0 and size.z>2.0 and absf(pos.y-0.015)<0.02:
+		if pos.x<0:
+			m.material_override=RKHouseMaterials.surface("oak_floor",0.45,Color(1.0,0.98,0.94) if pos.z>0 else Color(0.88,0.87,0.83))
+		elif pos.z>-5.6:
+			m.material_override=RKHouseMaterials.surface("tile_floor",0.45,Color(1,1,0.99) if pos.z>0 else Color(0.87,0.92,0.91))
+		else:m.material_override=RKHouseMaterials.surface("concrete_floor",0.65)
+	elif pos.y<0 and size.x>20 and size.z>20 and color==Color(0.25,0.36,0.26):
+		m.material_override=RKHouseMaterials.surface("garden_grass",0.65)
+	elif absf(pos.y-3.76)<0.04 and size.x>10.0 and size.z>14.0:
+		m.material_override=RKHouseMaterials.surface("roof_slate",0.55)
+	elif color==Color(0.66,0.67,0.61) or color==Color(0.62,0.65,0.60):
+		m.material_override=RKHouseMaterials.surface("wall_plaster",0.80,Color(0.96,0.96,0.93))
+	elif pos.y>3.1 and size.x>15.0 and size.z>13.0:
+		m.material_override=RKHouseMaterials.surface("wall_plaster",0.65,Color(1.00,0.98,0.95))
 	if collision:
 		collider(pos,size,obstacle,rotation_value)
 	return m
@@ -257,7 +270,7 @@ func roof_gable(z: float,color: Color) -> void:
 	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,0,1,2])
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var visual:=MeshInstance3D.new()
-	visual.mesh=mesh;visual.material_override=RKVisuals.material(color,0.86)
+	visual.mesh=mesh;visual.material_override=RKHouseMaterials.surface("wall_plaster",0.8,Color(0.96,0.96,0.93))
 	visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(visual)
 
@@ -552,7 +565,8 @@ func _process(delta: float) -> void:
 	var env := environment_node.environment
 	# Soft twilight outdoors; dimmer interiors, without global fog in a small room.
 	env.fog_density=lerpf(0.033,0.006,indoor_blend)
-	env.ambient_light_energy=lerpf(0.48,0.21,indoor_blend)
+	env.ambient_light_energy=lerpf(0.48,0.34,indoor_blend)
+	env.ambient_light_color=Color(0.69,0.77,0.91).lerp(Color(0.93,0.86,0.76),indoor_blend)
 	lighting.light_energy=lerpf(0.83,0.24,indoor_blend)
 
 func _notification(what: int) -> void:
@@ -563,9 +577,13 @@ func _notification(what: int) -> void:
 
 func wall_x(a: float,b: float,z: float,color: Color) -> void:
 	box(Vector3((a+b)/2,1.52,z),Vector3(b-a,3.04,WALL_THICKNESS),color,true)
+	for side in [-1,1]:
+		box(Vector3((a+b)*0.5,0.075,z+side*(WALL_THICKNESS*0.5+.018)),Vector3(b-a,.13,.045),Color(.34,.24,.16),false,false)
 
 func wall_z(a: float,b: float,x: float,color: Color) -> void:
 	box(Vector3(x,1.52,(a+b)/2),Vector3(WALL_THICKNESS,3.04,b-a),color,true)
+	for side in [-1,1]:
+		box(Vector3(x+side*(WALL_THICKNESS*0.5+.018),.075,(a+b)*0.5),Vector3(.045,.13,b-a),Color(.34,.24,.16),false,false)
 
 # Height-aware navigation: physical underpasses remain blocked to the player,
 # but a rodent fits only if its exact hitbox height and width fit the gap.

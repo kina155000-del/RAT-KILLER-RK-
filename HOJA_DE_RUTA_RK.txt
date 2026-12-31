@@ -1311,3 +1311,16 @@ REGISTRO - Pulido visual de la casa y luces (30/12/2026)
   y piloto verde/ámbar. E, Y o interacción táctil; cada luz se controla
   independientemente, sin introducir mensajes adicionales.
   Verificación nativa: 58 checks de casa, 61 de circuitos y controles.
+
+REGISTRO - Remaster artístico de decoración (31/12/2026)
+  Seis modelos 3D originales por zona: sala, cocina, dormitorio, lavadero,
+  bodega y jardín. Se reemplazan muebles de cajas por geometría de bordes
+  redondeados, textiles y costuras, maderas, patas torneadas, puertas,
+  tiradores y electrodomésticos detallados. Superficies de madera, baldosa,
+  hormigón, yeso, césped y techo con texturas originales. Sombras selectivas
+  para muebles principales en calidad media/alta y sin sombras de mobiliario
+  en baja; se retira decoración duplicada. 127.352 triángulos, 132 superficies
+  de material; seis escenas, aproximadamente 5,2 MB en GLB.
+  Colisiones, distribución, rutas, puertas/ventanas/interruptores, cama baja
+  y refugios intactos. Validación visual real por Movie Writer y nuevas
+  pruebas de arte en Godot 4.4.1, para ambas calidades.

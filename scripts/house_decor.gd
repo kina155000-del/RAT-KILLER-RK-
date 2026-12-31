@@ -6,6 +6,9 @@ var parent: Node3D
 var quality: int
 var batches: Dictionary = {}
 var primitive_meshes: Dictionary = {}
+var artwork_loaded: Dictionary={}
+static var art_cache: Dictionary={}
+var art_root: Node3D
 var zone := "Exterior"
 var offset:=Vector3.ZERO
 
@@ -63,11 +66,77 @@ func finish() -> void:
 		batch.name=data.zone+"_"+str(root.get_child_count())
 		batch.multimesh=mesh
 		batch.material_override=RKVisuals.material(data.color,0.82,data.emission)
+		if data.zone=="Avenida" and data.kind=="box" and data.color==Color(0.24,0.33,0.29):
+			batch.material_override=RKHouseMaterials.surface("garden_grass",0.65)
 		# Static props have no shadow casting, including on medium/high. Core
 		# house structure still casts shadows per graphics settings.
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(batch)
+	contact_shadows(root)
 	batches.clear()
+
+func load_art(name: String) -> bool:
+	if artwork_loaded.has(name):return artwork_loaded[name]
+	var path: String="res://assets/house/"+name+".glb"
+	if not ResourceLoader.exists(path):
+		push_error("RK missing custom room model: "+path)
+		artwork_loaded[name]=false
+		return false
+	if not art_cache.has(name):art_cache[name]=load(path)
+	var scene: PackedScene=art_cache[name]
+	if scene==null:
+		artwork_loaded[name]=false
+		return false
+	if not is_instance_valid(art_root):
+		art_root=Node3D.new()
+		art_root.name="RK_Furniture_Art"
+		parent.add_child(art_root)
+	var model:=scene.instantiate() as Node3D
+	model.name="Art_"+name
+	art_root.add_child(model)
+	for value in model.find_children("*","MeshInstance3D",true,false):
+		var mesh: MeshInstance3D=value
+		# Only major rounded furniture casts shadows on medium/high. Tiny
+		# details and low-quality mobile meshes stay shadow-free.
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality>=1 and mesh.name.begins_with("Shadow_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	artwork_loaded[name]=true
+	return true
+
+func contact_shadows(root: Node3D) -> void:
+	# One instanced draw call with feathered contact occlusion under major
+	# props. Shadows never add colliders or fill the bed's true opening.
+	var entries: Array=[
+		[Vector3(-7.5,.058,4.6),Vector2(2.46,1.26)],
+		[Vector3(-4.6,.058,3.75),Vector2(1.18,1.20)],
+		[Vector3(-7.25,.062,3.1),Vector2(1.60,.95)],
+		[Vector3(-7.25,.058,1.05),Vector2(2.15,.80)],
+		[Vector3(-9.75,.058,1.6),Vector2(.76,1.57)],
+		[Vector3(9.15,.058,4.55),Vector2(1.85,2.60)],
+		[Vector3(9.05,.058,1.1),Vector2(1.35,1.10)],
+		[Vector3(5.35,.058,3.15),Vector2(1.72,1.40)],
+		[Vector3(-7.55,.058,-6.25),Vector2(2.55,2.52)],
+		[Vector3(-1.7,.058,-7.7),Vector2(2.25,1.07)],
+		[Vector3(8.9,.058,-4.25),Vector2(1.25,1.22)],
+		[Vector3(7.45,.058,-4.25),Vector2(1.25,1.22)],
+		[Vector3(1.65,.058,-4.5),Vector2(1.25,1.20)],
+		[Vector3(2.0,.058,-7.68),Vector2(1.70,.98)],
+		[Vector3(3.75,.058,-7.9),Vector2(1.18,.86)],
+		[Vector3(4.05,.045,8.25),Vector2(.92,.90)],
+		[Vector3(-4.05,.045,8.25),Vector2(.92,.90)]]
+	var quad:=PlaneMesh.new()
+	quad.size=Vector2.ONE
+	var multi:=MultiMesh.new()
+	multi.transform_format=MultiMesh.TRANSFORM_3D
+	multi.mesh=quad
+	multi.instance_count=entries.size()
+	for i in entries.size():
+		var pos: Vector3=entries[i][0];var dims: Vector2=entries[i][1]
+		multi.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(dims.x,1,dims.y)),pos))
+	var node:=MultiMeshInstance3D.new()
+	node.name="FurnitureContactShadows"
+	node.multimesh=multi;node.material_override=RKHouseMaterials.contact()
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(node)
 
 func house_trim() -> void:
 	zone="Fachada"
@@ -115,6 +184,7 @@ func house_trim() -> void:
 	piece(Vector3(-2.0,1.52,12.60),Vector3(0.32,0.045,0.025),DARK)
 
 func living() -> void:
+	if load_art("living"):return
 	zone="Sala"
 	# Sofa back, two rolled cushions, arms and legs. Fit original footprint.
 	piece(Vector3(-7.5,0.29,4.6),Vector3(2.18,0.44,1.04),TEAL)
@@ -164,6 +234,7 @@ func living() -> void:
 		for k in 5:piece(Vector3(-9.39,y+0.19,1.10+k*0.22),Vector3(0.09,0.28,0.17),[TEAL,IVORY,Color(0.49,0.27,0.19)][k%3])
 
 func kitchen() -> void:
+	if load_art("kitchen"):return
 	zone="Cocina"
 	# Counter fronts, handles, steel sink with raised edges and cooktop.
 	offset=Vector3(1.45,0,0)
@@ -204,6 +275,7 @@ func kitchen() -> void:
 			for dz in [-0.17,0.17]:piece(Vector3(x,0.24,z+dz),Vector3(0.07,0.48,0.07),WOOD)
 
 func bedroom() -> void:
+	if load_art("bedroom"):return
 	zone="Dormitorio"
 	# Realistic lower frame, clear 0.44m rodent gap, 4 visible legs.
 	var bed:=Vector3(-7.55,0,-6.25)
@@ -224,6 +296,7 @@ func bedroom() -> void:
 	piece(Vector3(-10.11,2.02,-3.5),Vector3(0.025,0.63,0.43),Color(0.64,0.52,0.32))
 
 func utility() -> void:
+	if load_art("laundry"):return
 	zone="Servicio"
 	# Laundry appliances and adjacent storage, compact against rear partition.
 	for x in [8.9,7.45]:
@@ -240,6 +313,7 @@ func utility() -> void:
 	piece(Vector3(10.17,2.74,-3.0),Vector3(.06,.06,5.0),STEEL)
 
 func storage() -> void:
+	if load_art("storage"):return
 	zone="Bodega"
 	# Open low shelf: true 1.18m gap underneath, suitable for crouching and rats.
 	for y in [1.24,1.92]:
@@ -257,6 +331,7 @@ func storage() -> void:
 # Small cohesive domestic detail, grouped by room and material for existing batching.
 # Every new substantial floor obstacle has its matching house collider.
 func furnishing_details() -> void:
+	if artwork_loaded.get("living",false) and artwork_loaded.get("kitchen",false) and artwork_loaded.get("bedroom",false) and artwork_loaded.get("laundry",false) and artwork_loaded.get("storage",false):return
 	var cream:=Color(0.88,0.82,0.68)
 	var ochre:=Color(0.72,0.47,0.22)
 	var rust:=Color(0.48,0.23,0.17)
@@ -380,6 +455,7 @@ func furnishing_details() -> void:
 		piece(Vector3(x,.43,-5.29),Vector3(.22,.29,.16),ochre)
 
 func garden() -> void:
+	if load_art("garden"):return
 	zone="Jardin"
 	var leaf:=Color(.28,.43,.28)
 	var bright:=Color(.37,.50,.29)
