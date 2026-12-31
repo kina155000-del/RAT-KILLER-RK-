@@ -117,6 +117,64 @@ static func character_scene(path: String) -> PackedScene:
 		character_scenes[path] = resource
 	return character_scenes[path] as PackedScene
 
+
+# Three original fantasy/arcade exterior props. They are entirely visual,
+# use cached primitive meshes and have no functional internal construction.
+const VIRTUAL_TRAP_IDS = ["arcade_bomb","toxic_bait","toxic_cloud"]
+
+static func virtual_trap_model(id: String) -> Node3D:
+	if id not in VIRTUAL_TRAP_IDS:
+		return null
+	var model:=Node3D.new()
+	model.name="ArcadeProp_"+id
+	model.set_meta("rk_arcade_trap", id)
+	var shell:=Color(0.085,0.12,0.18)
+	var trim:=Color(0.27,0.33,0.43)
+	var accent:=Color(1.0,0.35,0.075) if id=="arcade_bomb" else (Color(0.18,1.0,0.50) if id=="toxic_bait" else Color(0.65,0.30,1.0))
+	# Floating holographic gem on a stylized RK presentation plinth.
+	shape(model,"cylinder",Vector3(0,0.045,0),Vector3(0.86,0.045,0.86),shell)
+	shape(model,"cylinder",Vector3(0,0.104,0),Vector3(0.76,0.022,0.76),trim)
+	shape(model,"cylinder",Vector3(0,0.132,0),Vector3(0.63,0.013,0.63),accent,Vector3.ZERO,0.55)
+	for i in 5:
+		var a:=TAU*float(i)/5.0
+		var p:=Vector3(cos(a)*0.30,0.085,sin(a)*0.30)
+		shape(model,"box",p,Vector3(0.10,0.10,0.12),trim,Vector3(0,-a,0))
+	var lamp:=Node3D.new()
+	lamp.name="Lamp"
+	model.add_child(lamp)
+	match id:
+		"arcade_bomb":
+			shape(model,"sphere",Vector3(0,0.35,0),Vector3(0.52,0.36,0.52),shell)
+			shape(lamp,"sphere",Vector3(0,0.39,0),Vector3(0.35,0.35,0.35),accent,Vector3.ZERO,1.15)
+			for i in 5:
+				var a:=TAU*float(i)/5.0
+				shape(model,"box",Vector3(cos(a)*0.26,0.30,sin(a)*0.26),Vector3(0.10,0.31,0.09),trim,Vector3(0,-a+PI*0.5,0.30))
+			shape(lamp,"cylinder",Vector3(0,0.47,0),Vector3(0.39,0.014,0.39),Color(1.0,0.84,0.40),Vector3.ZERO,0.85)
+		"toxic_bait":
+			var bait_node:=Node3D.new()
+			bait_node.name="Bait"
+			model.add_child(bait_node)
+			shape(bait_node,"cone",Vector3(0,0.33,0),Vector3(0.39,0.15,0.39),accent,Vector3.ZERO,0.68)
+			shape(bait_node,"cone",Vector3(0,0.18,0),Vector3(0.39,0.075,0.39),Color(0.07,0.62,0.38),Vector3(PI,0,0),0.32)
+			for i in 3:
+				var a:=TAU*float(i)/3.0
+				shape(lamp,"sphere",Vector3(sin(a)*0.23,0.31,cos(a)*0.23),Vector3(0.10,0.10,0.10),accent,Vector3.ZERO,0.72)
+			shape(model,"cylinder",Vector3(0,0.16,0),Vector3(0.52,0.015,0.52),Color(0.15,0.30,0.23))
+		"toxic_cloud":
+			shape(model,"sphere",Vector3(0,0.23,0),Vector3(0.55,0.20,0.55),shell)
+			shape(lamp,"sphere",Vector3(0,0.36,0),Vector3(0.33,0.25,0.33),accent,Vector3.ZERO,0.95)
+			for i in 4:
+				var a:=TAU*float(i)/4.0
+				shape(lamp,"sphere",Vector3(cos(a)*0.18,0.45+0.045*sin(a),sin(a)*0.18),Vector3(0.18,0.16,0.18),Color(0.81,0.62,1.0),Vector3.ZERO,0.42)
+			shape(lamp,"sphere",Vector3(0,0.59,0),Vector3(0.22,0.16,0.22),Color(0.88,0.73,1.0),Vector3.ZERO,0.36)
+	return model
+
+static func trap_model(id: String) -> Node3D:
+	if id in VIRTUAL_TRAP_IDS:
+		return virtual_trap_model(id)
+	var scene:=character_scene("res://assets/traps/trap_%s.glb" % id)
+	return scene.instantiate() as Node3D if scene != null else Node3D.new()
+
 static func rat_model(species: String, low_detail: bool) -> Node3D:
 	var id := species if RKRules.SPECIES.has(species) else "common"
 	var suffix := "_lite" if low_detail else ""

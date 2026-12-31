@@ -49,9 +49,12 @@ const TRAPS = {
 	"snap":{"name":"Cepo de resorte","description":"Elimina un ratón o una rata común, veloz o dorada. A las grandes las hiere y frena.","price":0,"radius":0.34,"lure":3.2,"damage":60,"hold":1.2,"uses":1,"cooldown":0.0},
 	"glue":{"name":"Bandeja de pegamento","description":"Inmoviliza hasta 3 ratas durante 8 s para rematarlas. La tanque se libera antes.","price":90,"radius":0.44,"lure":3.8,"damage":0,"hold":8.0,"uses":3,"cooldown":0.0},
 	"cage":{"name":"Jaula de captura","description":"Captura y retira una rata de cualquier especie, salvo la tanque.","price":260,"radius":0.40,"lure":4.5,"damage":0,"hold":0.0,"uses":1,"cooldown":0.0},
-	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5}
+	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5},
+	"arcade_bomb":{"name":"Bomba de pulso RK","description":"Dispositivo ficticio de pulso arcade. Estallido luminoso de eliminación en grupo.","price":880,"radius":1.3,"lure":0.0,"damage":160,"hold":0.0,"uses":1,"cooldown":0.0},
+	"toxic_bait":{"name":"Cebo arcano RK","description":"Cebo virtual que atrae a las ratas y aplica un estado de desgaste temporal.","price":390,"radius":0.45,"lure":3.5,"damage":40,"hold":0.0,"uses":1,"cooldown":0.0},
+	"toxic_cloud":{"name":"Nube espectral RK","description":"Nube de fantasía con un estado temporal de desgaste en su área de juego.","price":740,"radius":1.4,"lure":0.0,"damage":65,"hold":0.0,"uses":1,"cooldown":0.0}
 }
-const TRAP_ORDER = ["snap", "glue", "cage", "shock"]
+const TRAP_ORDER = ["snap", "glue", "cage", "shock", "arcade_bomb", "toxic_bait", "toxic_cloud"]
 const MAX_ACTIVE_TRAPS = 3
 # One upgrade table for every permanent improvement; level 1 is free.
 const EQUIPMENT_UPGRADES = {

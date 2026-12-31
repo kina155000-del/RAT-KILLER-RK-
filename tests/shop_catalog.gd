@@ -133,7 +133,7 @@ func run() -> void:
 	check(is_instance_valid(catalog) and game.state=="menu","lobby keyboard opens real showroom")
 	if not is_instance_valid(catalog):
 		get_tree().quit(1);return
-	check(catalog.entries.size()==16 and catalog.cards.size()==16,"eight weapons, three suits, four traps and extra trap")
+	check(catalog.entries.size()==19 and catalog.cards.size()==19,"eight weapons, three suits, seven traps and extra trap")
 	check(catalog.preview.own_world_3d and catalog.preview_container.stretch_shrink==2,"isolated viewport reduced on low quality")
 	check(not game.world.visible and catalog.turntable.get_child_count()==1,"lobby hidden; exactly one live display model")
 	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled and not catalog.upgrade_action.disabled,"starter equipped with available upgrade")
@@ -234,6 +234,19 @@ func run() -> void:
 	check(catalog.entries[catalog.selected_index].id=="elite" and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite exact model and price")
 	check(catalog.scroll.scroll_vertical>0,"TV focus scroll follows last card")
 	check(catalog.turntable.get_child_count()==1,"only one preview model after all products")
+	# New fantasy tools follow the same real shop purchase/equip/save path.
+	for new_id in RKVisuals.VIRTUAL_TRAP_IDS:
+		await select_item_by_pad(new_id)
+		var cost: int=RKRules.TRAPS[new_id].price
+		check(catalog.entries[catalog.selected_index].id==new_id and catalog.display_model.name=="Model_"+new_id and catalog.action.text==("COMPRAR · %d" % cost),"new virtual tool offered "+new_id)
+		var model:=catalog.display_model.get_child(0)
+		check(model.get_meta("rk_arcade_trap","")==new_id and model.find_children("*","MeshInstance3D",true,false).size()>=10 and load("res://assets/traps/icon_%s.png" % new_id)!=null,"distinct new 3D exterior and icon "+new_id)
+		await click(catalog.action)
+		expected_balance-=cost
+		check(Profile.traps.has(new_id) and Profile.equipped_trap==new_id and Profile.coins==expected_balance and catalog.action.disabled,"actual purchase and equip "+new_id)
+		catalog._buy_or_equip()
+		check(Profile.coins==expected_balance and not Profile.buy_trap(new_id),"duplicate purchase cannot charge "+new_id)
+	await select_item_by_pad("elite")
 	Profile.coins=elite_cost-0.5
 	catalog._refresh()
 	check(catalog.action.disabled and catalog.notice.text.contains("0,5"),"true insufficient suit funds shown")
@@ -243,6 +256,7 @@ func run() -> void:
 	check(game.state=="lobby" and game.world.visible and not is_instance_id_valid(preview_id),"back destroys preview and restores lobby")
 	check(Profile.load_profile() and Profile.coins==expected_balance and Profile.equipped_suit=="reinforced" and Profile.equipped_weapon=="shotgun","purchases and upgrades persisted without extra cost")
 	check(Profile.weapons.broom==2 and Profile.weapons.pistol==2 and Profile.weapons.shotgun==RKRules.MAX_WEAPON_LEVEL,"all three weapon upgrades persist on reload")
+	check(Profile.traps==["snap","arcade_bomb","toxic_bait","toxic_cloud"] and Profile.equipped_trap=="toxic_cloud","all three new virtual items persist without affecting starter")
 	Profile.quality=2
 	for i in 4:
 		game.show_shop()

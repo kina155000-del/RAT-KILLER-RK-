@@ -159,7 +159,7 @@ func run() -> void:
 	game.show_shop()
 	await tick(4)
 	catalog=game.screen.get_node("ShopCatalog")
-	check(catalog.entries.size()==16,"real catalog weapons, suits, traps and extra trap")
+	check(catalog.entries.size()==19,"real catalog weapons, suits, traps and extra trap")
 	# Upgrade every gun/tool, including original starter, through the actual
 	# showroom controls and exact current prices; no test profile mutations.
 	for id in ORDER:
