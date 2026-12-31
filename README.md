@@ -86,6 +86,10 @@ No ejecutar la escena de pruebas sobre un perfil real: crea compras y monedas de
 
 ## Plataformas y límites actuales
 
-La arquitectura usa Godot 4 Compatibility para facilitar Windows, Linux, Android y dispositivos Android TV/Google TV/Fire TV. Los controles están implementados en el código, pero todavía no se han verificado en dispositivos físicos ni generado instaladores/APK.
+La arquitectura usa Godot 4 Compatibility para facilitar Windows, Linux, Android y dispositivos Android TV/Google TV/Fire TV. Los controles están implementados en el código, pero todavía no se han probado los controles ni los instaladores/APK en dispositivos físicos.
 
-El prototipo incluye modelos low-poly procedurales, no assets artísticos finales. Aún faltan explosivos, francotiradores, efectos de audio, navegación IA avanzada, destructibilidad, más mapas, calidad gráfica final y compilaciones multiplataforma. No se ha medido el rendimiento gráfico en hardware real; las pruebas realizadas son headless.
+El prototipo incluye modelos low-poly procedurales, no assets artísticos finales. Aún faltan explosivos, francotiradores, efectos de audio, navegación IA avanzada, destructibilidad, más mapas, calidad gráfica final y pruebas multiplataforma en hardware real. No se ha medido el rendimiento gráfico en hardware real; las pruebas realizadas son headless.
+
+## Compilación automática
+
+GitHub Actions prueba y compila cada actualización de main para Windows, Linux, Android, Android TV/Google TV y Fire TV. Consulta [Compilaciones y firma Android](docs/COMPILACIONES.md). Los resultados con todas las verificaciones superadas se publican en Releases.

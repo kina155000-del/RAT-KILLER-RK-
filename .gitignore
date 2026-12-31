@@ -6,3 +6,9 @@ exports/
 *.aab
 *.exe
 *.pck
+/android/
+/dist/
+/logs/
+__pycache__/
+*.keystore
+*.jks

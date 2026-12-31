@@ -1,0 +1,205 @@
+name: Compilar RAT KILLER
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rk-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.4.1"
+
+jobs:
+  verify:
+    name: Validar proyecto y reglas de juego
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar Godot y plantillas
+        shell: bash
+        run: bash tools/setup_godot_ci.sh
+      - name: Importar proyecto y probar
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout -k 15s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/smoke.tscn 2>&1 | tee logs/smoke.log
+          grep -Fx 'RK smoke tests failures: 0' logs/smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/smoke.log; then exit 1; fi
+      - name: Conservar diagnóstico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-diagnostico-pruebas
+          path: logs/
+          if-no-files-found: ignore
+
+  desktop:
+    name: ${{ matrix.platform }}
+    needs: verify
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            preset: Windows Desktop
+            executable: RK.exe
+            kind: win
+            package: RK-Win.zip
+          - platform: Linux x64
+            preset: Linux
+            executable: RK.x86_64
+            kind: lin
+            package: RK-Lin.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar Godot y plantillas
+        shell: bash
+        run: bash tools/setup_godot_ci.sh
+      - name: Compilar y comprobar
+        shell: bash
+        env:
+          PRESET: ${{ matrix.preset }}
+          EXE: ${{ matrix.executable }}
+          KIND: ${{ matrix.kind }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/desktop dist
+          touch dist/.gdignore
+          timeout -k 15s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
+          timeout -k 15s 420s godot --headless --path . --export-release "$PRESET" "build/desktop/$EXE" 2>&1 | tee logs/export.log
+          test -s "build/desktop/$EXE"
+          if grep -E 'SCRIPT ERROR|Parse Error' logs/export.log; then exit 1; fi
+          if [[ "$KIND" == lin ]]; then
+            chmod +x "build/desktop/$EXE"
+            XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 90s "build/desktop/$EXE" --headless --quit-after 30 2>&1 | tee logs/exported-startup.log
+            if grep -E 'SCRIPT ERROR|Parse Error' logs/exported-startup.log; then exit 1; fi
+            tar -czf "dist/$PACKAGE" -C build/desktop .
+            tar -tzf "dist/$PACKAGE"
+          else
+            python3 -c 'import pathlib, sys; assert pathlib.Path(sys.argv[1]).open("rb").read(2)==b"MZ"' "build/desktop/$EXE"
+            python3 -m zipfile -c "dist/$PACKAGE" build/desktop/*
+            python3 -m zipfile -t "dist/$PACKAGE"
+          fi
+          test -s "dist/$PACKAGE"
+      - name: Subir paquete
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-package-${{ matrix.kind }}
+          path: dist/${{ matrix.package }}
+          if-no-files-found: error
+      - name: Conservar diagnóstico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-diagnostico-${{ matrix.kind }}
+          path: logs/
+          if-no-files-found: ignore
+
+  android:
+    name: Android, Google TV / Android TV y Fire TV
+    needs: verify
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar Godot y plantillas
+        shell: bash
+        run: bash tools/setup_godot_ci.sh
+      - name: Preparar herramientas para APK y banner
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y python3-pil fonts-dejavu-core openssl unzip
+      - name: Compilar, firmar y verificar APK
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+        run: bash tools/build_android_ci.sh
+      - name: Preparar archivos descargables
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/android
+          cp build/android/RK-{Android,TV,Frt}.apk dist/android/
+          cat logs/android-signing.txt logs/android-certificate.txt > dist/android/RK-SIGNING.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK-package-android
+          path: dist/android/
+          if-no-files-found: error
+      - name: Conservar diagnóstico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-diagnostico-android
+          path: logs/
+          if-no-files-found: ignore
+
+  release:
+    name: Publicar compilación completa en Releases
+    if: github.ref == 'refs/heads/main'
+    needs: [desktop, android]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RK-package-*
+          merge-multiple: true
+          path: release
+      - name: Verificar integridad y generar sumas
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          for f in RK-Win.zip RK-Lin.tar.gz RK-Android.apk RK-TV.apk RK-Frt.apk RK-SIGNING.txt; do test -s "$f"; done
+          unzip -tq RK-Win.zip
+          tar -tzf RK-Lin.tar.gz
+          for f in RK-Android.apk RK-TV.apk RK-Frt.apk; do unzip -tq "$f"; done
+          sha256sum RK-Win.zip RK-Lin.tar.gz RK-Android.apk RK-TV.apk RK-Frt.apk > SHA256SUMS.txt
+      - name: Publicar versión del commit probado
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Hay un commit más reciente; los artefactos verificados permanecen en Actions."
+            exit 0
+          fi
+          tag="rk-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          notes="Compilación automática de RAT KILLER v0.1. Commit: $GITHUB_SHA. Incluye Windows x64, Linux x64, Android (ARMv7/ARM64/x86_64), Android TV/Google TV y Fire TV (ARMv7/ARM64). Se verificaron las pruebas de juego y la integridad de los paquetes. El rendimiento y la instalación en dispositivos reales todavía requieren validación."
+          if grep -Fxq temporary-preview release/RK-SIGNING.txt; then
+            notes="$notes APK de prueba: firma temporal e identificador .preview; no actualiza APK de otras compilaciones sin reinstalar. Para preservar progreso entre actualizaciones, configurar firma persistente."
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "RAT KILLER · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" --notes "$notes" release/*
+          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+          printf '### RAT KILLER · compilación publicada\n\n%s\n' "$url" >> "$GITHUB_STEP_SUMMARY"

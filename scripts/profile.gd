@@ -14,7 +14,7 @@ var quality: int = 1
 var touch: bool = false
 
 func _ready() -> void:
-	touch = DisplayServer.is_touchscreen_available()
+	touch = DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv")
 	quality = 0 if OS.has_feature("mobile") else 1
 	load_profile()
 
