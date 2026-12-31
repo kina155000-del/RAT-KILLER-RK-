@@ -274,6 +274,8 @@ func buy_weapon(id: String) -> bool:
 	if not RKRules.WEAPONS.has(id) or weapons.has(id):
 		return false
 	var cost: int = RKRules.WEAPONS[id].price
+	if not RKRules.locked_by(RKRules.WEAPONS[id],total_kills).is_empty():
+		return false
 	if coins < cost:
 		return false
 	var before:=_snapshot()
@@ -299,6 +301,8 @@ func buy_suit(id: String) -> bool:
 	if not RKRules.SUITS.has(id) or id in suits:
 		return false
 	var cost: int = RKRules.SUITS[id].price
+	if not RKRules.locked_by(RKRules.SUITS[id],total_kills).is_empty():
+		return false
 	if coins < cost:
 		return false
 	var before:=_snapshot()

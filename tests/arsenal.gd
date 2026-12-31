@@ -7,8 +7,8 @@ var game
 var player: RKPlayer
 var catalog: RKShopCatalog
 const NEW_ITEMS=["bat","hammer","carbine","precision","pulse_launcher"]
-const ORDER=["broom","bat","pistol","hammer","shotgun","carbine","precision","pulse_launcher"]
-const NEW_PRICES=[120,600,2800,4400,6500]
+const ORDER=["broom","bat","pistol","hammer","shotgun","precision","carbine","pulse_launcher"]
+const NEW_PRICES=[60,400,3000,1500,6000]
 
 func check(ok: bool, message: String) -> void:
 	checks+=1
@@ -139,8 +139,9 @@ func run() -> void:
 	Profile.save_profile()
 	check(RKRules.WEAPON_ORDER==ORDER and RKRules.WEAPONS.size()==8,"eight ordered weapons")
 	check(RKRules.WEAPONS.broom.damage==35 and RKRules.WEAPONS.broom.price==0 and is_equal_approx(RKRules.WEAPONS.broom.cooldown,0.70),"original broom exact")
-	check(RKRules.WEAPONS.pistol.damage==48 and RKRules.WEAPONS.pistol.price==250 and RKRules.WEAPONS.pistol.mag==12 and is_equal_approx(RKRules.WEAPONS.pistol.cooldown,0.32),"original pistol exact")
-	check(RKRules.WEAPONS.shotgun.damage==27 and RKRules.WEAPONS.shotgun.price==1500 and RKRules.WEAPONS.shotgun.mag==5 and is_equal_approx(RKRules.WEAPONS.shotgun.cooldown,0.88),"original shotgun exact")
+	check(RKRules.WEAPONS.pistol.damage==48 and RKRules.WEAPONS.pistol.price==200 and RKRules.WEAPONS.pistol.mag==12 and is_equal_approx(RKRules.WEAPONS.pistol.cooldown,0.32),"original pistol exact")
+	check(RKRules.WEAPONS.shotgun.damage==27 and RKRules.WEAPONS.shotgun.price==700 and RKRules.WEAPONS.shotgun.mag==5 and is_equal_approx(RKRules.WEAPONS.shotgun.cooldown,0.88),"original shotgun exact")
+	Profile.total_kills=1000 # Top rank: every item can be bought.
 	for i in NEW_ITEMS.size():
 		var id: String=NEW_ITEMS[i]
 		check(RKRules.WEAPONS[id].price==NEW_PRICES[i],"new item authored price "+id)

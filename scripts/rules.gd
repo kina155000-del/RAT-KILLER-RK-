@@ -24,21 +24,23 @@ const MOUSE_CHANCE = 0.25
 const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
-	"broom":{"name":"Escoba","description":"Golpe enfocado; solo alcanza otras ratas pegadas al objetivo.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee","arc_cos":0.82,"max_targets":3,"cluster_radius":0.42},
-	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":120,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
-	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":250,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
-	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":600,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
-	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
-	"carbine":{"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":2800,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
-	"precision":{"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":4400,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
-	"pulse_launcher":{"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6500,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
+	"broom":{"name":"Escoba","description":"Golpe enfocado; solo alcanza otras ratas pegadas al objetivo.","price":0,"rank":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee","arc_cos":0.82,"max_targets":3,"cluster_radius":0.42},
+	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":60,"rank":0,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
+	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":200,"rank":1,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
+	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":400,"rank":1,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
+	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":700,"rank":2,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
+	"carbine":{"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":3000,"rank":3,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
+	"precision":{"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":1500,"rank":3,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
+	"pulse_launcher":{"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6000,"rank":4,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
 }
-const WEAPON_ORDER = ["broom", "bat", "pistol", "hammer", "shotgun", "carbine", "precision", "pulse_launcher"]
+const WEAPON_ORDER = ["broom", "bat", "pistol", "hammer", "shotgun", "precision", "carbine", "pulse_launcher"]
 const MAX_WEAPON_LEVEL = 10
 # Price-only progression: the agreed rat payouts and the gold bonus are unchanged.
-const UPGRADE_START_COST = 50
-const UPGRADE_WEAPON_PRICE_FACTOR = 0.20
-const UPGRADE_LEVEL_GROWTH = 1.65
+# Each level costs a share of the weapon itself and grows gently, so maxing a
+# weapon is about four times its purchase price.
+const UPGRADE_MIN_BASE = 100
+const UPGRADE_PRICE_FACTOR = 0.15
+const UPGRADE_LEVEL_GROWTH = 1.25
 
 # Provisional balance. Each type is unlocked once. How many traps can be carried
 # (and therefore placed) is shared by all types and bought one at a time.
@@ -86,7 +88,7 @@ static func rank_bonus(before: int, after: int) -> int:
 	return bonus
 
 static func contract_bonus(level_value: int, difficulty: int) -> int:
-	return level_value * (difficulty + 1)
+	return CONTRACT_PAY[difficulty] + level_value * (difficulty + 1)
 
 static func equipment_value(id: String, level: int) -> Variant:
 	var values: Array=EQUIPMENT_UPGRADES[id].values
@@ -104,9 +106,9 @@ static func equipment_description(id: String, level: int) -> String:
 		"mobility":return "%d%% velocidad de movimiento" % roundi(value*100.0)
 	return ""
 const SUITS = {
-	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
-	"reinforced":{"name":"Traje reforzado","price":900,"health":145,"color":Color(0.34,0.54,0.52)},
-	"elite":{"name":"Traje élite","price":5000,"health":190,"color":Color(0.19,0.23,0.29)}
+	"basic":{"name":"Traje básico","price":0,"rank":0,"health":100,"color":Color(0.92,0.65,0.13)},
+	"reinforced":{"name":"Traje reforzado","price":600,"rank":2,"health":145,"color":Color(0.34,0.54,0.52)},
+	"elite":{"name":"Traje élite","price":3500,"rank":3,"health":190,"color":Color(0.19,0.23,0.29)}
 }
 const SUIT_ORDER = ["basic","reinforced","elite"]
 
@@ -120,8 +122,25 @@ static func weapon_stats(id: String, level: int) -> Dictionary:
 	return w
 
 static func upgrade_price(id: String, level: int) -> int:
-	var start_cost := UPGRADE_START_COST + float(WEAPONS[id].price) * UPGRADE_WEAPON_PRICE_FACTOR
-	return roundi(start_cost * pow(UPGRADE_LEVEL_GROWTH, clampi(level,1,MAX_WEAPON_LEVEL)-1))
+	var base := maxf(float(WEAPONS[id].price), UPGRADE_MIN_BASE) * UPGRADE_PRICE_FACTOR
+	return roundi(base * pow(UPGRADE_LEVEL_GROWTH, clampi(level,1,MAX_WEAPON_LEVEL)-1))
+
+# Guaranteed pay for winning, by difficulty, before rats and upgrades.
+const CONTRACT_PAY = [15, 35, 80, 180, 400]
+
+# Rank still missing for an item, or empty when it can be bought.
+static func locked_by(item: Dictionary, total_kills: int) -> String:
+	var needed := int(item.get("rank",0))
+	if rank_index(total_kills) >= needed:
+		return ""
+	return "Rango %s: faltan %d bajas" % [RANKS[needed].name, RANKS[needed].kills - total_kills]
+
+static func next_rank_text(total_kills: int) -> String:
+	var index := rank_index(total_kills)
+	if index >= RANKS.size()-1:
+		return "Rango máximo"
+	var next: Dictionary = RANKS[index+1]
+	return "%s en %d bajas (+%d monedas)" % [next.name, next.kills - total_kills, next.reward]
 
 static func roll_species(difficulty: int, rng: RandomNumberGenerator) -> String:
 	if rng.randf() < GOLD_CHANCE:

@@ -122,6 +122,7 @@ func run() -> void:
 	var elite_cost: int=RKRules.SUITS.elite.price
 	var expected_balance:=initial_coins
 	Profile.coins=expected_balance
+	Profile.total_kills=1000
 	Profile.quality=0
 	Profile.save_profile()
 	game=load("res://main.tscn").instantiate()

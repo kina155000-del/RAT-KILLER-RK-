@@ -345,7 +345,7 @@ func show_match_setup() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
-	label(list,"Rango: %s  ·  %d bajas\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
+	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
@@ -366,7 +366,7 @@ func show_armory() -> void:
 			continue
 		var level: int = Profile.weapons[id]
 		var w := RKRules.weapon_stats(id,level)
-		var row := item_row(list,w.name,"Nivel %d/%d · Daño %d · Intervalo %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown])
+		var row := item_row(list,w.name,"Nivel %d/%d · Daño %d%s · Intervalo %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,(" → %d" % RKRules.weapon_stats(id,level+1).damage) if level<RKRules.MAX_WEAPON_LEVEL else "",w.cooldown])
 		var equip := button(row,"EQUIPADA" if Profile.equipped_weapon==id else "EQUIPAR",func(): Profile.equip_weapon(id); refresh_avatar(); show_armory())
 		equip.disabled = Profile.equipped_weapon==id
 		var price := RKRules.upgrade_price(id,level)
@@ -775,7 +775,9 @@ func finish_match(success: bool, reason: String) -> void:
 	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
 	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if contract>0:
-		coin_label(p,"Incluye prima de contrato: +%d" % contract,18,GOLD)
+		coin_label(p,"Incluye pago por contrato: +%d" % contract,18,GOLD)
+	if settled:
+		label(p,"Siguiente rango: %s" % RKRules.next_rank_text(Profile.total_kills),16,MUTED)
 	if settled and RKRules.rank_index(Profile.total_kills)>rank_before:
 		var rank: Dictionary=RKRules.RANKS[RKRules.rank_index(Profile.total_kills)]
 		label(p,"Nuevo rango: %s (recompensa incluida en el saldo)" % rank.name,18,GOLD)

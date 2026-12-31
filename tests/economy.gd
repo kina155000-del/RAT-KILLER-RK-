@@ -45,9 +45,9 @@ func run() -> void:
 		return
 	check(not FileAccess.file_exists(PATH),"isolated empty profile")
 	# Harder progression: verify exact published prices and the increasing curve.
-	check(RKRules.WEAPONS.broom.price==0 and RKRules.WEAPONS.pistol.price==250 and RKRules.WEAPONS.shotgun.price==1500,"current weapon acquisition prices")
-	check(RKRules.SUITS.basic.price==0 and RKRules.SUITS.reinforced.price==900 and RKRules.SUITS.elite.price==5000,"current suit acquisition prices")
-	check(RKRules.upgrade_price("broom",1)==50 and RKRules.upgrade_price("pistol",1)==100 and RKRules.upgrade_price("shotgun",1)==350,"accessible starter and more expensive firearm improvements")
+	check(RKRules.WEAPONS.broom.price==0 and RKRules.WEAPONS.pistol.price==200 and RKRules.WEAPONS.shotgun.price==700,"current weapon acquisition prices")
+	check(RKRules.SUITS.basic.price==0 and RKRules.SUITS.reinforced.price==600 and RKRules.SUITS.elite.price==3500,"current suit acquisition prices")
+	check(RKRules.upgrade_price("broom",1)==15 and RKRules.upgrade_price("pistol",1)==30 and RKRules.upgrade_price("shotgun",1)==105,"accessible starter and more expensive firearm improvements")
 	for id in RKRules.WEAPON_ORDER:
 		var increasing:=true
 		for level in range(1,RKRules.MAX_WEAPON_LEVEL-1):
@@ -62,7 +62,7 @@ func run() -> void:
 		var short_balance:=Profile.coins
 		check(not Profile.buy_suit(id) and Profile.coins==short_balance and id not in Profile.suits,"one coin short never buys "+id)
 	Profile.coins=RKRules.upgrade_price("broom",1)-1
-	check(not Profile.upgrade_weapon("broom",1) and Profile.weapons.broom==1 and Profile.coins==49,"one coin short never upgrades broom")
+	check(not Profile.upgrade_weapon("broom",1) and Profile.weapons.broom==1 and Profile.coins==14,"one coin short never upgrades broom")
 	Profile.coins=0
 	check(not FileAccess.file_exists(PATH),"rejected economy operations do not write a profile")
 	var old: Dictionary={"coins":12000,"total_kills":24,"matches":5,"wins":3,"weapons":{"broom":2,"pistol":4,"fake":9},"suits":["basic","reinforced","reinforced","fake"],"equipped_weapon":"pistol","equipped_suit":"reinforced","sensitivity":1.7,"quality":0,"touch":false}
@@ -72,6 +72,7 @@ func run() -> void:
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
 	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==7,"migration writes schema 7")
 	check(FileAccess.file_exists(PATH+".bak"),"previous valid copy retained")
+	Profile.total_kills=400 # Rank needed by the items bought below.
 	check(not Profile.buy_weapon("pistol") and not Profile.buy_suit("reinforced") and not Profile.buy_weapon("fake"),"existing and unknown purchases rejected")
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")
 	var price:=RKRules.upgrade_price("pistol",4)

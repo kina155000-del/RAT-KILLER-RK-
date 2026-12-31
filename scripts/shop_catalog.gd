@@ -285,6 +285,11 @@ func _slot_price() -> int:
 	var level:=Profile.equipment_level("trap_slots")
 	return costs[level-1] if level<=costs.size() else 0
 
+func _lock(item: Dictionary) -> String:
+	if item.kind in ["weapon","suit"]:
+		return RKRules.locked_by(_entry_data(item),Profile.total_kills)
+	return ""
+
 func _entry_data(item: Dictionary) -> Dictionary:
 	if item.kind=="slot":
 		return {"name":"Trampa adicional","price":_slot_price(),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
@@ -373,6 +378,8 @@ func _refresh() -> void:
 		var x:=entries[i];var data:=_entry_data(x)
 		var indicator: String="EQUIPADO" if _equipped(x) else ("EN INVENTARIO" if _owned(x) else "%d MONEDAS" % data.price)
 		RKCoin.mark_button(cards[i],not _owned(x))
+		if not _owned(x) and not _lock(x).is_empty():
+			indicator="BLOQUEADO · %d" % data.price
 		if x.kind=="slot":
 			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · LLEVAS %d" % [data.price,_slots()]
 		cards[i].text="%s\n%s%s" % [data.name,(">  " if i==selected_index else ""),indicator]
@@ -415,6 +422,11 @@ func _refresh() -> void:
 		price_label.text="MÁXIMO" if owned else "%d MONEDAS" % item_data.price
 		action.text="MÁXIMO" if owned else "COMPRAR · %d" % item_data.price
 		action.disabled=owned or Profile.coins<item_data.price or Profile.write_blocked
+	var lock:=_lock(item)
+	if not owned and not lock.is_empty():
+		ownership.text="BLOQUEADO"
+		action.text="BLOQUEADO"
+		action.disabled=true
 	upgrade_action.visible=item.kind=="weapon" and owned
 	var upgrade_cost:=0
 	if upgrade_action.visible:
@@ -427,6 +439,8 @@ func _refresh() -> void:
 		upgrade_action.disabled=true
 	if Profile.write_blocked:
 		notice.text="Guardado local no disponible."
+	elif not owned and not lock.is_empty():
+		notice.text=lock
 	elif not owned and Profile.coins<item_data.price:
 		notice.text="Te faltan %s monedas." % RKRules.money(item_data.price-Profile.coins)
 	elif upgrade_action.visible and displayed_level<RKRules.MAX_WEAPON_LEVEL and Profile.coins<upgrade_cost:

@@ -163,3 +163,18 @@ GitHub Actions prueba y compila cada actualización de main para Windows, Linux,
 ### Ambiente e interruptores (RK-015 parcial)
 
 Al acercarse y mirar un interruptor, aparece la acción contextual. Sala, cocina, dormitorio, servicio y porche se encienden y apagan por separado; las luminarias y el piloto del interruptor responden. Todos comienzan encendidos por misión. La niebla es de distancia (sin volumetría), más ligera en interiores, y la luz ambiental se atenúa dentro. La avenida y viviendas vecinas aportan contexto, pero permanecen fuera de la zona jugable. Los circuitos no afectan monedas ni IA. La calidad baja reduce detalles secundarios y se mantienen las colisiones originales. Pendiente: revisar el aspecto y rendimiento en pantalla y dispositivos físicos, añadir sonido ambiental y validar las 15 variantes de misión.
+
+## Economía y rangos
+
+Ganar un contrato paga 15 / 35 / 80 / 180 / 400 según la dificultad, más las ratas entregadas. Las armas y trajes piden rango (bajas totales): los ya comprados se conservan.
+
+| Artículo | Precio | Bajas necesarias |
+| --- | --- | --- |
+| Bate | 60 | 0 |
+| Pistola | 200 | 50 |
+| Martillo | 400 | 50 |
+| Escopeta / Traje reforzado | 700 / 600 | 150 |
+| Precisión / Carabina / Traje élite | 1500 / 3000 / 3500 | 400 |
+| Lanzapulsos | 6000 | 1000 |
+
+Cada mejora de arma cuesta el 15 % del arma (mínimo 15 monedas) y sube un 25 % por nivel. Valores provisionales.

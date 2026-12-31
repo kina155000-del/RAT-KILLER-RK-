@@ -1041,7 +1041,7 @@ RK-007  P1           PARCIAL      13 GLB originales integrados: exterminador,
                                   Pendiente revisión artística y hardware.
 RK-008  P1           PENDIENTE    Modelo/animación de escoba y golpe pulido.
 RK-009  P1           PARCIAL      Cuatro trampas con modelos propios,
-                                  tienda, límite y baja única; 53/53.
+                                  tienda, límite y baja única; 57/57.
                                   Balance provisional; falta hardware real.
 RK-010  P1           PENDIENTE    Evento de daño unificado, perfil visual,
                                   ragdoll/animación de eliminación.

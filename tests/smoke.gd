@@ -154,6 +154,7 @@ func run() -> void:
 	var balance: float = Profile.coins
 	game.finish_match(true,"duplicate")
 	check(Profile.coins==balance,"settlement is idempotent")
+	Profile.total_kills=50
 	check(Profile.buy_weapon("pistol"),"buy pistol")
 	check(Profile.upgrade_weapon("pistol") and Profile.weapons.pistol==2,"weapon upgrade")
 	Profile.save_profile()

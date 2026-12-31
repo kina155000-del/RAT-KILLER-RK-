@@ -80,7 +80,9 @@ func run() -> void:
 	check(Profile.traps == RKRules.TRAP_ORDER and Profile.equipped_trap == "cage", "traps persist after reload")
 	# Regression: buying suits out of catalogue order used to fail to save.
 	Profile.coins = 20000
+	Profile.total_kills = 400
 	check(Profile.buy_suit("elite") and Profile.buy_suit("reinforced"), "suits bought out of order")
+	Profile.total_kills = 0
 	for id in RKRules.TRAP_ORDER:
 		var scene := load("res://assets/traps/trap_%s.glb" % id) as PackedScene
 		check(scene != null and load("res://assets/traps/icon_%s.png" % id) != null, "model and icon " + id)
@@ -220,13 +222,27 @@ func run() -> void:
 	check(record.reward == 1.5, "rat pays its base plus the bounty")
 	t = place("glue")
 	check(t != null and t.uses == 4, "trap quality adds a use to glue")
-	check(RKRules.contract_bonus(10, 0) == 10 and RKRules.contract_bonus(150, 4) == 750, "contract bonus scales with difficulty")
+	check(RKRules.contract_bonus(0, 0) == 15 and RKRules.contract_bonus(10, 0) == 25 and RKRules.contract_bonus(150, 4) == 1150, "contract bonus scales with difficulty")
 	check(RKRules.rank_bonus(0, 49) == 0 and RKRules.rank_bonus(49, 50) == 40 and RKRules.rank_bonus(0, 150) == 140 and RKRules.rank_bonus(150, 150) == 0, "ranks pay once when crossed")
 	await Mission.depart(game)
 	Profile.total_kills = 49
 	Profile.coins = 0
 	var session := Profile.begin_mission()
 	check(Profile.settle(3.0, 1, true, session) and Profile.coins == 43.0 and not Profile.settle(3.0, 1, true, session), "rank reward settles exactly once")
+	# Rank gates and a price ladder that follows the weapon order.
+	Profile.total_kills = 0
+	Profile.coins = 100000
+	check(not Profile.buy_weapon("pistol") and Profile.coins == 100000, "rank gate blocks an early purchase")
+	Profile.total_kills = 50
+	check(Profile.buy_weapon("pistol") and Profile.coins == 99800, "the same weapon sells once the rank is reached")
+	var ladder := true
+	for i in range(1, RKRules.WEAPON_ORDER.size()):
+		var low: Dictionary = RKRules.WEAPONS[RKRules.WEAPON_ORDER[i - 1]]
+		var high: Dictionary = RKRules.WEAPONS[RKRules.WEAPON_ORDER[i]]
+		ladder = ladder and high.price > low.price and high.rank >= low.rank
+	check(ladder, "weapon prices and ranks never go down the catalogue")
+	check(RKRules.locked_by(RKRules.WEAPONS.pulse_launcher, 999) == "Rango Jefe de plagas: faltan 1 bajas", "locked item says what is missing")
+	Profile.total_kills = 0
 	Profile.equipment = {}
 
 	# A rat walking free is drawn to the bait and caught.
