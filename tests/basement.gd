@@ -180,7 +180,7 @@ func run()->void:
 	await tap(KEY_E)
 	check(game.stage.room_lights.sotano.on and game.stage.room_lights.sotano.lights[0].visible,"switch restores cellar light")
 	var shelter:Vector3=b.hideouts[0].point
-	check(b.clear_at(shelter,.72*.35,true,.72*.455) and not b.clear_at(shelter,1.52*.35,true,1.52*.455),"lower shelf physically fits small rodent but blocks tall tank")
+	check(b.clear_at(shelter,float(RKRules.SPECIES.common.size)*.35,true,float(RKRules.SPECIES.common.size)*.455) and not b.clear_at(shelter,float(RKRules.SPECIES.tank.size)*.35,true,float(RKRules.SPECIES.tank.size)*.455),"lower shelf physically fits small rodent but blocks tall tank")
 	var nav:=b.grid_for(.72)
 	check(not nav.is_point_solid(Vector2i(roundi(shelter.x/b.NAV_CELL),roundi(shelter.z/b.NAV_CELL))) and b.grid_for(.72)==nav,"independent basement grid cache, shelter on correct floor")
 	var fleeing:=rat("common",Vector3(2.65,RKBasement.FLOOR_Y,-7.15))

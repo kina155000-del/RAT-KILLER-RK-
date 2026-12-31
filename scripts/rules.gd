@@ -9,14 +9,16 @@ const DIFFICULTIES = [
 	{"name":"Infestación", "population":200, "mutants":0.50, "speed":1.35}
 ]
 const MODES = ["Contrarreloj", "Contrato", "Exterminio total"]
+## Uniformly smaller world-space bodies; gameplay health, speed and rewards stay unchanged.
+const RODENT_SCALE_RATIO = 0.82
 const SPECIES = {
-	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37,"color":Color(0.64,0.59,0.54),"damage":0},
-	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":0.72,"color":Color(0.43,0.38,0.31),"damage":0},
-	"fast":{"name":"Veloz","reward":2,"hp":20,"speed":4.4,"size":0.60,"color":Color(0.19,0.20,0.25),"damage":0},
-	"mutant":{"name":"Mutante","reward":5,"hp":110,"speed":2.5,"size":1.16,"color":Color(0.46,0.23,0.37),"damage":9},
-	"radio":{"name":"Radiactiva","reward":10,"hp":95,"speed":2.8,"size":1.02,"color":Color(0.40,0.75,0.14),"damage":13},
-	"tank":{"name":"Tanque","reward":20,"hp":210,"speed":1.7,"size":1.52,"color":Color(0.22,0.32,0.36),"damage":18},
-	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.65,"color":Color(1.0,0.72,0.12),"damage":0}
+	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37*RODENT_SCALE_RATIO,"color":Color(0.64,0.59,0.54),"damage":0},
+	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":0.72*RODENT_SCALE_RATIO,"color":Color(0.43,0.38,0.31),"damage":0},
+	"fast":{"name":"Veloz","reward":2,"hp":20,"speed":4.4,"size":0.60*RODENT_SCALE_RATIO,"color":Color(0.19,0.20,0.25),"damage":0},
+	"mutant":{"name":"Mutante","reward":5,"hp":110,"speed":2.5,"size":1.16*RODENT_SCALE_RATIO,"color":Color(0.46,0.23,0.37),"damage":9},
+	"radio":{"name":"Radiactiva","reward":10,"hp":95,"speed":2.8,"size":1.02*RODENT_SCALE_RATIO,"color":Color(0.40,0.75,0.14),"damage":13},
+	"tank":{"name":"Tanque","reward":20,"hp":210,"speed":1.7,"size":1.52*RODENT_SCALE_RATIO,"color":Color(0.22,0.32,0.36),"damage":18},
+	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.65*RODENT_SCALE_RATIO,"color":Color(1.0,0.72,0.12),"damage":0}
 }
 # Only gold can grant a multiplier. The gold kill itself always pays its base 500.
 const GOLD_CHANCE = 0.0005

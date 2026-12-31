@@ -74,6 +74,6 @@ func run()->void:
 		if part.get_meta("rk_abstract_piece",false):abstracts+=1
 	check(abstracts==6 and model.model.visible and model.has_node("ArcadeRemnant"),"abstract arcade pieces and visible fur-covered remnant")
 	var full_stain:MeshInstance3D=game.cleanup.records[id].stain
-	check(full_stain.material_override==fx.full_mark_material and absf((full_stain.mesh as PlaneMesh).size.x-2.0*.50*.72*1.65)<.002,"full mark visibly larger on receiving surface")
+	check(full_stain.material_override==fx.full_mark_material and absf((full_stain.mesh as PlaneMesh).size.x-2.0*.50*float(RKRules.SPECIES.common.size)*1.65)<.002,"full mark visibly larger on receiving surface")
 	print("RK DAMAGE VISIBILITY ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)

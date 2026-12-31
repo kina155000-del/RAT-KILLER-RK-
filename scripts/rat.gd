@@ -32,7 +32,7 @@ func apply_arcade_status(kind:String,total:int)->void:
 	if not is_instance_valid(status_badge):
 		status_badge=MeshInstance3D.new()
 		var diamond:=PrismMesh.new()
-		diamond.size=Vector3(.13,.19,.09)
+		diamond.size=Vector3(.13,.19,.09)*RKRules.RODENT_SCALE_RATIO
 		status_badge.mesh=diamond
 		status_badge.position=Vector3.UP*.54*float(data.size)
 		status_badge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

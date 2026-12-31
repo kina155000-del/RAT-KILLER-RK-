@@ -110,6 +110,8 @@ jobs:
           grep -Fx 'RK DAMAGE VISIBILITY 25/25' logs/damage-visibility.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arcade_items_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/arcade_items.tscn 2>&1 | tee logs/arcade-items.log
           grep -E '^RK ARCADE ITEMS ([0-9]+)/\1$' logs/arcade-items.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_size_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_size.tscn 2>&1 | tee logs/rat-size.log
+          grep -E '^RK RAT SIZE ([0-9]+)/\1$' logs/rat-size.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
           grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do

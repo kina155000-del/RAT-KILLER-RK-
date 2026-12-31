@@ -1,4 +1,4 @@
-name: RK - Revisión de visibilidad FX
+name: RK - Revisión de tamaño y refugios
 on:
   workflow_dispatch:
   push:
@@ -11,6 +11,11 @@ on:
       - 'tests/damage_fx_visibility.gd'
       - 'tests/arcade_items.gd'
       - 'scripts/trap.gd'
+      - 'scripts/rules.gd'
+      - 'scripts/rat.gd'
+      - 'tests/rat_size.gd'
+      - 'tests/rat_size_preview.gd'
+      - 'tests/secret_codes.gd'
 permissions:
   contents: read
 concurrency:
@@ -44,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in damage_fx_visibility damage_fx cleanup house_remaster rat_escape_density rat_explore traps arsenal shop_catalog arcade_items; do
+          for test in damage_fx_visibility damage_fx cleanup house_remaster house_realism basement smoke crouch rat_jump rat_escape rat_escape_density rat_explore traps arsenal shop_catalog arcade_items rat_size; do
             label="$test"
             if [ "$test" = house_remaster ]; then label=house; fi
             if [ "$test" = shop_catalog ]; then label=catalog; fi
@@ -55,26 +60,33 @@ jobs:
           done
           grep -Fx 'RK DAMAGE VISIBILITY 25/25' captures/qa-damage_fx_visibility.log
           grep -Fx 'RK DAMAGE FX 24/24' captures/qa-damage_fx.log
+          for difficulty in 0 1; do
+            qa="$(mktemp -d)/rk_stress_qa"
+            mkdir -p "$qa"
+            RK_RAT_STRESS_DIFFICULTY="$difficulty" XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . res://tests/rat_jump_stress.tscn 2>&1 | tee "captures/qa-stress-$difficulty.log"
+            grep -Fx 'RK RAT STRESS 8/8' "captures/qa-stress-$difficulty.log"
+          done
+          grep -E '^RK RAT SIZE ([0-9]+)/\1$' captures/qa-rat_size.log
       - name: Grabar resultados reales del juego
         shell: bash
         run: |
           set -euo pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 1500 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/impact.avi" res://tests/weapon_impact_preview.tscn 2>&1 | tee captures/impact.log
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/impact.log; then exit 1; fi
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 1500 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/size.avi" res://tests/rat_size_preview.tscn 2>&1 | tee captures/size.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/size.log; then exit 1; fi
           python3 - <<'PY'
           import json,re,subprocess
           from pathlib import Path
-          log=Path('captures/impact.log').read_text()
-          m=re.search(r'^RK IMPACT MOVIE (\d+)/(\d+)$',log,re.M)
+          log=Path('captures/size.log').read_text()
+          m=re.search(r'^RK RAT SIZE MOVIE (\d+)/(\d+)$',log,re.M)
           assert m and m[1]==m[2], 'Native checks failed'
-          expected=['broom','bat','pistol','hammer','shotgun','precision','carbine','pulse_launcher','snap','glue','cage','shock','arcade_bomb','toxic_bait','toxic_cloud']
+          expected=['scale','roaming','effects']
           pairs={}
-          for marker,ident,frame in re.findall(r'RK_IMPACT_(START|END) id=(\w+) .*?rendered_frame=(\d+)',log):
+          for marker,ident,frame in re.findall(r'RK_SIZE_(START|END) id=(\w+) .*?rendered_frame=(\d+)',log):
               pairs.setdefault(ident,{})[marker]=int(frame)
           assert list(pairs)==expected
           sections=[]
           filters=[]
-          audio=bool(json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','a','-show_entries','stream=index','-of','json','captures/impact.avi']))['streams'])
+          audio=bool(json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','a','-show_entries','stream=index','-of','json','captures/size.avi']))['streams'])
           for i,(ident,frames) in enumerate(pairs.items()):
               a,b=frames['START'],frames['END']
               assert 10<b-a<270
@@ -84,17 +96,17 @@ jobs:
           inputs=''.join(f'[v{i}]'+(f'[a{i}]' if audio else '') for i in range(len(sections)))
           filters.append(f'{inputs}concat=n={len(sections)}:v=1:a={int(audio)}[v]'+('[a]' if audio else ''))
           Path('captures/sections.json').write_text(json.dumps(sections,indent=2))
-          cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-i','captures/impact.avi','-filter_complex',';'.join(filters),'-map','[v]']
+          cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-i','captures/size.avi','-filter_complex',';'.join(filters),'-map','[v]']
           if audio:cmd+=['-map','[a]','-c:a','aac','-b:a','128k']
-          cmd+=['-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart','captures/RK_Efectos_Visibles.mp4']
+          cmd+=['-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart','captures/RK_Tamano_Ratas.mp4']
           subprocess.run(cmd,check=True)
           PY
-          ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration,size -of json captures/RK_Efectos_Visibles.mp4 | tee captures/video.json
-          test -s captures/RK_Efectos_Visibles.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration,size -of json captures/RK_Tamano_Ratas.mp4 | tee captures/video.json
+          test -s captures/RK_Tamano_Ratas.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: RK-fx-repair
+          name: RK-size-review
           retention-days: 3
           path: |
             captures/*.mp4

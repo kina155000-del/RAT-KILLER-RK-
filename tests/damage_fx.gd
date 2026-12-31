@@ -126,7 +126,7 @@ func run()->void:
 	var reduced:=die("precision")
 	check(owned(fx.fragments,reduced)==0 and owned(fx.marks,reduced)==1 and game.cleanup.records[reduced].rat.model.visible and not game.cleanup.records[reduced].total_burst,"reduced mode retains original silhouette")
 	var reduced_mark:MeshInstance3D=game.cleanup.records[reduced].stain
-	check(reduced_mark.material_override==fx.mark_material and absf((reduced_mark.mesh as PlaneMesh).size.x-2.0*.41*.72*.65)<.001,"reduced texture and size unchanged")
+	check(reduced_mark.material_override==fx.mark_material and absf((reduced_mark.mesh as PlaneMesh).size.x-2.0*.41*float(RKRules.SPECIES.common.size)*.65)<.001,"reduced texture and size unchanged")
 	Profile.violence=0
 	var off:=die("pulse_launcher")
 	check(owned(fx.fragments,off)==0 and owned(fx.marks,off)==0 and owned(fx.particles,off)==0 and game.cleanup.records[off].rat.model.visible,"no-blood mode retains original silhouette")

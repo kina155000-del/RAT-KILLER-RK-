@@ -137,9 +137,9 @@ func run()->void:
 		check(ok,"continuous real player route "+id)
 		if not ok:break
 	for passage in stage.rat_passages:
-		check(stage.rat_clear_at(passage.center,.37) and not stage.clear_at(passage.center),"physical mouse passage "+passage.id)
-		check(stage.rat_clear_at(passage.a,.37,true) and stage.rat_clear_at(passage.b,.37,true),"both mouths free "+passage.id)
+		check(stage.rat_clear_at(passage.center,float(RKRules.SPECIES.mouse.size)) and not stage.clear_at(passage.center),"physical mouse passage "+passage.id)
+		check(stage.rat_clear_at(passage.a,float(RKRules.SPECIES.mouse.size),true) and stage.rat_clear_at(passage.b,float(RKRules.SPECIES.mouse.size),true),"both mouths free "+passage.id)
 	for item in stage.rat_hideouts:
-		check(stage.rat_clear_at(item.point,.37,true),"actual rodent refuge "+item.id)
+		check(stage.rat_clear_at(item.point,float(RKRules.SPECIES.mouse.size),true),"actual rodent refuge "+item.id)
 	print("RK HOUSE REALISM ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)
