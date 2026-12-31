@@ -1,0 +1,68 @@
+class_name RKRules
+extends RefCounted
+
+const DIFFICULTIES = [
+	{"name":"Fácil", "population":20, "mutants":0.00, "speed":1.0},
+	{"name":"Medio", "population":40, "mutants":0.05, "speed":1.08},
+	{"name":"Difícil", "population":70, "mutants":0.15, "speed":1.16},
+	{"name":"Extremo", "population":120, "mutants":0.30, "speed":1.25},
+	{"name":"Infestación", "population":200, "mutants":0.50, "speed":1.35}
+]
+const MODES = ["Contrarreloj", "Contrato", "Exterminio total"]
+const SPECIES = {
+	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":1.0,"color":Color(0.43,0.38,0.31),"damage":0},
+	"fast":{"name":"Veloz","reward":5,"hp":20,"speed":4.4,"size":0.8,"color":Color(0.19,0.20,0.25),"damage":0},
+	"mutant":{"name":"Mutante","reward":30,"hp":110,"speed":2.5,"size":1.6,"color":Color(0.46,0.23,0.37),"damage":9},
+	"radio":{"name":"Radiactiva","reward":50,"hp":95,"speed":2.8,"size":1.4,"color":Color(0.40,0.75,0.14),"damage":13},
+	"tank":{"name":"Tanque","reward":75,"hp":210,"speed":1.7,"size":2.1,"color":Color(0.22,0.32,0.36),"damage":18},
+	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.9,"color":Color(1.0,0.72,0.12),"damage":0}
+}
+# Only gold can grant a multiplier. The gold kill itself always pays its base 500.
+const GOLD_CHANCE = 0.002
+const GOLD_MULTIPLIER = 2
+const GOLD_DURATION = 30.0
+const WEAPONS = {
+	"broom":{"name":"Escoba","description":"Golpe amplio a corta distancia.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee"},
+	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":55,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
+	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":240,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"}
+}
+const WEAPON_ORDER = ["broom", "pistol", "shotgun"]
+const MAX_WEAPON_LEVEL = 10
+const SUITS = {
+	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
+	"reinforced":{"name":"Traje reforzado","price":180,"health":145,"color":Color(0.34,0.54,0.52)},
+	"elite":{"name":"Traje élite","price":650,"health":190,"color":Color(0.19,0.23,0.29)}
+}
+const SUIT_ORDER = ["basic","reinforced","elite"]
+
+static func weapon_stats(id: String, level: int) -> Dictionary:
+	var w: Dictionary = WEAPONS[id].duplicate()
+	var n := clampi(level, 1, MAX_WEAPON_LEVEL) - 1
+	w.damage = roundi(w.damage * (1.0 + n * 0.12))
+	w.cooldown *= pow(0.965, n)
+	if w.mag > 0:
+		w.mag += floori(n / 3.0)
+	return w
+
+static func upgrade_price(id: String, level: int) -> int:
+	return roundi((25 + int(WEAPONS[id].price) * 0.2) * pow(1.55, level - 1))
+
+static func roll_species(difficulty: int, rng: RandomNumberGenerator) -> String:
+	if rng.randf() < GOLD_CHANCE:
+		return "gold"
+	if rng.randf() < DIFFICULTIES[difficulty].mutants:
+		var n := rng.randf()
+		if difficulty >= 3 and n < 0.24:
+			return "tank"
+		if difficulty >= 2 and n < 0.48:
+			return "radio"
+		return "mutant"
+	return "fast" if rng.randf() < 0.12 + difficulty * 0.035 else "common"
+
+static func target(difficulty: int, mode: int) -> int:
+	var count: int = DIFFICULTIES[difficulty].population
+	return roundi(count * 0.75) if mode == 1 else count
+
+static func reward_for(id: String, multiplier_active: bool) -> int:
+	var base: int = SPECIES[id].reward
+	return base * GOLD_MULTIPLIER if multiplier_active and id != "gold" else base
