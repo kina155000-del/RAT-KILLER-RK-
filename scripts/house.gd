@@ -6,7 +6,11 @@ var blocked: Array[Rect2] = []
 var rat_obstacles: Array[Dictionary]=[]
 var rat_passages: Array[Dictionary]=[]
 var rat_hideouts: Array[Dictionary]=[]
+var upper_perches: Array[Dictionary]=[]
+var furniture_geometry: Array=[]
+var picture_records:Array[Dictionary]=[]
 var windows: Array[Dictionary]=[]
+var curtains: Dictionary={}
 var rat_navigation: RKRatNavigation
 var basement:RKBasement
 var basement_blend:=0.0
@@ -31,6 +35,9 @@ var render_quality:=1
 var active_shadow_room:=""
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
+# Broad window fabric is reachable over fixed furniture and stair rails,
+# but the same exact pointer ray, indoor-side and occlusion checks apply.
+const CURTAIN_REACH := 2.85
 const LAMP_ON := Color(1.0,0.86,0.59)
 const LAMP_OFF := Color(0.25,0.26,0.25)
 
@@ -69,15 +76,8 @@ func build(lobby: bool, quality: int) -> void:
 	floor_section(Vector3(0,-0.3,0),Vector3(30,0.55,28),Color(0.25,0.36,0.26),true,"garden_grass")
 	floor_section(Vector3(0,-0.06,-1.4),Vector3(20.8,0.12,14.8),concrete,true)
 	box(Vector3(0,-0.02,9.8),Vector3(3.2,0.10,7.6),Color(0.53,0.53,0.48),false,false)
-	# Five connected room zones; no dead-end vestibule.
-	for data in [[Vector3(-5.2,0.015,3),Vector3(10.0,0.03,5.7),Color(0.52,0.39,0.27)],
-		[Vector3(5.2,0.015,3),Vector3(10.0,0.03,5.7),Color(0.51,0.57,0.54)],
-		[Vector3(-5.2,0.015,-4.4),Vector3(10.0,0.03,8.5),Color(0.43,0.46,0.39)],
-		[Vector3(5.2,0.015,-2.85),Vector3(10.0,0.03,5.4),Color(0.39,0.40,0.37)],
-		[Vector3(5.2,0.015,-7.3),Vector3(10.0,0.03,2.7),Color(0.43,0.39,0.33)]]:
-		floor_section(data[0],data[1],data[2],false)
-	# The authored timber and stone textures now provide true surface seams,
-	# avoiding oversized dark grid lines over the furniture.
+	var layout:=RKHouseLayout.new(self)
+	layout.floors()
 	for x in [-13.8,13.8]:
 		box(Vector3(x,0.58,0),Vector3(0.18,1.2,26.5),wood,true)
 	box(Vector3(0,0.58,-13.1),Vector3(27.8,1.2,0.18),wood,true)
@@ -96,45 +96,7 @@ func build(lobby: bool, quality: int) -> void:
 		# Prevent stepping sideways off the playable extension by the existing fence.
 		for side in [-1,1]:
 			collider(Vector3(side*3.80,0.60,13.25),Vector3(4.80,1.20,0.20),false)
-	# Thick masonry, real passages and a front vestibule that branches on both sides.
-	window_wall_x(-HALF_WIDTH,-1,FRONT_Z,-5.6,2.58,1.10,1.44,wall,"sala_frente",1.0)
-	window_wall_x(1,HALF_WIDTH,FRONT_Z,5.6,2.58,1.10,1.44,wall,"cocina_frente",1.0)
-	window_wall_x(-HALF_WIDTH,5,REAR_Z,-6.0,2.40,1.18,1.30,wall,"dormitorio_patio",-1.0)
-	window_wall_x(7,HALF_WIDTH,REAR_Z,8.65,1.65,1.32,1.15,wall,"bodega_patio",-1.0)
-	window_wall_z(REAR_Z,-1.2,-HALF_WIDTH,-5.0,2.25,1.02,1.44,wall,"dormitorio_lateral",-1.0)
-	window_wall_z(-1.2,FRONT_Z,-HALF_WIDTH,2.8,2.25,1.02,1.44,wall,"sala_lateral",-1.0)
-	window_wall_z(REAR_Z,-0.2,HALF_WIDTH,-2.7,2.20,1.12,1.32,wall,"lavanderia_lateral",1.0)
-	window_wall_z(-0.2,FRONT_Z,HALF_WIDTH,3.0,2.15,1.22,1.26,wall,"cocina_lateral",1.0)
-	wall_z(-4.0,-2.9,0,interior); wall_z(-1.1,2.0,0,interior); wall_z(3.8,4.25,0,interior)
-	wall_x(-1.35,1.35,4.25,interior)
-	# Holes are open collision geometry, not painted black decals.
-	wall_x_hole(-HALF_WIDTH,-6,0,-9.2,0.60,0.40,interior,"sala_dormitorio")
-	wall_x(-4,0,0,interior)
-	wall_x(0,3,0,interior)
-	wall_x_hole(5,HALF_WIDTH,0,8.0,0.60,0.40,interior,"cocina_servicio")
-	wall_z_hole(-8.8,-4.0,0,-6.8,0.34,0.24,interior,"raton_dormitorio_bodega")
-	# Convert the oversized rear bedroom corner into a real bathroom.
-	# 3.45×3.2m, door facing bedroom, wall tunnel remains open on east side.
-	wall_z(REAR_Z,-5.6,-3.45,interior)
-	wall_x(-3.45,-2.85,-5.6,interior)
-	wall_x(-1.35,0,-5.6,interior)
-	var bathroom_floor:=box(Vector3(-1.725,.034,-7.2),Vector3(3.05,.018,2.81),Color(.75,.77,.73),false,false)
-	bathroom_floor.material_override=RKHouseMaterials.surface("tile_floor",.76,Color(.88,.94,.91))
-	# Tiled lower walls are visual cladding, not extra collision or hole blockage.
-	for data in [[Vector3(-3.218,.665,-7.2),Vector3(.025,1.20,2.74)],[Vector3(-1.725,.665,-8.568),Vector3(3.02,1.20,.025)],[Vector3(-2.96,.665,-5.832),Vector3(.37,1.20,.025)],[Vector3(-.78,.665,-5.832),Vector3(.73,1.20,.025)]]:
-		var cladding:=box(data[0],data[1],Color(.78,.81,.78),false,false)
-		cladding.material_override=RKHouseMaterials.surface("tile_floor",.85,Color(.89,.96,.93))
-	add_door("bano","baño",Vector3(-2.10,0,-5.6),1.50,0.0,-1.0,true,trim)
-	# Rear annex is now the separate stair vestibule.
-	wall_x_hole(0,3.8,-5.6,2.8,0.60,0.40,interior,"servicio_bodega")
-	wall_x(5.6,HALF_WIDTH,-5.6,interior)
-	add_door("entrada","entrada",Vector3(0,0,6),2.0,0.0,-1.0,false,trim)
-	add_door("patio","patio",Vector3(6,0,REAR_Z),2.0,0.0,1.0,true,trim)
-	add_door("dormitorio","dormitorio",Vector3(-5,0,0),2.0,0.0,1.0,true,trim)
-	add_door("servicio","servicio",Vector3(4,0,0),2.0,0.0,1.0,true,trim)
-	add_door("trasera","pasillo trasero",Vector3(0,0,-2),1.8,-PI/2,1.0,true,trim)
-	add_door("interior","sala y cocina",Vector3(0,0,2.9),1.8,-PI/2,1.0,true,trim)
-	add_door("bodega","acceso al sótano",Vector3(4.7,0,-5.6),1.8,0.0,1.0,true,trim)
+	layout.shell()
 	for x in [-HALF_WIDTH,HALF_WIDTH]:
 		box(Vector3(x,3.08,-1.4),Vector3(0.40,0.2,15.1),trim,false,false)
 	for z in [REAR_Z,FRONT_Z]:
@@ -148,122 +110,28 @@ func build(lobby: bool, quality: int) -> void:
 	if not lobby:
 		var ceiling := box(Vector3(0,3.25,-1.4),Vector3(21.2,0.14,15.2),Color(0.61,0.64,0.59),false,false)
 		ceiling.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Metal door frame, porch lights and existing planters stay accessible.
-	for x in [-2.0,2.0]:
-		box(Vector3(x,0.23,7.0),Vector3(0.9,0.44,0.7),wood,true)
-		RKVisuals.shape(self,"sphere",Vector3(x,0.61,7.0),Vector3(0.9,0.55,0.7),Color(0.28,0.54,0.25))
-	# Furniture is arranged as functional groups. Collisions match their visible frame.
-	# Wider, solid high-legged sofa; the upholstered body is overhead, not a solid cube.
-	collider(Vector3(-7.5,0.79,4.6),Vector3(2.62,0.78,1.05))
-	collider(Vector3(-7.5,1.18,4.985),Vector3(2.62,0.66,0.28))
-	for x in [-8.65,-6.35]:
-		for z in [4.21,4.99]:collider(Vector3(x,0.20,z),Vector3(0.14,0.40,0.14))
-	collider(Vector3(-7.25,0.615,3.1),Vector3(1.85,0.13,0.95))
-	for x in [-8.02,-6.48]:
-		for z in [2.76,3.44]:collider(Vector3(x,0.28,z),Vector3(0.11,0.56,0.11))
-	collider(Vector3(-7.25,0.80,1.05),Vector3(2.2,0.78,0.66))
-	for x in [-8.19,-6.31]:
-		for z in [0.82,1.28]:collider(Vector3(x,0.21,z),Vector3(0.12,0.42,0.12))
-	collider(Vector3(-4.60,0.39,3.75),Vector3(0.95,0.78,0.98))
-	collider(Vector3(-9.75,0.90,1.6),Vector3(0.58,1.8,1.45))
-	collider(Vector3(9.15,0.49,4.55),Vector3(1.65,0.98,2.4))
-	collider(Vector3(9.05,0.98,1.1),Vector3(1.2,1.96,0.95))
-	collider(Vector3(5.35,0.70,3.15),Vector3(1.6,0.12,1.25))
-	for x in [4.67,6.03]:
-		for z in [2.64,3.66]:collider(Vector3(x,0.31,z),Vector3(0.12,0.62,0.12))
-	for z in [1.95,4.35]:
-		collider(Vector3(5.35,0.46,z),Vector3(0.50,0.92,0.52))
-	# Low realistic bed, mattress top 0.83m and 0.44m true rat clearance.
-	var bed:=Vector3(-7.55,0,-6.25)
-	collider(bed+Vector3(0,0.51,0),Vector3(2.35,0.14,2.35))
-	collider(bed+Vector3(0,0.705,0),Vector3(2.23,0.25,2.25))
-	collider(bed+Vector3(0,0.65,-1.16),Vector3(2.35,1.10,0.13))
-	for x in [-1.02,1.02]:
-		for z in [-0.99,0.99]:collider(bed+Vector3(x,0.22,z),Vector3(0.13,0.44,0.13))
-	rat_hideouts.append({"id":"cama","point":bed+Vector3(0,0,0.30),"height":0.44,"radius":0.65})
-	rat_hideouts.append({"id":"mesa_sala","point":Vector3(-7.25,0,3.1),"height":0.55,"radius":0.45})
-	rat_hideouts.append({"id":"mesa_cocina","point":Vector3(5.35,0,3.15),"height":0.64,"radius":0.46})
-	rat_hideouts.append({"id":"sofa","point":Vector3(-7.5,0,4.6),"height":0.40,"radius":0.45})
-	rat_hideouts.append({"id":"tras_sofa","point":Vector3(-7.5,0,5.52),"height":1.50,"radius":0.32})
-	rat_hideouts.append({"id":"mueble_tv","point":Vector3(-7.25,0,1.05),"height":0.41,"radius":0.33})
-	rat_hideouts.append({"id":"escritorio","point":Vector3(-9.60,0,-3.0),"height":0.64,"radius":0.28})
-	collider(Vector3(-4.75,0.90,-7.77),Vector3(2.1,1.8,0.92))
-	for p in [Vector3(8.9,0.48,-4.25),Vector3(7.45,0.49,-4.25),Vector3(1.65,0.45,-4.5)]:
-		collider(p,Vector3(1.12,p.y*2,1.05))
-	# Former storage is now a clear stair vestibule, with only a shallow
-	# wall-side bench. Its underside remains a genuine small-rodent refuge.
-	collider(Vector3(2.4,.695,-7.85),Vector3(1.72,.13,.84))
-	for x in [1.65,3.15]:
-		for z in [-8.18,-7.52]:collider(Vector3(x,.315,z),Vector3(.10,.63,.10))
-	rat_hideouts.append({"id":"banco_acceso","point":Vector3(2.4,0,-7.85),"height":.63,"radius":.40})
-	# New solid low-profile fixtures match the corresponding visual props.
-	collider(Vector3(-5.70,0.34,4.98),Vector3(0.50,0.68,0.55))
-	collider(Vector3(-9.55,0.065,4.40),Vector3(0.40,0.13,0.40))
-	for x in [-5.90,-9.20]:collider(Vector3(x,0.31,-6.85),Vector3(0.62,0.62,0.66))
-	collider(Vector3(-9.60,0.70,-3.0),Vector3(0.78,0.12,1.36))
-	for x in [-9.91,-9.29]:
-		for z in [-3.58,-2.42]:collider(Vector3(x,0.32,z),Vector3(0.10,0.64,0.10))
-	collider(Vector3(-8.57,0.45,-3.0),Vector3(0.53,0.90,0.53))
-	collider(Vector3(2.25,0.36,-3.30),Vector3(0.62,0.72,0.62))
-	collider(Vector3(9.77,0.44,-1.25),Vector3(0.55,0.88,0.67))
-	for side in [-1,1]:
-		collider(Vector3(side*4.05,0.25,8.25),Vector3(0.86,0.50,0.76))
-		collider(Vector3(side*8.25,0.36,10.5),Vector3(1.58,0.72,0.65))
-	# Domestic dressing is placed against real walls/furniture clusters, not
-	# scattered into circulation. Every major object has its solid footprint.
-	collider(Vector3(0,.53,4.54),Vector3(1.38,.09,.28))
-	collider(Vector3(0,.22,4.54),Vector3(1.38,.065,.28))
-	for x in [-.63,.63]:
-		for z in [4.43,4.65]:collider(Vector3(x,.245,z),Vector3(.052,.49,.052))
-	collider(Vector3(-2.55,.45,.57),Vector3(1.65,.90,.63))
-	collider(Vector3(-9.72,.03,5.34),Vector3(.40,.06,.40))
-	collider(Vector3(-9.72,.75,5.34),Vector3(.055,1.50,.055))
-	collider(Vector3(1.48,.49,.58),Vector3(1.26,.98,.64))
-	collider(Vector3(3.20,.61,5.31),Vector3(1.25,1.22,.61))
-	collider(Vector3(-2.95,.53,-.57),Vector3(1.72,1.06,.65))
-	collider(Vector3(-4.30,.33,-3.75),Vector3(.60,.66,.60))
-	collider(Vector3(5.95,.29,-4.38),Vector3(.66,.58,.66))
-	collider(Vector3(9.91,1.54,-3.20),Vector3(.48,.085,1.20))
-	# Bathroom fixtures: realistic solid porcelain, open shower entrance.
-	collider(Vector3(-.87,.30,-7.98),Vector3(.68,.60,.68))
-	collider(Vector3(-.87,.83,-8.43),Vector3(.69,.65,.29))
-	collider(Vector3(-2.99,.38,-6.45),Vector3(.38,.76,.38))
-	collider(Vector3(-2.99,.78,-6.45),Vector3(.62,.17,.62))
-	# Outdoor patio furniture and bins; rear door/gate route remains clear.
-	for x in [9.15,10.04]:collider(Vector3(x,.56,-10.05),Vector3(.69,1.12,.71))
-	collider(Vector3(3.25,.46,-10.8),Vector3(.50,.92,.52))
-	collider(Vector3(4.55,.67,-10.8),Vector3(.85,.09,.70))
-	for x in [4.25,4.85]:
-		for z in [-11.04,-10.56]:collider(Vector3(x,.31,z),Vector3(.09,.62,.09))
-	var decor := RKHouseDecor.new(self,quality)
-	decor.house_trim()
+	var decor:=RKHouseDecor.new(self,quality)
 	decor.street(RKBasement.APERTURE if not lobby else Rect2())
-	decor.living()
-	decor.kitchen()
-	decor.bedroom()
-	decor.utility()
-	decor.storage()
-	decor.furnishing_details()
-	decor.load_art("habitation")
-	decor.garden()
+	layout.furnishing(decor)
+	layout.exterior_details(decor)
 	decor.finish()
+	var pictures:=RKHousePictures.new(self,1)
+	pictures.upper()
+	picture_records.append_array(pictures.records)
+	# Trees and garden border are arranged outside the actual paved routes.
 	for p in [Vector3(-12.0,0.0,2.7),Vector3(12.0,0.0,-4.2),Vector3(-12.0,0.0,-9.3)]:
 		RKVisuals.shape(self,"cylinder",p+Vector3(0,1.15,0),Vector3(0.40,2.3,0.40),wood)
 		RKVisuals.shape(self,"sphere",p+Vector3(0,2.75,0),Vector3(3,2.6,3),Color(0.28,0.43,0.25))
-		box(p+Vector3(0,0.6,0),Vector3(0.55,1.2,0.55),wood,true)
-	# Each independent circuit has a physical switch and emissive fixture.
-	add_room_light("sala","Sala",Vector3(-5.2,2.98,3),Vector3(-1.8,1.35,5.76),Vector3(0,0,-1))
-	add_room_light("cocina","Cocina",Vector3(5.2,2.98,3),Vector3(1.8,1.35,5.76),Vector3(0,0,-1))
-	add_room_light("dormitorio","Dormitorio",Vector3(-5.2,2.98,-4.4),Vector3(-3.65,1.35,-0.24),Vector3(0,0,-1))
-	add_room_light("servicio","Servicio",Vector3(5.2,2.98,-2.85),Vector3(2.65,1.35,-0.24),Vector3(0,0,-1))
-	add_room_light("bano","Baño",Vector3(-1.725,2.98,-7.15),Vector3(-.82,1.35,-5.84),Vector3(0,0,-1))
-	add_room_light("bodega","Acceso al sótano",Vector3(4.5,2.98,-7.15),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
-	add_porch_light()
+		collider(p+Vector3(0,.6,0),Vector3(.55,1.2,.55))
+	layout.lights()
 	if not lobby:add_stair_sconce("bodega",Vector3(10.15,1.92,RKBasement.STAIR_Z),1)
 	if not lobby:
 		basement=RKBasement.new()
 		add_child(basement)
 		basement.build(quality)
+		var cellar_pictures:=RKHousePictures.new(basement,2)
+		cellar_pictures.lower()
+		picture_records.append_array(cellar_pictures.records)
 		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
 		add_basement_fixture(Vector3(5.3,-.73,2.50))
 		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.STAIR_Z),2)
@@ -289,7 +157,8 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 func floor_section(pos:Vector3,size:Vector3,color:Color,collision:bool,material_key:String="") -> void:
 	var footprint:=Rect2(Vector2(pos.x-size.x*.5,pos.z-size.z*.5),Vector2(size.x,size.z))
 	if is_lobby or not footprint.intersects(RKBasement.APERTURE):
-		box(pos,size,color,collision,false)
+		var surface:=box(pos,size,color,collision,false)
+		if not material_key.is_empty():surface.material_override=RKHouseMaterials.surface(material_key,.65)
 		return
 	var cut:=footprint.intersection(RKBasement.APERTURE)
 	# Exactly subtract stair aperture from each floor surface and its collider.
@@ -306,6 +175,25 @@ func floor_section(pos:Vector3,size:Vector3,color:Color,collision:bool,material_
 		elif not collision and absf(pos.y-.015)<.02:
 			var mat_key:="oak_floor" if pos.x<0 else ("tile_floor" if pos.z>-5.6 else "concrete_floor")
 			piece.material_override=RKHouseMaterials.surface(mat_key,.65)
+
+func add_hall_fixture(fixture:Vector3)->void:
+	var base:=box(fixture+Vector3(0,.08,0),Vector3(.58,.12,.58),Color(.25,.29,.29),false,false)
+	base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var glow:=box(fixture,Vector3(.47,.12,.47),LAMP_ON,false,false)
+	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lamp:=OmniLight3D.new()
+	lamp.name="Luz_pasillo_aux"
+	lamp.position=fixture-Vector3(0,.20,0)
+	lamp.light_cull_mask=1
+	lamp.light_color=Color(.99,.89,.73)
+	lamp.light_energy=1.55
+	lamp.omni_range=4.5
+	lamp.omni_attenuation=1.5
+	lamp.shadow_enabled=false
+	add_child(lamp)
+	room_lights.pasillo.lights.append(lamp)
+	room_lights.pasillo.fixtures.append(glow)
+	set_room_light("pasillo",room_lights.pasillo.on)
 
 func add_basement_fixture(fixture:Vector3)->void:
 	var base:=box(fixture+Vector3(0,.08,0),Vector3(.83,.13,.83),Color(.25,.29,.29),false,false)
@@ -468,12 +356,12 @@ func build_window(origin: Vector3,width: float,height: float,side_axis: bool,id:
 	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var normal:=Vector3(outward,0,0) if side_axis else Vector3(0,0,outward)
 	windows.append({"id":id,"center":origin+Vector3(0,height*0.5,0),"origin":origin,"normal":normal,"glass":glass,"width":width,"height":height})
-	# Fabric side curtains on inside face only, leaving a real visible opening.
-	for side in [-1,1]:
-		var curtain_color:=Color(0.29,0.43,0.43).lightened(0.12 if id.begins_with("dormitorio") else 0.0)
-		for k in 3:
-			_window_box(origin,side*(width*0.5+0.025-float(k)*0.088),height*0.5,-outward*0.33,0.10,height+0.14,0.085,side_axis,curtain_color.lightened(k*0.026))
-	_window_box(origin,0,height+0.16,-outward*0.33,width+0.18,0.065,0.065,side_axis,outer_color)
+	# Draw the real fabric along the existing window: no added collision or
+	# second interaction system.
+	var curtain:=RKCurtain.new()
+	add_child(curtain)
+	curtain.setup(id,origin,width,height,normal,render_quality)
+	curtains[id]=curtain
 
 func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector3,normal: Vector3) -> void:
 	var base := box(fixture+Vector3(0,0.08,0),Vector3(0.83,0.13,0.83),Color(0.25,0.29,0.29),false,false)
@@ -683,6 +571,22 @@ func nearby_switch(camera: Camera3D) -> String:
 		chosen=id
 	return chosen
 
+func nearby_curtain(camera:Camera3D)->String:
+	if not is_instance_valid(camera):return ""
+	var start:=camera.global_position
+	var forward:Vector3=-camera.global_basis.z
+	var shortest:=CURTAIN_REACH+.001
+	var chosen:=""
+	for id in curtains:
+		var curtain:RKCurtain=curtains[id]
+		var t:=curtain.aim_distance(start,forward,CURTAIN_REACH)
+		if t<0.0 or t>=shortest:continue
+		var query:=PhysicsRayQueryParameters3D.create(start,start+forward*t,1)
+		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():continue
+		shortest=t
+		chosen=id
+	return chosen
+
 func nearby_interactable(camera: Camera3D) -> String:
 	if interaction_guard.is_valid() and interaction_guard.call():return ""
 	if not is_instance_valid(camera):
@@ -692,7 +596,10 @@ func nearby_interactable(camera: Camera3D) -> String:
 	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty() and hit.collider is RKDoor:
 		return "door:"+hit.collider.door_id
-	return nearby_switch(camera)
+	var switch_id:=nearby_switch(camera)
+	if switch_id!="":return switch_id
+	var curtain_id:=nearby_curtain(camera)
+	return "curtain:"+curtain_id if curtain_id!="" else ""
 
 func accepts_light_touch(at: Vector2) -> bool:
 	return is_instance_valid(light_prompt) and light_prompt.visible and is_instance_valid(resident) and resident.touch_enabled and light_prompt.get_global_rect().has_point(at)
@@ -710,6 +617,10 @@ func toggle_nearby_light() -> void:
 		var door: RKDoor=doors[id.trim_prefix("door:")]
 		door.toggle()
 		update_light_prompt(id)
+	elif id.begins_with("curtain:"):
+		var curtain:RKCurtain=curtains[id.trim_prefix("curtain:")]
+		curtain.toggle()
+		update_light_prompt(id)
 	elif id!="":
 		set_room_light(id,not room_lights[id].on)
 		update_light_prompt(id)
@@ -724,6 +635,9 @@ func update_light_prompt(id: String) -> void:
 	if id.begins_with("door:"):
 		var door: RKDoor=doors[id.trim_prefix("door:")]
 		light_prompt.text="%s · %s puerta de %s" % [control,"Cerrar" if door.target_open else "Abrir",door.title]
+	elif id.begins_with("curtain:"):
+		var curtain:RKCurtain=curtains[id.trim_prefix("curtain:")]
+		light_prompt.text="%s · %s cortinas" % [control,"Cerrar" if curtain.target_open else "Abrir"]
 	else:
 		var data: Dictionary=room_lights[id]
 		light_prompt.text="%s · %s luz de %s" % [control,"Apagar" if data.on else "Prender",data.title.to_lower()]
@@ -735,6 +649,8 @@ func _physics_process(delta: float) -> void:
 		return
 	for door in doors.values():
 		door.update_motion(delta)
+	for curtain in curtains.values():
+		curtain.update_motion(delta)
 	var p := find_resident()
 	if not is_instance_valid(p) or not p.enabled:
 		update_light_prompt("")
@@ -770,14 +686,7 @@ func refresh_local_shadow(p:Vector3,indoors:bool)->void:
 	if render_quality!=1:return
 	var id:=""
 	if p.y<-1.6:id="sotano"
-	elif indoors:
-		if p.x<0.0:
-			if p.z>=0.0:id="sala"
-			elif p.x>-3.45 and p.z<-5.6:id="bano"
-			else:id="dormitorio"
-		elif p.z>=0.0:id="cocina"
-		elif p.z<-5.6:id="bodega"
-		else:id="servicio"
+	elif indoors:id=RKHouseLayout.room_at(p)
 	if id==active_shadow_room:return
 	if room_lights.has(active_shadow_room):room_lights[active_shadow_room].lights[0].shadow_enabled=false
 	active_shadow_room=id
@@ -847,7 +756,10 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 		var hull:=PackedVector3Array()
 		for side in [-1.0,1.0]:
 			var shift: Vector3=normal*depth*side
-			arch_quad(masonry,low0+shift,low1+shift,top1+shift,top0+shift,normal*side)
+			# Only the visual cap is slightly proud of the wall. Keep the
+			# collision hull exact and stop its visible face at the header.
+			var front_shift:Vector3=shift+normal*side*.0015
+			arch_quad(masonry,low0+front_shift,low1+front_shift,top1+front_shift-Vector3.UP*.004,top0+front_shift-Vector3.UP*.004,normal*side)
 			for vertex in [low0,low1,top0,top1]:hull.append(vertex+shift)
 		var collision:=CollisionShape3D.new()
 		var shape:=ConvexPolygonShape3D.new();shape.points=hull
@@ -861,7 +773,11 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 		arch_quad(reveal,low0-normal*depth,low1-normal*depth,low1+normal*depth,low0+normal*depth,underside)
 	# Match the smooth existing wall surface exactly, using world-triplanar
 	# plaster instead of a contrasting white border.
-	var wall_mat: StandardMaterial3D=RKHouseMaterials.surface("wall_plaster",.8,Color(.96,.96,.93)).duplicate()
+	var wash:=Color(.94,.93,.89)
+	if color==Color(.66,.67,.61):wash=Color(.87,.90,.90)
+	elif c.x<-.20 and c.z<-.2:wash=Color(.94,.88,.81)
+	elif c.x>.20 and c.z<-.2:wash=Color(.86,.91,.90)
+	var wall_mat: StandardMaterial3D=RKHouseMaterials.surface("wall_plaster",.8,wash).duplicate()
 	wall_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	masonry.set_material(wall_mat)
 	# Deep shadow only on the true interior surfaces of the opening.
@@ -870,7 +786,7 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 	inner.cull_mode=BaseMaterial3D.CULL_DISABLED
 	reveal.set_material(inner)
 	for edge in [-1.0,1.0]:
-		var foot: Vector3=c+tangent*(w*.5*edge)
+		var foot: Vector3=c+tangent*(w*.5*edge-edge*.0025)
 		arch_quad(reveal,foot-normal*depth,foot+normal*depth,foot+normal*depth+Vector3.UP*shoulder,foot-normal*depth+Vector3.UP*shoulder,-tangent*edge)
 	var model:=MeshInstance3D.new()
 	model.name="RodentArchReveal"
@@ -880,7 +796,11 @@ func rodent_hole_arch(c: Vector3,w: float,h: float,along_z: bool,color: Color) -
 	add_child(model)
 
 func arch_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,n: Vector3) -> void:
-	for p in [a,b,c,a,c,d]:
+	# Godot expects clockwise front faces. Consistent winding avoids
+	# back-face normal flipping on the two masonry faces and jambs.
+	var corners:Array[Vector3]=[a,b,c,a,c,d]
+	if (b-a).cross(c-a).dot(n)>0.0:corners=[a,c,b,a,d,c]
+	for p in corners:
 		surface.set_normal(n)
 		surface.add_vertex(p)
 

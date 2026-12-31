@@ -53,7 +53,7 @@ func run()->void:
 	await Mission.arrival(game)
 	var p:RKPlayer=game.player
 	var b:RKBasement=game.stage.basement
-	check(is_instance_valid(b) and game.stage.room_lights.size()==8,"actual basement + seventh circuit present")
+	check(is_instance_valid(b) and game.stage.room_lights.size()==10,"actual basement + seventh circuit present")
 	# The distant decorative grass is also split, rather than leaving a
 	# floating render-only sheet across an otherwise traversable aperture.
 	var visual_aperture_clear:=true
@@ -108,11 +108,11 @@ func run()->void:
 	await walk(-PI/2,30)
 	check(p.is_on_floor() and p.global_position.x>7.6 and absf(p.global_position.y)<.12,"laundry former stair opening is fully walkable")
 	# Enter the rear storage through its ordinary doorway by actual movement.
-	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,-4.70)
+	p.global_position=Vector3(0,.10,RKBasement.STAIR_Z)
 	await ticks(6)
-	await walk(0,34)
+	await walk(-PI/2,68)
 	print("STORAGE_ENTRY ",p.global_position)
-	check(p.global_position.z<-6.60 and absf(p.global_position.y)<.12,"walks through storage doorway to basement entrance")
+	check(p.global_position.x>3.0 and absf(p.global_position.y)<.12,"walks through storage doorway to basement entrance")
 	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,RKBasement.STAIR_Z)
 	p.pitch=0.0;p.pivot.rotation.x=0.0
 	await ticks(5)

@@ -79,15 +79,9 @@ func finish() -> void:
 func floor_wear(root:Node3D)->void:
 	# Subtle local staining near entries, laundry appliances and food prep.
 	# Same transparent quad batch, no physics/nav footprint or HUD markers.
-	var props:Array=[
-		[Vector3(-.1,.057,5.42),Vector2(1.8,1.0)],
-		[Vector3(-2.6,.057,.97),Vector2(1.2,.7)],
-		[Vector3(8.0,.057,4.7),Vector2(1.7,.9)],
-		[Vector3(7.8,.057,-3.5),Vector2(1.55,.8)],
-		[Vector3(4.45,.057,-6.38),Vector2(.80,1.1)],
-		[Vector3(-1.65,.065,-7.05),Vector2(1.0,.9)],
-		[Vector3(-5.0,.057,-.5),Vector2(1.5,.7)],
-		[Vector3(6.1,.057,-8.3),Vector2(1.45,.8)]]
+	var props:Array=[]
+	for point in [Vector3(0,.045,5.4),Vector3(-2.1,.045,4.85),Vector3(2.1,.045,3.35),Vector3(-2.1,.045,-.75),Vector3(2.1,.045,-1.8),Vector3(2.1,.045,-6.95),Vector3(-7.6,.045,-5.6),Vector3(-2.35,.045,-5.6),Vector3(0,.045,-8.0)]:
+		props.append([point,Vector2(.9,.7)])
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2.ONE
 	var multi:=MultiMesh.new()
@@ -131,30 +125,16 @@ func load_art(name: String) -> bool:
 func contact_shadows(root: Node3D) -> void:
 	# One instanced draw call with feathered contact occlusion under major
 	# props. Shadows never add colliders or fill the bed's true opening.
-	var entries: Array=[
-		[Vector3(-7.5,.058,4.6),Vector2(2.87,1.26)],
-		[Vector3(-4.6,.058,3.75),Vector2(1.18,1.20)],
-		[Vector3(-7.25,.062,3.1),Vector2(1.92,1.05)],
-		[Vector3(-7.25,.058,1.05),Vector2(2.35,.82)],
-		[Vector3(-9.75,.058,1.6),Vector2(.76,1.57)],
-		[Vector3(9.15,.058,4.55),Vector2(1.85,2.60)],
-		[Vector3(9.05,.058,1.1),Vector2(1.35,1.10)],
-		[Vector3(5.35,.058,3.15),Vector2(1.72,1.40)],
-		[Vector3(-7.55,.058,-6.25),Vector2(2.55,2.52)],
-		[Vector3(-4.75,.058,-7.77),Vector2(2.25,1.07)],
-		[Vector3(8.9,.058,-4.25),Vector2(1.25,1.22)],
-		[Vector3(7.45,.058,-4.25),Vector2(1.25,1.22)],
-		[Vector3(1.65,.058,-4.5),Vector2(1.25,1.20)],
-		[Vector3(2.4,.058,-7.85),Vector2(1.82,.98)],
-		[Vector3(4.05,.045,8.25),Vector2(.92,.90)],
-		[Vector3(-4.05,.045,8.25),Vector2(.92,.90)],
-		[Vector3(-2.55,.058,.57),Vector2(1.78,.78)],
-		[Vector3(1.48,.058,.58),Vector2(1.35,.79)],
-		[Vector3(3.2,.058,5.31),Vector2(1.39,.75)],
-		[Vector3(-2.95,.058,-.57),Vector2(1.86,.79)],
-		[Vector3(-4.30,.058,-3.75),Vector2(.70,.70)],
-		[Vector3(5.95,.058,-4.38),Vector2(.76,.76)],
-		[Vector3(-.87,.058,-7.98),Vector2(.80,.84)]]
+	var entries:Array=[]
+	if parent is RKHouse:
+		for item in parent.furniture_geometry:
+			if item.flat or item.boxes.is_empty():continue
+			var lo:=RKHouseLayout.vec(item.lo)
+			var hi:=RKHouseLayout.vec(item.hi)
+			if lo.y>.12:continue
+			var at:Vector3=(lo+hi)*.5
+			entries.append([Vector3(at.x,.047,at.z),Vector2(hi.x-lo.x+.10,hi.z-lo.z+.10)])
+	if entries.is_empty():return
 	var quad:=PlaneMesh.new()
 	quad.size=Vector2.ONE
 	var multi:=MultiMesh.new()

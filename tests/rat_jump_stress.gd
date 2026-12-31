@@ -26,7 +26,7 @@ func run()->void:
 	var b:RKBasement=game.stage.basement
 	# Deterministic test threat samples. NPCs use autonomous movement, and
 	# only the player's test position changes from scene to scene.
-	var threats:Array[Vector3]=[Vector3(-6,0,-4.0),Vector3(-8,0,2.2),Vector3(6.5,0,3.5),Vector3(3,0,-6.0)]
+	var threats:Array[Vector3]=[Vector3(-4.6,0,-1.2),Vector3(-4.5,0,3.7),Vector3(7.25,0,3.4),Vector3(3.7,0,-6.95)]
 	if "perches" in b:
 		for surface in b.perches:
 			var r:Rect2=surface.rect

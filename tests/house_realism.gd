@@ -83,26 +83,63 @@ func run()->void:
 	player.velocity=Vector3.ZERO
 	await ticks(45)
 	build_grid()
-	check(stage.doors.has("bano") and stage.switches.has("bano") and stage.room_lights.has("bano"),"bathroom is a real independent room and circuit")
-	check(stage.get_node("RK_Furniture_Art").has_node("Art_habitation"),"actual supplemental authored GLB loaded")
-	check(stage.get_node("DecoracionEstatica").has_node("DesgastePisos"),"localized physical-surface wear visible as one batch")
-	# Each successive destination is reached from the last by real walking,
-	# without setting position during the route. No hidden wall teleport.
-	for pair in [
-		["vestibule",Vector3(-2.3,0,5.1)],
-		["living",Vector3(-5.1,0,2.0)],
-		["bedroom",Vector3(-5.0,0,-2.0)],
-		["bathroom",Vector3(-1.65,0,-7.12)],
-		["laundry",Vector3(4.6,0,-3.65)],
-		["rear stair vestibule",Vector3(4.6,0,-6.95)],
-		["kitchen",Vector3(4.0,0,1.55)],
-		["rear patio",Vector3(6.0,0,-10.0)],
-		["front garden",Vector3(0,0,10.5)]]:
-		var ok:=await route_to(pair[1])
-		check(ok,"continuous real player route "+pair[0])
+	check(stage.doors.has("bano") and stage.doors.has("invitados") and stage.switches.has("pasillo"),"independent bedrooms, bathroom and hall circuit")
+	check(stage.get_node("RK_Furniture_Art").get_child_count()==10,"ten newly authored furniture GLBs loaded")
+	check(stage.get_node("DecoracionEstatica").has_node("DesgastePisos"),"wear aligned with new entrances")
+	check(stage.furniture_geometry.size()>=52,"measured furniture groups loaded")
+	# Compare independent authored groups, from actual evaluated mesh vertices.
+	var overlap_count:=0
+	var bounds_count:=0
+	var door_count:=0
+	for i in stage.furniture_geometry.size():
+		var a:Dictionary=stage.furniture_geometry[i]
+		var lo:=RKHouseLayout.vec(a.lo);var hi:=RKHouseLayout.vec(a.hi)
+		var ra:=Rect2(Vector2(lo.x,lo.z),Vector2(hi.x-lo.x,hi.z-lo.z))
+		if RKHouseLayout.ROOMS.has(a.room):
+			var room:Rect2=RKHouseLayout.ROOMS[a.room]
+			if not room.grow(.025).encloses(ra):
+				print("OUTSIDE_ROOM ",a.id," ",ra," ",room);bounds_count+=1
+		if a.flat:continue
+		if ra.intersects(RKBasement.APERTURE):print("STAIR_BLOCK ",a.id);bounds_count+=1
+		for j in range(i+1,stage.furniture_geometry.size()):
+			var b:Dictionary=stage.furniture_geometry[j]
+			if b.flat:continue
+			var blo:=RKHouseLayout.vec(b.lo);var bhi:=RKHouseLayout.vec(b.hi)
+			var v:=hi.min(bhi)-lo.max(blo)
+			if minf(v.x,minf(v.y,v.z))>.015:
+				print("MESH_OVERLAP ",a.id," ",b.id," ",v);overlap_count+=1
+		# Sample complete door leaf sweep including leaf thickness.
+		for d:RKDoor in stage.doors.values():
+			var hit:=false
+			for k in range(19):
+				var axis:=Basis(Vector3.UP,d.closed_y+d.swing*float(k)/18.0)
+				for m in range(1,16):
+					var t:=d.global_position+axis*Vector3(d.leaf_width*float(m)/15,0,0)
+					if ra.grow(.075).has_point(Vector2(t.x,t.z)):
+						hit=true;break
+				if hit:break
+			if hit:print("DOOR_SWEEP ",d.door_id," ",a.id);door_count+=1
+	check(overlap_count==0,"zero measured inter-furniture mesh envelopes overlap")
+	check(bounds_count==0,"all furnishings inside assigned room; stair opening unobstructed")
+	check(door_count==0,"all door sweeps clear of furniture")
+	var cellar_overlaps:=0
+	for i in stage.basement.obstacles.size():
+		var a:Rect2=stage.basement.obstacles[i]
+		for j in range(i+1,stage.basement.obstacles.size()):
+			var b:Rect2=stage.basement.obstacles[j]
+			var v:=a.intersection(b)
+			if v.size.x>.025 and v.size.y>.025:
+				print("CELLAR_OVERLAP ",a," ",b);cellar_overlaps+=1
+	check(cellar_overlaps==0,"cellar floor furniture footprints do not overlap")
+	for id in RKHouseLayout.GOALS:
+		var goal:Vector3=RKHouseLayout.GOALS[id]
+		var ok:=await route_to(goal)
+		check(ok,"continuous real player route "+id)
 		if not ok:break
-	# New solid furnishings and bathroom geometries agree with navigation.
-	for q in [Vector3(-2.55,0,.57),Vector3(1.48,0,.58),Vector3(3.2,0,5.31),Vector3(-2.95,0,-.57),Vector3(5.95,0,-4.38),Vector3(-.87,0,-7.98),Vector3(-2.99,0,-6.45)]:
-		check(not stage.clear_at(q,.22) and not clear(q),"new visual fixture has actual collision "+str(q))
+	for passage in stage.rat_passages:
+		check(stage.rat_clear_at(passage.center,.37) and not stage.clear_at(passage.center),"physical mouse passage "+passage.id)
+		check(stage.rat_clear_at(passage.a,.37,true) and stage.rat_clear_at(passage.b,.37,true),"both mouths free "+passage.id)
+	for item in stage.rat_hideouts:
+		check(stage.rat_clear_at(item.point,.37,true),"actual rodent refuge "+item.id)
 	print("RK HOUSE REALISM ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)

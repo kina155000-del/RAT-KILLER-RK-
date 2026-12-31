@@ -2,7 +2,7 @@ name: House Tour RK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, preview-house-rebuild]
     paths:
       - '.github/workflows/house-tour.yml'
       - 'tests/house_tour.gd'
@@ -22,6 +22,7 @@ jobs:
       LIBGL_ALWAYS_SOFTWARE: "1"
       RK_ISOLATED_TEST: "1"
       RK_REVIEW_FPS: "30"
+      RK_REVIEW_MODE: ${{ github.ref_name == 'preview-house-rebuild' && 'collectors' || 'roaming' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +38,19 @@ jobs:
           touch captures/.gdignore
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Verificar geometría y recorrido funcional
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in house_realism house_remaster house_art house_pictures lights_audit rat_jump basement rat_escape curtains; do
+            label="$test"
+            if [ "$test" = house_remaster ]; then label=house; fi
+            if [ "$test" = house_art ]; then label=art; fi
+            qa="$(mktemp -d)/rk_${label}_qa"
+            mkdir -p "$qa"
+            XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
+          done
       - name: Grabar recorrido completo del mapa
         shell: bash
         run: |
@@ -49,9 +63,9 @@ jobs:
           test -n "$start" && test -n "$end" && test "$end" -gt "$start"
           seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
           duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
-          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/tour.avi -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart captures/RK_House_Tour.mp4
-          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_House_Tour.mp4 | tee captures/video.json
-          test -s captures/RK_House_Tour.mp4
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/tour.avi -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart captures/RK_Ratas_En_La_Casa.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Ratas_En_La_Casa.mp4 | tee captures/video.json
+          test -s captures/RK_Ratas_En_La_Casa.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

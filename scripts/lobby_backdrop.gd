@@ -40,19 +40,20 @@ func build(_lobby: bool, quality: int) -> void:
 	# window backing implies rooms without loading any indoor furniture.
 	_box(Vector3(0,-.30,0),Vector3(30,.55,28),Color(.25,.36,.26))
 	_box(Vector3(0,-.04,9.8),Vector3(3.2,.10,7.6),Color(.53,.53,.48))
-	window_wall_x(-HALF_WIDTH,-1,FRONT_Z,-5.6,2.58,1.10,1.44,wall,"sala_preview",1)
-	window_wall_x(1,HALF_WIDTH,FRONT_Z,5.6,2.58,1.10,1.44,wall,"cocina_preview",1)
+	window_wall_x(-HALF_WIDTH,-1,FRONT_Z,-6.6,2.40,1.13,1.42,wall,"sala_preview",1)
+	window_wall_x(1,HALF_WIDTH,FRONT_Z,5.9,2.40,1.16,1.42,wall,"cocina_preview",1)
 	# Side walls and a short dark backing: no rooms, cells, or closed-room lights.
 	for side in [-1,1]:
+		var window_x:float=-6.6 if side==-1 else 5.9
 		_box(Vector3(side*HALF_WIDTH,1.52,-1.4),Vector3(.40,3.04,14.8),wall)
-		_box(Vector3(side*5.6,1.83,FRONT_Z-.45),Vector3(2.68,1.58,.10),glass_back)
+		_box(Vector3(window_x,1.85,FRONT_Z-.45),Vector3(2.68,1.58,.10),glass_back)
 		_box(Vector3(side*5.2,3.76,-1.4),Vector3(11.9,.20,15.5),Color(.24,.30,.32),Vector3(0,0,-side*.17))
 		_box(Vector3(side*5.7,.18,FRONT_Z+.23),Vector3(9.4,.29,.07),Color(.38,.40,.36))
 		_box(Vector3(side*10.4,3.08,-1.4),Vector3(.4,.2,15.1),trim)
 		_box(Vector3(side*13.8,.58,0),Vector3(.18,1.2,26.5),wood)
 		_box(Vector3(side*7.665,.58,13.1),Vector3(12.47,1.2,.18),wood)
 		# Shutters, planters and warm porch fixtures align with the real facade.
-		for x in [side*5.6-1.54,side*5.6+1.54]:
+		for x in [window_x-1.45,window_x+1.45]:
 			_box(Vector3(x,1.80,FRONT_Z+.21),Vector3(.40,1.55,.09),Color(.24,.39,.38))
 		_box(Vector3(side*2.0,.23,7.0),Vector3(.9,.44,.7),wood)
 		RKVisuals.shape(self,"sphere",Vector3(side*2.0,.61,7.0),Vector3(.9,.55,.7),Color(.28,.54,.25))

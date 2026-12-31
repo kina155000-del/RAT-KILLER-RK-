@@ -4,24 +4,6 @@ extends RefCounted
 enum State {GROUND, APPROACH, AIR, PERCH}
 const GRAVITY:=12.0
 const TOP_EPS:=.055
-const UPPER_TOPS:=[
-	["cama",Vector2(-7.55,-6.25),.83],
-	["sofa",Vector2(-7.5,4.6),1.18],
-	["mesa_sala",Vector2(-7.25,3.1),.68],
-	["mueble_tv",Vector2(-7.25,1.05),1.19],
-	["sillon",Vector2(-4.60,3.75),.78],
-	["mesa_cocina",Vector2(5.35,3.15),.76],
-	["silla_norte",Vector2(5.35,1.95),.92],
-	["silla_sur",Vector2(5.35,4.35),.92],
-	["mostrador",Vector2(9.15,4.55),.98],
-	["caja_servicio",Vector2(8.9,-4.25),.96],
-	["caja2_servicio",Vector2(7.45,-4.25),.98],
-	["caja3_servicio",Vector2(1.65,-4.5),.90],
-	["estanteria",Vector2(9.2,-7.15),1.30],
-	["almacen",Vector2(2.0,-7.68),.84],
-	["caja",Vector2(3.75,-7.9),.62],
-	["escritorio",Vector2(-9.60,-3.0),.76]
-]
 var rat:CharacterBody3D
 var state:=State.GROUND
 var cooldown:=1.8
@@ -58,17 +40,7 @@ func surfaces()->Array[Dictionary]:
 		if is_instance_valid(rat.house.basement) and "perches" in rat.house.basement:
 			return rat.house.basement.perches
 		return []
-	if rat.house.has_meta("rat_perch_cache"):return rat.house.get_meta("rat_perch_cache")
-	var result:Array[Dictionary]=[]
-	for label in UPPER_TOPS:
-		for obstacle in rat.house.rat_obstacles:
-			var r:Rect2=obstacle.rect
-			var top:float=obstacle.top
-			if r.get_center().distance_to(label[1])<.025 and absf(top-float(label[2]))<.025:
-				result.append({"name":label[0],"rect":r,"top":top})
-				break
-	rat.house.set_meta("rat_perch_cache",result)
-	return result
+	return rat.house.upper_perches
 
 func orient(p:Vector3)->Basis:
 	return Basis(Vector3.UP,atan2(-p.x,-p.z))

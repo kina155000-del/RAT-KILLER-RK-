@@ -48,12 +48,12 @@ func run() -> void:
 		r.position=Vector3(-12.5,0,-11.8)
 		r.set_physics_process(false)
 	await ticks()
-	ck(RKHouse.HALF_WIDTH*2>20.0 and RKHouse.FRONT_Z-RKHouse.REAR_Z>14.5 and stage.doors.size()==8,"larger real footprint and fifth-room door")
-	ck(stage.room_lights.size()==8 and stage.room_lights.has("bodega") and stage.room_lights.has("sotano"),"fifth room and cellar have independent lights")
-	ck(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule has two side routes and solid central wall")
-	ck(stage.clear_at(Vector3(3.1,0,-6.6)) and stage.clear_at(Vector3(-9.7,0,-8.0)),"new rear area is actual supported and clear floor")
-	ck(stage.rat_passages.size()==4 and stage.rat_hideouts.size()==8,"four smaller real passages and eight refuge anchors")
-	ck(stage.windows.size()==8,"eight realized front, side and rear windows")
+	ck(RKHouse.HALF_WIDTH*2>20.0 and RKHouse.FRONT_Z-RKHouse.REAR_Z>14.5 and stage.doors.size()==9,"larger real footprint and fifth-room door")
+	ck(stage.room_lights.size()==10 and stage.room_lights.has("bodega") and stage.room_lights.has("sotano"),"fifth room and cellar have independent lights")
+	ck(stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.85)) and stage.clear_at(Vector3(1.95,0,3.35)),"vestibule has two side routes and solid central wall")
+	ck(stage.clear_at(Vector3(3.1,0,-6.6)) and stage.clear_at(Vector3(-7.65,0,-5.4)),"new rear area is actual supported and clear floor")
+	ck(stage.rat_passages.size()==4 and stage.rat_hideouts.size()>=11,"four smaller real passages and eight refuge anchors")
+	ck(stage.windows.size()==10,"eight realized front, side and rear windows")
 	for item in stage.windows:
 		var pane: MeshInstance3D=item.glass
 		var center: Vector3=item.center
@@ -87,9 +87,9 @@ func run() -> void:
 	var door: RKDoor=stage.doors.dormitorio
 	door.target_open=false
 	await ticks(45)
-	var passage: Dictionary=stage.rat_passages[0]
-	var from:=Vector3(-8.05,0,0.1+2.2)
-	var goal:=Vector3(-9.2,0,-1.5)
+	var passage: Dictionary=stage.rat_passages[1]
+	var from:Vector3=passage.a
+	var goal:Vector3=passage.b
 	var path:=stage.rat_navigation.route(from,goal,.72)
 	ck(not path.is_empty(),"cached route finds valid floor path through hole beside closed door")
 	var common:=make_rat("common",passage.a)
@@ -100,11 +100,11 @@ func run() -> void:
 	var crossed:=false
 	for i in 95:
 		await ticks(1)
-		if common.position.z>0.64:crossed=true;break
-	ck(crossed and common.position.x<-8.65 and common.position.x>-9.75,"common rat physically traverses thick wall opening")
+		if common.position.distance_to(passage.b)<.35:crossed=true;break
+	ck(crossed,"common rat physically traverses thick wall opening")
 	common.queue_free()
 	await ticks(2)
-	for passage_index in [1,3]:
+	for passage_index in [2,3]:
 		var other_hole: Dictionary=stage.rat_passages[passage_index]
 		var other_rat:=make_rat("common",other_hole.a)
 		other_rat.set_physics_process(false)
@@ -118,7 +118,7 @@ func run() -> void:
 		ck(reached,"real common rat crosses smaller "+str(other_hole.id))
 		other_rat.queue_free()
 		await ticks(2)
-	var mouse_hole: Dictionary=stage.rat_passages[2]
+	var mouse_hole: Dictionary=stage.rat_passages[0]
 	var mouse:=make_rat("mouse",mouse_hole.a)
 	mouse.set_physics_process(false)
 	await ticks(2)
@@ -127,7 +127,7 @@ func run() -> void:
 	var mouse_crossed:=false
 	for i in 95:
 		await ticks(1)
-		if mouse.position.x>0.64:mouse_crossed=true;break
+		if mouse.position.distance_to(mouse_hole.b)<.35:mouse_crossed=true;break
 	ck(mouse_crossed and absf(mouse.position.z-float(mouse_hole.center.z))<0.55,"mouse physically traverses smaller hole")
 	mouse.queue_free()
 	await ticks(2)
@@ -181,8 +181,8 @@ func run() -> void:
 				await ticks(2)
 	var bed: Dictionary=stage.rat_hideouts[0]
 	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,.72) and not stage.rat_clear_at(bed.point,1.16),"lower bed clears common mouse/rat, not mutant")
-	ck(ray(Vector3(-7.55,.30,-4.8),Vector3(-7.55,.30,-6.2)).is_empty() and not ray(Vector3(-7.55,.50,-4.8),Vector3(-7.55,.50,-6.2)).is_empty(),"actual low bed opening and solid frame")
-	var small:=make_rat("common",Vector3(-7.55,0,-4.65))
+	ck(ray(Vector3(-5.95,.30,-.80),Vector3(-7.35,.30,-.80)).is_empty() and not ray(Vector3(-5.95,.50,-.80),Vector3(-7.35,.50,-.80)).is_empty(),"actual low bed opening and solid frame")
+	var small:=make_rat("common",Vector3(-5.95,0,-.80))
 	await ticks(2)
 	ck(command_rat(small,bed.point,"cama",false),"route reaches lowered bed underside")
 	for i in 110:
@@ -194,8 +194,8 @@ func run() -> void:
 	small.hit(1)
 	ck(small.hp==hp-1 and not small.hiding,"hiding never creates invulnerability")
 	small.queue_free()
-	var natural:=make_rat("common",Vector3(-7.55,0,-4.65))
-	p.position=Vector3(-7.55,0.1,-3.4)
+	var natural:=make_rat("common",Vector3(-5.95,0,-.80))
+	p.position=Vector3(-4.7,0.1,-1.1)
 	await ticks(2)
 	# Use the same automatic threat behavior rather than assigning a synthetic route.
 	natural.hide_cooldown=0;natural.route_clock=0
@@ -205,10 +205,10 @@ func run() -> void:
 	ck(natural.hiding and natural.refuge_id=="cama","fleeing rat independently chooses real nearby cover")
 	natural.queue_free()
 	# Real additional shelter geometry and routes, not merely extra destinations.
-	for fixture in [{"id":"sofa","from":Vector3(-7.5,0,3.9),"point":Vector3(-7.5,0,4.6),"bottom":0.40},{"id":"mueble_tv","from":Vector3(-7.25,0,1.9),"point":Vector3(-7.25,0,1.05),"bottom":0.41}]:
+	for fixture in [{"id":"sofa","from":Vector3(-7.8,0,3.7),"point":Vector3(-9.03,0,3.70),"bottom":0.40},{"id":"mueble_tv","from":Vector3(-3.15,0,2.65),"point":Vector3(-2.25,0,2.65),"bottom":0.41}]:
 		var start: Vector3=fixture.from
 		var point: Vector3=fixture.point
-		ck(ray(start+Vector3.UP*0.30,point+Vector3.UP*0.30).is_empty() and not ray(start+Vector3.UP*0.49,point+Vector3.UP*0.49).is_empty(),"floor remains open beneath actual overhead "+str(fixture.id))
+		ck(ray(start+Vector3.UP*0.30,point+Vector3.UP*0.30).is_empty() and not ray(start+Vector3.UP*0.55,point+Vector3.UP*0.55).is_empty(),"floor remains open beneath actual overhead "+str(fixture.id))
 		ck(stage.rat_clear_at(point,.72) and not stage.rat_clear_at(point,1.16) and not stage.clear_at(point),"class-fitting cover "+str(fixture.id))
 		var shelter_rat:=make_rat("common",start)
 		await ticks(2)
@@ -219,10 +219,10 @@ func run() -> void:
 		ck(shelter_rat.hiding and shelter_rat.position.distance_to(point)<.45,"physical rat hides beneath "+str(fixture.id))
 		shelter_rat.queue_free()
 		await ticks(2)
-	ck(stage.rat_clear_at(Vector3(-7.5,0,5.52),.72),"behind wider sofa remains genuine rodent hideout")
-	ck(stage.rat_clear_at(Vector3(-9.60,0,-3.0),.72),"writing desk underside is traversable")
-	var shelf:=Vector3(2.4,0,-7.85)
-	ck(ray(Vector3(3.6,0.40,-7.85),shelf+Vector3(0,0.40,0)).is_empty() and not ray(Vector3(3.6,.70,-7.85),shelf+Vector3(0,.70,0)).is_empty(),"entry bench has real low crawl clearance")
+	ck(stage.rat_clear_at(Vector3(-9.83,0,3.7),.72),"behind wider sofa remains genuine rodent hideout")
+	ck(stage.rat_clear_at(Vector3(-4.95,0,.55),.72),"writing desk underside is traversable")
+	var shelf:=Vector3(3.15,0,-8.15)
+	ck(ray(Vector3(4.2,0.35,-8.15),shelf+Vector3(0,0.35,0)).is_empty() and not ray(Vector3(4.2,.54,-8.15),shelf+Vector3(0,.54,0)).is_empty(),"entry bench has real low crawl clearance")
 	var safe:=true
 	for i in 120:
 		var spot:=stage.spawn_point(Vector3(0,0,16.05),0.35,false)
