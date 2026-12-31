@@ -209,7 +209,8 @@ func run() -> void:
 		var start: Vector3=fixture.from
 		var point: Vector3=fixture.point
 		ck(ray(start+Vector3.UP*0.30,point+Vector3.UP*0.30).is_empty() and not ray(start+Vector3.UP*0.55,point+Vector3.UP*0.55).is_empty(),"floor remains open beneath actual overhead "+str(fixture.id))
-		ck(stage.rat_clear_at(point,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(point,float(RKRules.SPECIES.mutant.size)) and not stage.rat_clear_at(point,float(RKRules.SPECIES.tank.size)) and not stage.clear_at(point),"smaller common/mutant fit real cover; tank blocked "+str(fixture.id))
+		var mutant_fits:=stage.rat_clear_at(point,float(RKRules.SPECIES.mutant.size))
+		ck(stage.rat_clear_at(point,float(RKRules.SPECIES.common.size)) and mutant_fits==(fixture.id!="sofa") and not stage.rat_clear_at(point,float(RKRules.SPECIES.tank.size)) and not stage.clear_at(point),"actual smaller classes respect sofa posts and TV cover "+str(fixture.id))
 		var shelter_rat:=make_rat("common",start)
 		await ticks(2)
 		ck(command_rat(shelter_rat,point,fixture.id,false),"route to new cover "+str(fixture.id))
