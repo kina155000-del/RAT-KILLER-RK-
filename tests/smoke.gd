@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var failures: int = 0
 
@@ -98,6 +99,7 @@ func run() -> void:
 	game.mode=2
 	game.difficulty=0
 	game.start_match()
+	await Mission.arrival(game)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	check(game.active_rats==20,"easy population")
@@ -118,22 +120,26 @@ func run() -> void:
 	await get_tree().physics_frame
 	game.player.attack()
 	await get_tree().process_frame
-	check(game.kills==1 and game.earned==1,"actual broom collision and reward")
+	check(game.kills==1 and game.earned==0 and Mission.pending_reward(game)==1,"actual broom collision and reward")
 	var gold := RKRat.new()
 	game.world.add_child(gold)
+	gold.position=Vector3(0.5,0,8.0)
 	gold.setup("gold",game.stage,game.player,1.0)
 	gold.set_physics_process(false)
 	game.active_rats+=1
 	gold.eliminated.connect(game.on_rat_eliminated)
 	gold.hit(10000)
-	check(game.gold_time>0 and game.earned==501,"gold activation, base 500")
+	check(game.gold_time>0 and game.earned==0 and Mission.pending_reward(game)==501,"gold activation, base 500")
 	var ordinary := RKRat.new()
 	game.world.add_child(ordinary)
+	ordinary.position=Vector3(-0.5,0,8.0)
 	ordinary.setup("common",game.stage,game.player,1.0)
 	game.active_rats+=1
 	ordinary.eliminated.connect(game.on_rat_eliminated)
 	ordinary.hit(10000)
-	check(game.earned==503,"gold multiplier applies to subsequent kills")
+	check(game.earned==0 and Mission.pending_reward(game)==503,"gold multiplier applies to subsequent kills")
+	await Mission.collect_all(game)
+	check(game.earned==503,"actual collected bag delivery registers 503")
 	game.pause_match()
 	check(game.state=="paused","pause")
 	game.resume_match()
@@ -143,7 +149,8 @@ func run() -> void:
 			rat.hit(10000)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(game.state=="result" and game.active_rats==0,"extermination ends with no rats")
+	check(game.state=="playing" and game.cleanup_mode and game.active_rats==0,"extermination enters cleanup with no rats")
+	await Mission.depart(game)
 	var balance: float = Profile.coins
 	game.finish_match(true,"duplicate")
 	check(Profile.coins==balance,"settlement is idempotent")
@@ -156,15 +163,18 @@ func run() -> void:
 	check(Profile.coins==saved_coins and Profile.weapons.pistol==2,"save and reload")
 	game.mode=1
 	game.start_match()
+	await Mission.arrival(game)
 	for rat in get_tree().get_nodes_in_group("rats").slice(0,RKRules.target(0,1)):
 		rat.hit(10000)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(game.state=="result","contract completes")
+	check(game.state=="playing" and game.cleanup_mode,"contract enters cleanup")
+	await Mission.depart(game)
 	game.mode=0
 	game.difficulty=4
 	Profile.quality=0
 	game.start_match()
+	await Mission.arrival(game)
 	check(game.active_rats==200,"infestation population with light models")
 	await get_tree().physics_frame
 	var first: RKRat = get_tree().get_nodes_in_group("rats")[0]
@@ -173,6 +183,7 @@ func run() -> void:
 	check(game.active_rats==200,"timed mode respawns")
 	game.remaining_time=0.01
 	await get_tree().create_timer(0.1).timeout
-	check(game.state=="result","timed mode completes")
+	check(game.state=="playing" and game.cleanup_mode,"timed mode enters cleanup")
+	await Mission.depart(game)
 	print("RK smoke tests failures: ",failures)
 	get_tree().quit(1 if failures else 0)

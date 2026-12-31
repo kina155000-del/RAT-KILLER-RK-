@@ -1041,7 +1041,7 @@ RK-007  P1           PARCIAL      13 GLB originales integrados: exterminador,
                                   Pendiente revisión artística y hardware.
 RK-008  P1           PENDIENTE    Modelo/animación de escoba y golpe pulido.
 RK-009  P1           PARCIAL      Cuatro trampas con modelos propios,
-                                  tienda, límite y baja única; 47/47.
+                                  tienda, límite y baja única; 53/53.
                                   Balance provisional; falta hardware real.
 RK-010  P1           PENDIENTE    Evento de daño unificado, perfil visual,
                                   ragdoll/animación de eliminación.
@@ -1274,3 +1274,131 @@ ACTUALIZACIÓN DE BALANCE Y CASA (30/12/2026)
 - Seis puertas interactivas con colisión y giro; E/Y/botón táctil compartido con luces.
 - Vestíbulo con pared transversal y dos caminos laterales. Puerta principal cerrada al inicio.
 - Las puertas se detienen ante un roedor o el jugador y reanudan al despejarse.
+
+REGISTRO - Circuito de llegada, recogida y extracción
+  Llegada automática en camioneta; fase activa tras estacionar. Los roedores
+  eliminados permanecen como restos estilizados recogibles (sin daño gráfico).
+  Bolsa 6 unidades: ratón 0,5; común/veloz/dorada 1; mutante/radiactiva 2; tanque 3.
+  E/Y/táctil recoge o carga; T/L3/táctil deja bolsa. Solo carga entregada al
+  vehículo cuenta como moneda y queda registrada en diario local (perfil v5);
+  cobrar al salir; cierre inesperado recupera solo carga entregada una vez.
+  Objetivo o tiempo agotado inicia recogida sin resultados automáticos.
+  Subir al vehículo y confirmar PARTIR activa cinemática y resultados al final.
+
+REGISTRO - Casa ampliada, refugios y agacharse (30/12/2026)
+  Casa de 20,8 x 15 m frente a 18 x 12 m, conserva entrada y camioneta.
+  Paredes de 0,40 m; cuatro pasos físicos entre habitaciones, uno pequeño
+  reservado a ratones. Cada paso declara su centro y sus dos bocas como
+  dato de nivel para futuras interacciones del juego, no añade explosivos.
+  Dormitorio, sala y cocina redistribuidos; bodega diferenciada, 7 puertas
+  y 6 circuitos. Cama elevada, mesas y estantería con huecos efectivos según
+  tamaño del roedor. La IA busca cobertura, atraviesa pasos reales y sale
+  del refugio tras un tiempo o al detectar cebo. Los roedores siguen siendo
+  alcanzables; colisiones y pago por entrega conservados.
+  Jugador: C/Ctrl, R3 o icono táctil para agacharse, cámara y cápsula cambian
+  suavemente; velocidad reducida y levantarse bloqueado cuando falta altura.
+  Se mantiene movimiento con ataque, recarga, recogida, bolsa y camioneta.
+  Sin mensajes de tutorial adicionales. Pruebas nativas de casa (39) y
+  agacharse (32); escenas de captura separadas del punto de entrada normal.
+
+REGISTRO - Pulido visual de la casa y luces (30/12/2026)
+  Ocho ventanas con marcos, vidrio sólido y vistas; tejado, fachada,
+  jardín y jardineras, cortinas y mobiliario funcional de cada habitación.
+  Cama rebajada: colchón a 0,83 m y hueco de 0,44 m; ratones y ratas comunes
+  conservan acceso bajo la cama, especies grandes no. Se mantienen los
+  túneles, puertas, bodega y rutas hacia la camioneta.
+  Seis interruptores individuales con placa, balancín visible, símbolos I/O
+  y piloto verde/ámbar. E, Y o interacción táctil; cada luz se controla
+  independientemente, sin introducir mensajes adicionales.
+  Verificación nativa: 58 checks de casa, 61 de circuitos y controles.
+
+REGISTRO - Remaster artístico de decoración (31/12/2026)
+  Seis modelos 3D originales por zona: sala, cocina, dormitorio, lavadero,
+  bodega y jardín. Se reemplazan muebles de cajas por geometría de bordes
+  redondeados, textiles y costuras, maderas, patas torneadas, puertas,
+  tiradores y electrodomésticos detallados. Superficies de madera, baldosa,
+  hormigón, yeso, césped y techo con texturas originales. Sombras selectivas
+  para muebles principales en calidad media/alta y sin sombras de mobiliario
+  en baja; se retira decoración duplicada. 127.352 triángulos, 132 superficies
+  de material; seis escenas, aproximadamente 5,2 MB en GLB.
+  Colisiones, distribución, rutas, puertas/ventanas/interruptores, cama baja
+  y refugios intactos. Validación visual real por Movie Writer y nuevas
+  pruebas de arte en Godot 4.4.1, para ambas calidades.
+
+REGISTRO - Refugios discretos y bodega subterránea (31/12/2026)
+  Pasos de roedores entre habitaciones reducidos y visualmente disimulados;
+  tres para rata común de 0,60 x 0,40 m y el pequeño para ratones de 0,34 x
+  0,24 m. Se prueba el paso real por todos, según tamaño, sin atravesar muros.
+  Sofá, mesa y mueble de TV ampliados, con patas y huecos reales; ocho
+  refugios arriba (cuatro nuevos), más refugios independientes abajo.
+  Sótano accesible por una escalera física con barandilla y colisión de
+  rampa; suelo inferior y luz independiente con dos lámparas, estantes,
+  cajas y mesa de trabajo. 55% de la población abajo sin aumentar el
+  total del modo. Ratas y trampas por nivel, restos/bolsas respetan altura,
+  se pueden recoger y subir con ellas a la camioneta. Sin pagos nuevos:
+  solo las entregas. Séptimo circuito en partida; seis en lobby.
+  Pulido de escalera: se recorta también la malla visual de césped lejano
+  (sin tocar colisiones) para que ambos sentidos muestren los escalones.
+  Prueba explícita de apertura visual: 37/37 sótano.
+
+REGISTRO - Pasos arqueados (31/12/2026)
+  Los cuatro huecos conservan sus medidas exteriores reducidas, ahora con
+  arco real de mampostería y sección curva, sin solapas de textura o bordes
+  artificiales. Colisión convexa y ruta por tamaño coinciden; se prueba
+  paso de los ratones/ratas normales en ambos sentidos y bloqueo de las
+  esquinas del arco. No se cambia el tamaño de ninguna especie.
+  Se incorpora escena de revisión grabable del catálogo de juego: ocho
+  modelos originales, giro de 360 grados y estadísticas virtuales visibles.
+  En arco estrecho, la navegación conserva una aproximación centrada antes
+  del cruce y no permite atajos diagonales. 124 comprobaciones de casa
+  (incluyendo 16 cruces desde lados desalineados) verifican ambas direcciones.
+
+REGISTRO - Escalera de rincón y bodega habitada (31/12/2026)
+  Tramo horizontal de escalera 3,95 m (antes 5,98), inclinación 39,5°;
+  integrado al lateral de lavandería, 17 escalones, barandillas físicas.
+  Se mantiene el paso arqueado de cocina/servicio libre. Estantes extra,
+  cajas apiladas, barriles, banco, herramientas y seis refugios inferiores
+  con colliders; no se cambia la densidad ni el pago.
+
+REGISTRO - IA vertical de roedores (31/12/2026)
+  Decisiones autónomas de cobertura y aproximación según entorno y especie;
+  saltos físicos con gravedad y barrido del cuerpo, sin teletransportar,
+  aterrizaje en superficies reales de muebles (cama, sofá, mesa, etc.),
+  bajada controlada. Los roedores grandes tienen menor capacidad de subida.
+  Trampas terrestres y ataques no atraviesan pisos. Ratas abatidas sobre un
+  mueble dejan restos sobre su soporte; se recoge en alcance y línea de visión.
+  Validación con 20 y 40 NPC durante 60 s simulados, sin atravesar paredes,
+  saltos de posición o quedar atrapados en las superficies elevadas.
+
+- Acceso al sótano trasladado íntegramente a bodega trasera: lavandería recupera suelo continuo, bodega convertida en vestíbulo despejado con banco bajo, GLB y colisiones coincidentes, escalera compacta y circuito existentes se conservan; comprobación física desde puerta, bajada, recogida y regreso.
+- Iluminación localizada más cálida, contraste interior y luces de escalera conectadas a los interruptores existentes; sombras locales solo en calidad alta.
+
+- Remaster residencial: baño independiente con puerta, ducha/lavabo/inodoro y circuito propio; dormitorio redistribuido. Mobiliario cotidiano en vestíbulo/sala/cocina/dormitorio/lavandería/patio con colisiones reales. Texturas originales 512px y normales 256px, desgaste localizado, tonos por habitación y una luz dinámica con sombra en calidad media. No sustituir las versiones IA/roedores del proyecto paralelo.
+- Prioridad acordada con PARRA: terminar y verificar casa antes de continuar daño visual y desmembramiento.
+
+
+REGISTRO - Progresión de suministros y recolección dirigida (31/12/2026)
+  Perfil esquema 6: cinco mejoras permanentes con escalada de precio y tope.
+  Bolsa inicial 6 unidades, máximo 24; reservas de trampas +5 de cada tipo
+  por misión, máximo simultáneo de 8; fuerza de lanzamiento +50%, movilidad
+  +15%. Catálogo, armería y preparación muestran estadísticas actualizadas.
+  E/Y y botón táctil requieren apuntar al objeto visible; nada se recoge
+  por proximidad a espaldas del jugador. Escoba enfocada: objetivo primario
+  y como máximo dos adyacentes realmente agrupados (0,42 m).
+  T deja bolsa; V lanza; L3 corto deja, largo y soltar lanza; táctil incluye
+  ambos botones. Trayectoria física, rebotes, recogida y caja de camioneta
+  con registro único de carga. Pagos solo tras extracción; dorada sin cambios.
+  Prueba automatizada dedicada tests/progression.tscn en GitHub Actions.
+
+
+REGISTRO - Arranque ligero y carga bajo demanda (31/12/2026)
+  startup.tscn muestra RK y progreso de ResourceLoader para avatar/arma al abrir; no espera
+  artificialmente. Lobby 3D de presentación con fachada, jardín, entorno
+  simplificado y avatar/arma reales. No instancia el interior, sótano,
+  colisiones, navegación, roedores ni camioneta. La escena real se carga
+  al pulsar iniciar misión; estado visual de carga, protección ante doble
+  pulsación. Calidad de partida, población, IA y economía se conservan.
+  Comparación headless local: 1382 -> 131 nodos y 375 -> 90 ms para el
+  fondo/lobby (una medición serial en Godot 4.8, no benchmark de APK).
+  Se añade prueba startup de 14 comprobaciones a CI. Mantener la vista
+  de presentación alineada con futuros rediseños de la fachada.

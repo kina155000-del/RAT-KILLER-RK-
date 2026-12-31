@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks := 0
 var failures := 0
@@ -36,12 +37,13 @@ func clear_rats() -> void:
 
 func start() -> void:
 	if game.state in ["playing","paused"]:
-		game.finish_match(false, "siguiente")
+		await Mission.depart(game)
 	game.build_lobby()
 	game.show_lobby()
 	game.mode = 0
 	game.difficulty = 0
 	game.start_match()
+	await Mission.arrival(game)
 	await ticks()
 	clear_rats()
 	# Outdoor path, open ground, facing the house.
@@ -102,7 +104,7 @@ func run() -> void:
 	var r := rat("common", Vector3(t.position.x, 0, t.position.z))
 	await ticks()
 	check(r == null or not is_instance_valid(r) or r.dead, "snap kills common rat")
-	check(game.kills == 1 and game.earned == 1, "one kill, base reward")
+	check(game.kills == 1 and game.earned == 0 and Mission.pending_reward(game)==1, "one kill, base reward registered not paid")
 
 	await start()
 	t = place("snap")
@@ -127,14 +129,14 @@ func run() -> void:
 	var first := rat("radio", t.position)
 	var second := rat("common", t.position)
 	await ticks()
-	check(game.kills == 1 and t.spent and (is_instance_valid(first) != is_instance_valid(second)), "cage takes exactly one rat")
+	check(game.kills == 1 and t.spent and (first.dead != second.dead), "cage takes exactly one rat")
 
 	await start()
 	t = place("shock")
 	for i in 3:
 		rat("common", t.position + Vector3(i * 0.2 - 0.2, 0, 0))
 	await ticks()
-	check(game.kills == 3 and game.earned == 3 and t.uses == 5, "shock hits the group, pays once each")
+	check(game.kills == 3 and game.earned == 0 and Mission.pending_reward(game)==3 and t.uses == 5, "shock hits the group, pays once each")
 	var mut := rat("mutant", t.position)
 	await ticks()
 	check(mut.hp == 110 and t.cooldown > 0.0, "shock waits for cooldown")
@@ -147,7 +149,7 @@ func run() -> void:
 	snap.setup("snap")
 	rat("common", glue.position)
 	await ticks()
-	check(game.kills == 1 and game.earned == 1, "two traps on one rat pay once")
+	check(game.kills == 1 and game.earned == 0 and Mission.pending_reward(game)==1, "two traps on one rat pay once")
 
 	await start()
 	var through := place("shock")
@@ -192,23 +194,40 @@ func run() -> void:
 	# Extra traps: exact rising prices, limit and persistence.
 	Profile.coins = 100
 	var spent: Array = []
-	while Profile.trap_slots < RKRules.TRAP_SLOTS_MAX:
-		var before := Profile.coins
-		if not Profile.buy_trap_slot():
-			break
-		spent.append(int(before - Profile.coins))
-	check(spent == [5, 10, 10, 10, 15, 20, 25] and Profile.trap_slots == 10, "extra trap prices rise up to the limit")
-	check(not Profile.buy_trap_slot() and Profile.coins == 5, "no purchase past the limit")
-	Profile.trap_slots = 3
+	while Profile.upgrade_equipment("trap_slots"):
+		spent.append(int(100 - Profile.coins) - spent.reduce(func(a, v): return a + v, 0))
+	check(spent == [5, 10, 10, 10, 15, 20, 25] and Profile.equipment_value("trap_slots") == 10, "extra trap prices rise up to the limit")
+	check(Profile.coins == 5, "no purchase past the limit")
+	Profile.equipment = {}
 	Profile.load_profile()
-	check(Profile.trap_slots == 10, "bought traps persist")
-	Profile.trap_slots = 3
+	check(Profile.equipment_value("trap_slots") == 10, "bought traps persist")
+	Profile.equipment = {}
 	Profile.coins = 4
-	check(not Profile.buy_trap_slot() and Profile.trap_slots == 3, "one coin short buys nothing")
+	check(not Profile.upgrade_equipment("trap_slots") and Profile.equipment_value("trap_slots") == 3, "one coin short buys nothing")
 	Profile.coins = 50
-	check(Profile.buy_trap_slot(3) and not Profile.buy_trap_slot(3) and Profile.coins == 45, "a repeated press buys once")
+	check(Profile.upgrade_equipment("trap_slots", 1) and not Profile.upgrade_equipment("trap_slots", 1) and Profile.coins == 45, "a repeated press buys once")
 	await start()
 	check(game.trap_kit.capacity == 4 and game.trap_kit.in_bag() == 4, "bought trap is carried into the house")
+
+	# Pay, contract and trap-quality upgrades, and career ranks.
+	Profile.coins = 5000
+	check(Profile.upgrade_equipment("bounty") and Profile.upgrade_equipment("contract") and Profile.upgrade_equipment("trap_power") and Profile.coins == 4700, "economy upgrades charge exact prices")
+	await start()
+	var paid := rat("common", game.player.position + Vector3(0, 0, -1.5))
+	paid.hit(999)
+	await ticks()
+	var record: Dictionary = game.cleanup.records[paid.get_instance_id()]
+	check(record.reward == 1.5, "rat pays its base plus the bounty")
+	t = place("glue")
+	check(t != null and t.uses == 4, "trap quality adds a use to glue")
+	check(RKRules.contract_bonus(10, 0) == 10 and RKRules.contract_bonus(150, 4) == 750, "contract bonus scales with difficulty")
+	check(RKRules.rank_bonus(0, 49) == 0 and RKRules.rank_bonus(49, 50) == 40 and RKRules.rank_bonus(0, 150) == 140 and RKRules.rank_bonus(150, 150) == 0, "ranks pay once when crossed")
+	await Mission.depart(game)
+	Profile.total_kills = 49
+	Profile.coins = 0
+	var session := Profile.begin_mission()
+	check(Profile.settle(3.0, 1, true, session) and Profile.coins == 43.0 and not Profile.settle(3.0, 1, true, session), "rank reward settles exactly once")
+	Profile.equipment = {}
 
 	# A rat walking free is drawn to the bait and caught.
 	await start()

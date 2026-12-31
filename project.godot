@@ -3,7 +3,9 @@ config_version=5
 
 [application]
 config/name="RAT KILLER | RK"
-run/main_scene="res://main.tscn"
+run/main_scene="res://startup.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.055,0.085,0.095,1)
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 

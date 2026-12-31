@@ -1,0 +1,62 @@
+name: Vídeo de IA vertical RK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rat-jump-preview.yml'
+      - 'scripts/rat_vertical.gd'
+      - 'tests/rat_jump_preview.gd'
+      - 'tests/rat_jump_preview.tscn'
+permissions:
+  contents: read
+concurrency:
+  group: rk-rat-jump-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: "4.4.1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar renderizado
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Grabar saltos físicos reales
+        shell: bash
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/jump.avi" res://tests/rat_jump_preview.tscn 2>&1 | tee captures/jump.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/jump.log; then exit 1; fi
+          grep -Fx 'RK RAT JUMP MOVIE 10/10' captures/jump.log
+          start=$(sed -nE 's/.*RAT_JUMP_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/jump.log | tail -1)
+          end=$(sed -nE 's/.*RAT_JUMP_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/jump.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/jump.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_IA_Saltos.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_IA_Saltos.mp4 | tee captures/video.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-ia-saltos
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.log
+            captures/video.json

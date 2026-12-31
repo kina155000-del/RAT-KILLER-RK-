@@ -34,17 +34,23 @@ jobs:
           set -euo pipefail
           timeout -k 15s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d /tmp/rk_startup_qa.XXXXXX)" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/startup.tscn 2>&1 | tee logs/startup.log
+          grep -Fx 'RK STARTUP 14/14' logs/startup.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL' logs/startup.log; then exit 1; fi
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/smoke.tscn 2>&1 | tee logs/smoke.log
           grep -Fx 'RK smoke tests failures: 0' logs/smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/smoke.log; then exit 1; fi
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/atmosphere.tscn 2>&1 | tee logs/atmosphere.log
           grep -Fx 'RK atmosphere: 21/21 passed' logs/atmosphere.log
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/neighborhood.tscn 2>&1 | tee logs/neighborhood.log
+          grep -Fx 'RK NEIGHBORHOOD: 15/15' logs/neighborhood.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/neighborhood.log; then exit 1; fi
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/doors.tscn 2>&1 | tee logs/doors.log
           grep -Fx 'RK DOORS: 15/15' logs/doors.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/doors.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/atmosphere.log; then exit 1; fi
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/traps.tscn 2>&1 | tee logs/traps.log
-          grep -Fx 'RK traps: 47/47 passed' logs/traps.log
+          grep -Fx 'RK traps: 53/53 passed' logs/traps.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/traps.log; then exit 1; fi
       - name: Regresión de controles, economía y cierre/reinicio
         shell: bash
@@ -56,17 +62,55 @@ jobs:
           grep -Fx 'RK controls: 60/60 passed' logs/controls.log
           XDG_DATA_HOME="$qa/move-fire" timeout -k 10s 180s godot --headless --path . res://tests/move_fire.tscn 2>&1 | tee logs/move-fire.log
           grep -Fx 'RK MOVE FIRE: 21/21' logs/move-fire.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
+          grep -Fx 'RK HUD CHECKS 47/47' logs/hud-ui.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
           grep -Fx 'RK CATALOG CHECKS 52/52' logs/shop-catalog.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
+          grep -Fx 'RK ARSENAL CHECKS 134/134' logs/arsenal.log
+          XDG_DATA_HOME="$qa/arsenal-visuals" timeout -k 10s 90s godot --headless --path . res://tests/arsenal_visuals.tscn 2>&1 | tee logs/arsenal-visuals.log
+          grep -Fx 'RK ARSENAL VISUALS 65/65' logs/arsenal-visuals.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/economy" timeout -k 10s 180s godot --headless --path . res://tests/economy.tscn 2>&1 | tee logs/economy.log
-          grep -Fx 'RK ECONOMY CHECKS 101/101' logs/economy.log
-          for mode in playing paused result; do
+          grep -Fx 'RK ECONOMY CHECKS 107/107' logs/economy.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_cleanup_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/cleanup.tscn 2>&1 | tee logs/cleanup.log
+          grep -Fx 'RK CLEANUP 30/30' logs/cleanup.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_progression_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/progression.tscn 2>&1 | tee logs/progression.log
+          grep -Fx 'RK PROGRESSION 34/34' logs/progression.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
+          grep -Fx 'RK VEHICLE CHECKS 28/28' logs/vehicle.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_crouch_qa" timeout -k 10s 180s godot --headless --path . res://tests/crouch.tscn 2>&1 | tee logs/crouch.log
+          grep -Fx 'RK CROUCH 32/32' logs/crouch.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_house_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_remaster.tscn 2>&1 | tee logs/house.log
+          grep -Fx 'RK HOUSE REMASTER: 124/124' logs/house.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_house_realism_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/house_realism.tscn 2>&1 | tee logs/house-realism.log
+          grep -Fx 'RK HOUSE REALISM 19/19' logs/house-realism.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_lights_qa" timeout -k 10s 180s godot --headless --path . res://tests/lights_audit.tscn 2>&1 | tee logs/lights.log
+          grep -Fx 'RK LIGHTS 83/83' logs/lights.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_art_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_art.tscn 2>&1 | tee logs/house-art.log
+          grep -Fx 'RK HOUSE ART 46/46' logs/house-art.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_basement_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/basement.tscn 2>&1 | tee logs/basement.log
+          grep -Fx 'RK BASEMENT 43/43' logs/basement.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_jump_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump.tscn 2>&1 | tee logs/rat-jump.log
+          grep -Fx 'RK RAT JUMP 16/16' logs/rat-jump.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_escape_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape.tscn 2>&1 | tee logs/rat-escape.log
+          grep -Fx 'RK RAT ESCAPE 20/20' logs/rat-escape.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
+          grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
+          for difficulty in 0 1; do
+            RK_ISOLATED_TEST=1 RK_RAT_STRESS_DIFFICULTY="$difficulty" XDG_DATA_HOME="$qa/rk_rat_stress_$difficulty" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump_stress.tscn 2>&1 | tee "logs/rat-stress-$difficulty.log"
+            grep -Fx 'RK RAT STRESS 8/8' "logs/rat-stress-$difficulty.log"
+          done
+          for mode in playing paused result crash; do
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- "$mode" 2>&1 | tee "logs/close-$mode.log"
-            grep -Fx "CLOSE NOTIFICATION EXACT SETTLEMENT: $mode" "logs/close-$mode.log"
+            if [ "$mode" = crash ]; then
+              grep -Fx 'CARGO JOURNAL EXIT WITHOUT CLOSE: crash' "logs/close-$mode.log"
+            else
+              grep -Fx "CLOSE NOTIFICATION EXACT SETTLEMENT: $mode" "logs/close-$mode.log"
+            fi
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,shop-catalog,economy,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,vehicle,crouch,house,house-realism,lights,house-art,basement,rat-jump,rat-escape,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,7 +175,8 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error' logs/export.log; then exit 1; fi
           if [[ "$KIND" == lin ]]; then
             chmod +x "build/desktop/$EXE"
-            XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 90s "build/desktop/$EXE" --headless --quit-after 30 2>&1 | tee logs/exported-startup.log
+            XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 90s "build/desktop/$EXE" --headless --quit-after 600 2>&1 | tee logs/exported-startup.log
+            grep -Fx 'RK LOBBY READY' logs/exported-startup.log
             if grep -E 'SCRIPT ERROR|Parse Error' logs/exported-startup.log; then exit 1; fi
             tar -czf "dist/$PACKAGE" -C build/desktop .
             tar -tzf "dist/$PACKAGE"

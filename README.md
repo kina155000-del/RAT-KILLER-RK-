@@ -60,6 +60,24 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 
 Se llevan 3 trampas a la casa, de los tipos desbloqueados. El mismo botón coloca o retira; al retirarla vuelve armada a la mochila y se puede cambiar de tipo. Cada trampa adicional cuesta 5, 10, 10, 10, 15, 20 y 25 monedas (máximo 10). Las bajas pagan la recompensa base, sin multiplicadores propios. Valores provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
 
+## Mejoras permanentes de equipo
+
+Disponibles en Armería → Mejoras de equipo (también desde el catálogo o antes de iniciar la misión). El esquema 7 conserva las compras y saldos anteriores; el equipo nuevo empieza en nivel 1.
+
+| Mejora | Niveles disponibles | Precios sucesivos (monedas) |
+| --- | --- | --- |
+| Capacidad de bolsa | 6 / 8 / 10 / 13 / 16 / 20 / 24 unidades | 40 / 90 / 190 / 400 / 850 / 1700 |
+| Trampas en la mochila | 3 a 10 | 5 / 10 / 10 / 10 / 15 / 20 / 25 |
+| Tarifa extra por rata | +0 / +0,5 / +1 / +1,5 / +2 / +3 | 100 / 250 / 500 / 900 / 1600 |
+| Prima al ganar (× dificultad 1–5) | 0 / 10 / 25 / 50 / 90 / 150 | 80 / 200 / 450 / 900 / 1700 |
+| Calidad de trampas (usos extra de pegamento y placa) | +0 a +3 | 120 / 300 / 700 |
+| Fuerza de lanzamiento | 100–150% inicial, 5 niveles | 60 / 140 / 320 / 750 |
+| Movilidad | 100–115% inicial, 5 niveles | 80 / 180 / 400 / 900 |
+
+El ratón ocupa media unidad, común/veloz/dorada una, mutante/radiactiva dos, tanque tres. E/Y o el botón contextual interactúa exclusivamente con el objeto apuntado y visible. Las bolsas se dejan con T o se lanzan en arco con V; un lanzamiento acertado a la caja de la camioneta registra la carga sin pagar hasta la extracción. Si la bolsa sale de la zona recuperable, reaparece cerca del lanzamiento para no perder su contenido. La escoba prioriza un objetivo, con hasta dos adicionales únicamente si están a 0,42 m o menos del primario y en alcance visible. No cambian las recompensas acordadas.
+
+Rangos por bajas totales, cada uno paga una vez: Ayudante 50 (40), Exterminador 150 (100), Cazador experto 400 (250), Jefe de plagas 1000 (600), Leyenda RK 2500 (1500).
+
 ## La casa — balance de v0.1
 
 | Dificultad | Población inicial | Probabilidad de variante mutante tras la tirada dorada |
@@ -75,6 +93,12 @@ Se llevan 3 trampas a la casa, de los tipos desbloqueados. El mismo botón coloc
 - **Exterminio total**: elimina toda la población; sin reapariciones.
 - Doradas, cantidades, daño, precios, tiempos y probabilidades (salvo recompensas base acordadas) constituyen balance provisional.
 
+## Inicio rápido y carga del escenario
+
+El ejecutable abre una pantalla RK ligera que utiliza la carga en segundo plano del modelo de exterminador y su arma equipada. El lobby conserva al exterminador con el arma equipada y una representación exterior 3D de La Casa; no construye el mapa completo ni sus colisiones, muebles, luces interactivas, navegación o sótano hasta iniciar un contrato. La vista previa usa las proporciones y materiales de la fachada y deberá mantenerse coherente si cambia su diseño. En el menú no se generan mapas de sombras; las misiones conservan la calidad gráfica elegida. El modelo de la camioneta se carga únicamente al entrar en partida. La preparación de misión muestra una breve pantalla de carga antes de construir el mundo, sin alterar la economía ni la población.
+
+La prueba `tests/startup.tscn` comprueba que el arranque no carga recursos de habitaciones o NPC, que se mantiene el equipo visible y que una misión real conserva la geometría, física y dificultad. Una medición local headless con Godot 4.8 comparó 1.382 frente a 131 nodos de fondo y 375 frente a 90 ms de construcción del lobby. No equivale a una medición de FPS ni tiempos de APK en hardware real; los tiempos dependen del dispositivo.
+
 ## Controles
 
 | Acción | PC | Mando | Táctil |
@@ -87,7 +111,9 @@ Se llevan 3 trampas a la casa, de los tipos desbloqueados. El mismo botón coloc
 | Colocar o retirar trampa | G | LB | Trampa |
 | Cambiar trampa | Q | Back/Select | Cambiar |
 | Pausa | Esc | Start/B | Pausa |
-| Interactuar con puerta o interruptor cercano | E | Y | Botón contextual |
+| Interactuar con objeto apuntado (bolsa/rata/puerta/luz/camioneta) | E | Y | Botón contextual |
+| Dejar bolsa | T | Pulsar L3 | DEJAR |
+| Lanzar bolsa | V | Mantener L3 ≥ 0,35 s y soltar | LANZAR |
 
 La casa tiene seis puertas funcionales y un vestíbulo separado por una pared transversal: la entrada empieza cerrada y el resto abiertas. Mira una puerta a corta distancia y usa el control contextual para abrirla/cerrarla.
 

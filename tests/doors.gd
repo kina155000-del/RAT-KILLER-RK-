@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks:=0
 var failures:=0
@@ -49,6 +50,7 @@ func run() -> void:
 	add_child(game)
 	await ticks()
 	game.start_match()
+	await Mission.arrival(game)
 	await ticks()
 	var stage: RKHouse=game.stage
 	var p: RKPlayer=game.player
@@ -56,7 +58,7 @@ func run() -> void:
 		rat.position=Vector3(-11,0,-8)
 		rat.set_physics_process(false)
 	var front: RKDoor=stage.doors.entrada
-	check(stage.doors.size()==6 and not front.target_open,"six doors, entrance starts closed")
+	check(stage.doors.size()==8 and not front.target_open,"eight doors, entrance starts closed")
 	check(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule wall with two unobstructed routes")
 	check(not stage.clear_at(Vector3(0,0,6)) and p.ray(Vector3(0,1,7.5),Vector3(0,1,5.5)).get("collider")==front,"closed door blocks movement and attacks")
 	await aim(p,Vector3(0,1.4,6),Vector3(0,0,7.5))
@@ -108,6 +110,6 @@ func run() -> void:
 	p.position=Vector3(0,0,8.8)
 	await ticks(32)
 	check(is_zero_approx(front.angle) and not game.button_touches.has(5),"touch release and complete closure")
-	game.finish_match(false,"door QA")
+	await Mission.depart(game)
 	print("RK DOORS: %d/%d" % [checks-failures,checks])
 	get_tree().quit(1 if failures else 0)

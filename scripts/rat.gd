@@ -23,16 +23,36 @@ var lure_time := 0.0
 var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
+var retained := false
+var basement_level:=false
+var refuge_path: Array[Vector3]=[]
+var refuge_point:=Vector3.ZERO
+var refuge_id: String=""
+var refuge_is_passage:=false
+var hiding:=false
+var hide_time:=0.0
+var hide_cooldown:=0.0
+var route_clock:=0.0
 var rng := RandomNumberGenerator.new()
+const Vertical=preload("res://scripts/rat_vertical.gd")
+var vertical:Vertical
+var ground_probe_clock:=0.0
+const Escape=preload("res://scripts/rat_escape.gd")
+var escape:Escape
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	species = id
 	data = RKRules.SPECIES[id]
 	hp = data.hp
 	house = stage
+	basement_level=basement_level or position.y<-1.60
 	player = target
+	vertical=Vertical.new(self)
 	speed_factor = factor
 	rng.randomize()
+	escape=Escape.new(self)
+	vertical.cooldown=rng.randf_range(2.0,4.0)
+	ground_probe_clock=rng.randf_range(0,.4)
 	phase = rng.randf_range(0,TAU)
 	direction = Vector3(sin(phase),0,cos(phase))
 	collision_layer = 4
@@ -63,6 +83,7 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	# are intentionally unchanged. Only a handful of joints animate per rat.
 	for mesh in figure.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.layers=2 if basement_level else 1
 
 func _physics_process(delta: float) -> void:
 	if dead or not is_instance_valid(player):
@@ -70,6 +91,14 @@ func _physics_process(delta: float) -> void:
 	recalc -= delta
 	bite_timer -= delta
 	lure_time = maxf(0.0, lure_time - delta)
+	hide_cooldown=maxf(0.0,hide_cooldown-delta)
+	route_clock=maxf(0.0,route_clock-delta)
+	escape.tick(delta)
+	var flat_threat:=Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
+	var visible_level:=absf(player.global_position.y-global_position.y)<1.5
+	if vertical!=null and vertical.tick(delta,player.global_position,flat_threat if visible_level else INF,held_time>0):
+		if held_time>0:held_time=maxf(0,held_time-delta)
+		return
 	if held_time > 0.0:
 		# Stuck or stunned: cannot move or bite, only struggles.
 		held_time -= delta
@@ -81,11 +110,81 @@ func _physics_process(delta: float) -> void:
 		return
 	var toward := player.global_position - global_position
 	toward.y = 0
-	var distance := toward.length()
-	if recalc <= 0.0:
+	var nearby_level:=absf(player.global_position.y-global_position.y)<1.25
+	var distance := toward.length() if nearby_level else INF
+	# A stationary/turning rat must not stay embedded in a narrow furniture
+	# leg. Stagger inexpensive physical recovery checks, independent of
+	# navigation grid tolerance and with no change to its hitbox or scale.
+	ground_probe_clock-=delta
+	if ground_probe_clock<=0:
+		ground_probe_clock=.35+rng.randf_range(0,.20)
+		if test_move(global_transform,Vector3.ZERO,null,.001,true):
+			move_and_collide(Vector3.ZERO,false,.001,true)
+			if hiding:leave_refuge(.9)
+			recalc=0.0
+	if hiding:
+		hide_time-=delta
+		if hide_time<=0 or lure_time>0 or (distance>9.0 and not escape.awake()) or (escape.managed_route and distance<.95 and escape.visible_threat):
+			leave_refuge()
+		else:
+			# Remain physical, visible to a crouching player and vulnerable.
+			velocity=Vector3.ZERO
+			phase+=delta*2
+			if is_instance_valid(head):head.rotation.x=sin(phase)*0.025
+			return
+	if escape.route_unsafe():
+		leave_refuge(.12)
+		route_clock=0.0
+	if vertical!=null and vertical.cooldown<=0 and not hiding and lure_time<=0 and distance<5.2 and route_clock<=0 and refuge_path.is_empty():
+		# Nearby cover remains useful; climb when a nearby furniture escape
+		# presents itself rather than always seeking a ground hideout.
+		vertical.cooldown=2.0+rng.randf_range(0,1.2)
+		if rng.randf()<.62:
+			if vertical.reserve_plan():
+				if vertical.choose(player.global_position):return
+			else:vertical.cooldown=.12+rng.randf_range(0,.08)
+	if data.damage==0 and lure_time<=0 and escape.awake() and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
+		if escape.reserve_route():
+			route_clock=.85+rng.randf_range(0.0,.55)
+			escape.choose_route()
+		else:route_clock=.07+rng.randf_range(0,.07)
+	if data.damage>0 and lure_time<=0 and distance<9.0 and escape.awake() and not escape.visible_threat and route_clock<=0 and refuge_path.is_empty():
+		if escape.reserve_route():
+			route_clock=1.1+rng.randf_range(0,.6)
+			escape.choose_hunt()
+		else:route_clock=.09
+	if lure_time>0 and not refuge_path.is_empty():leave_refuge()
+	var following:=not refuge_path.is_empty()
+	if following:
+		while not refuge_path.is_empty():
+			var tolerance:=.045 if is_passage_alignment() else .22
+			if global_position.distance_to(refuge_path[0])>=tolerance:break
+			refuge_path.pop_front()
+		if refuge_path.is_empty():
+			if refuge_is_passage or (escape.managed_route and escape.escape_kind in ["run","hunt"]):
+				leave_refuge(.2)
+			elif global_position.distance_to(refuge_point)<0.38:
+				hiding=true
+				hide_time=rng.randf_range(2.0,4.2) if not escape.managed_route else rng.randf_range(2.2,4.8)
+				velocity=Vector3.ZERO
+				return
+			else:
+				leave_refuge()
+			following=false
+		else:
+			# Use at most three line-of-sight points to remove grid jitter.
+			for i in 3:
+				if refuge_path.size()<2 or is_passage_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
+				refuge_path.pop_front()
+			direction=(refuge_path[0]-global_position).normalized()
+			direction.y=0
+	if not following and recalc <= 0.0:
 		recalc = rng.randf_range(0.20,0.50)
 		var desired := direction.rotated(Vector3.UP,rng.randf_range(-0.85,0.85))
-		if distance < 8.0 and distance > 0.01:
+		if escape.frantic():
+			var away:=global_position-escape.predicted_threat();away.y=0
+			if away.length()>.01:desired=away.normalized().rotated(Vector3.UP,rng.randf_range(-.25,.25))
+		elif distance < 8.0 and distance > 0.01:
 			desired = toward.normalized() if data.damage>0 else -toward.normalized()
 			desired = desired.rotated(Vector3.UP,rng.randf_range(-0.35,0.35))
 		# Bait attracts rats unless the exterminator is close enough to matter.
@@ -95,27 +194,54 @@ func _physics_process(delta: float) -> void:
 			if to_bait.length() > 0.05:
 				desired = to_bait.normalized()
 		var viable := false
+		if escape.frantic() and (lure_time<=0 or distance<=3.0):
+			direction=escape.local_direction(desired)
+			viable=true
 		for offset in [0.0,0.7,-0.7,1.5,-1.5,2.3,-2.3,PI]:
+			if viable:break
 			var candidate := desired.rotated(Vector3.UP,offset)
-			if house.clear_at(global_position+candidate*0.85,0.32*float(data.size)):
+			if house.rat_clear_at(global_position+candidate*0.85,float(data.size)):
 				direction = candidate
 				viable = true
 				break
 		if not viable:
 			direction = -direction
-	var pace: float = data.speed * speed_factor
-	if data.damage > 0 and distance < 0.8 * float(data.size):
+	var pace: float = data.speed * speed_factor * (escape.pace_multiplier() if lure_time<=0 and not is_passage_alignment() else 1.0)
+	if following and not refuge_path.is_empty():
+		pace=minf(pace,global_position.distance_to(refuge_path[0])/maxf(delta,.0001))
+	if data.damage > 0 and distance < 0.8 * float(data.size) and can_bite_player():
 		pace = 0.0
 		if bite_timer <= 0.0:
 			bite_timer = 1.0
 			bite.emit(data.damage)
+	# Keep physical box aligned with narrow passages. Normal random motion
+	# retains the existing smoothing; deliberate routes face their next waypoint.
+	if following:rotation.y=atan2(-direction.x,-direction.z)
 	velocity = direction * pace
+	# Preserve separate floors, even when upper rats approach the open stairwell.
+	var next:=global_position+velocity*delta
+	if is_instance_valid(house.basement):
+		if basement_level and not house.basement.clear_at(next,float(data.size)*.35,true,.455*float(data.size)):
+			velocity=Vector3.ZERO;recalc=0.0;direction=-direction
+		elif not basement_level and house.basement.is_stair(next,float(data.size)*.35):
+			velocity=Vector3.ZERO;recalc=0.0;direction=-direction
 	move_and_slide()
 	if get_slide_collision_count() > 0:
 		recalc = 0.0
+		if following:
+			# A moving door can invalidate the cached target. Retry without teleport.
+			leave_refuge(0.32 if escape.managed_route else 0.7)
 		direction = direction.rotated(Vector3.UP,1.5)
-	position.y = 0.0
-	rotation.y = lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
+	position.y = RKBasement.FLOOR_Y if basement_level else 0.0
+	var turned:=lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
+	if absf(angle_difference(rotation.y,turned))>.025:
+		var proposed:=Transform3D(Basis(Vector3.UP,turned),global_position)
+		if not test_move(proposed,Vector3.ZERO,null,.001,true):rotation.y=turned
+	else:rotation.y=turned
+	if escape.movement_probe(delta):leave_refuge(.12)
+	animate_gait(delta,pace)
+
+func animate_gait(delta:float,pace:float)->void:
 	phase += delta * maxf(pace, 0.2) * 7.5
 	var amplitude := minf(pace / 2.0, 1.0)
 	for i in legs.size():
@@ -129,11 +255,46 @@ func _physics_process(delta: float) -> void:
 		head.rotation.x = sin(phase*2.0)*0.035*amplitude
 	model.position.y = absf(sin(phase))*0.018*amplitude
 
+func is_passage_alignment()->bool:
+	return not basement_level and refuge_path.size()>=2 and house.rat_navigation.passage_alignment(refuge_path[0],refuge_path[1])
+
+func refuge_segment_clear(a:Vector3,b:Vector3)->bool:
+	if basement_level and is_instance_valid(house.basement):
+		return house.basement.segment_clear(a,b,float(data.size))
+	return house.rat_navigation.segment_clear(a,b,float(data.size))
+
+func can_bite_player()->bool:
+	if absf(global_position.y-player.global_position.y)>.65:return false
+	var query:=PhysicsRayQueryParameters3D.create(global_position+Vector3(0,.22,0),player.global_position+Vector3(0,.25,0),1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func seek_refuge() -> bool:
+	if dead or data.damage>0 or not is_instance_valid(house) or house.rat_navigation==null:return false
+	var chosen:Dictionary=house.basement.choose_refuge(global_position,player.global_position,float(data.size)) if basement_level and is_instance_valid(house.basement) else house.rat_navigation.choose_refuge(global_position,player.global_position,float(data.size))
+	if chosen.is_empty():return false
+	refuge_id=chosen.id
+	refuge_point=chosen.point
+	refuge_is_passage=bool(chosen.passage)
+	refuge_path.assign(chosen.path)
+	hiding=false
+	return not refuge_path.is_empty()
+
+func leave_refuge(cooldown: float=3.2) -> void:
+	if escape!=null:escape.record_goal()
+	hiding=false
+	hide_time=0.0
+	refuge_path.clear()
+	refuge_id=""
+	refuge_is_passage=false
+	hide_cooldown=cooldown
+	recalc=0.0
+
 func hold(seconds: float) -> void:
 	if not dead:
 		held_time = maxf(held_time, seconds)
 
 func lure(point: Vector3, seconds: float) -> void:
+	if absf(point.y-global_position.y)>.85:return
 	lure_point = point
 	lure_time = seconds
 
@@ -141,11 +302,19 @@ func hit(amount: int) -> void:
 	if dead:
 		return
 	hp -= amount
+	if hiding or not refuge_path.is_empty():leave_refuge(.12)
+	if escape!=null:escape.alert_from_hit()
 	if hp <= 0:
 		dead = true
-		visible = false
+		if vertical!=null:global_position=vertical.corpse_support()
 		set_physics_process(false)
+		velocity=Vector3.ZERO
+		set_deferred("collision_layer",0)
+		set_deferred("collision_mask",0)
+		remove_from_group("rats")
 		eliminated.emit(self)
-		queue_free()
+		if not retained:
+			hide()
+			queue_free()
 	else:
 		recalc = 0.0

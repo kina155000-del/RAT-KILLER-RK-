@@ -1,0 +1,63 @@
+name: House Tour RK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/house-tour.yml'
+      - 'tests/house_tour.gd'
+      - 'tests/house_tour.tscn'
+permissions:
+  contents: read
+concurrency:
+  group: rk-house-tour-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.4.1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+      RK_REVIEW_FPS: "30"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar renderizado
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Grabar recorrido completo del mapa
+        shell: bash
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 2200 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/tour.avi" res://tests/house_tour.tscn 2>&1 | tee captures/tour.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/tour.log; then exit 1; fi
+          grep -E 'HOUSE_TOUR_CLIP_END .*result=PASS' captures/tour.log
+          start=$(sed -nE 's/.*HOUSE_TOUR_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/tour.log | tail -1)
+          end=$(sed -nE 's/.*HOUSE_TOUR_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/tour.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/tour.avi -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart captures/RK_House_Tour.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_House_Tour.mp4 | tee captures/video.json
+          test -s captures/RK_House_Tour.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-house-tour
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.log
+            captures/video.json

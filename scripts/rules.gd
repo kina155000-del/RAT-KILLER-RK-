@@ -24,11 +24,16 @@ const MOUSE_CHANCE = 0.25
 const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
-	"broom":{"name":"Escoba","description":"Golpe amplio a corta distancia.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee"},
+	"broom":{"name":"Escoba","description":"Golpe enfocado; solo alcanza otras ratas pegadas al objetivo.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee","arc_cos":0.82,"max_targets":3,"cluster_radius":0.42},
+	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":120,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
 	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":250,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
-	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"}
+	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":600,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
+	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
+	"carbine":{"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":2800,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
+	"precision":{"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":4400,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
+	"pulse_launcher":{"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6500,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
 }
-const WEAPON_ORDER = ["broom", "pistol", "shotgun"]
+const WEAPON_ORDER = ["broom", "bat", "pistol", "hammer", "shotgun", "carbine", "precision", "pulse_launcher"]
 const MAX_WEAPON_LEVEL = 10
 # Price-only progression: the agreed rat payouts and the gold bonus are unchanged.
 const UPGRADE_START_COST = 50
@@ -45,9 +50,59 @@ const TRAPS = {
 	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5}
 }
 const TRAP_ORDER = ["snap", "glue", "cage", "shock"]
-const TRAP_SLOTS_START = 3
-const TRAP_SLOT_PRICES = [5, 10, 10, 10, 15, 20, 25] # Price of each extra trap, in order.
-const TRAP_SLOTS_MAX = TRAP_SLOTS_START + 7
+const MAX_ACTIVE_TRAPS = 3
+# One upgrade table for every permanent improvement; level 1 is free.
+const EQUIPMENT_UPGRADES = {
+	"bounty":{"name":"Tarifa por rata","values":[0.0,0.5,1.0,1.5,2.0,3.0],"costs":[100,250,500,900,1600]},
+	"contract":{"name":"Prima de contrato","values":[0,10,25,50,90,150],"costs":[80,200,450,900,1700]},
+	"trap_slots":{"name":"Trampas en la mochila","values":[3,4,5,6,7,8,9,10],"costs":[5,10,10,10,15,20,25]},
+	"trap_power":{"name":"Calidad de trampas","values":[0,1,2,3],"costs":[120,300,700]},
+	"bag":{"name":"Capacidad de bolsas","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
+	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
+	"mobility":{"name":"Movilidad del exterminador","values":[1.0,1.035,1.07,1.11,1.15],"costs":[80,180,400,900]}
+}
+
+# Career ranks by total kills. Each one pays once, when the match that reaches it settles.
+const RANKS = [
+	{"name":"Novato","kills":0,"reward":0},
+	{"name":"Ayudante","kills":50,"reward":40},
+	{"name":"Exterminador","kills":150,"reward":100},
+	{"name":"Cazador experto","kills":400,"reward":250},
+	{"name":"Jefe de plagas","kills":1000,"reward":600},
+	{"name":"Leyenda RK","kills":2500,"reward":1500}
+]
+
+static func rank_index(total_kills: int) -> int:
+	var index := 0
+	for i in RANKS.size():
+		if total_kills >= RANKS[i].kills:
+			index = i
+	return index
+
+static func rank_bonus(before: int, after: int) -> int:
+	var bonus := 0
+	for i in range(rank_index(before)+1,rank_index(after)+1):
+		bonus += int(RANKS[i].reward)
+	return bonus
+
+static func contract_bonus(level_value: int, difficulty: int) -> int:
+	return level_value * (difficulty + 1)
+
+static func equipment_value(id: String, level: int) -> Variant:
+	var values: Array=EQUIPMENT_UPGRADES[id].values
+	return values[clampi(level,1,values.size())-1]
+
+static func equipment_description(id: String, level: int) -> String:
+	var value: float=equipment_value(id,level)
+	match id:
+		"bounty":return "+%s monedas por rata" % money(value)
+		"contract":return "+%d monedas × dificultad al ganar" % int(value)
+		"trap_slots":return "%d trampas" % int(value)
+		"trap_power":return "+%d usos en pegamento y placa" % int(value)
+		"bag":return "%s unidades de capacidad" % money(value*.5)
+		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)
+		"mobility":return "%d%% velocidad de movimiento" % roundi(value*100.0)
+	return ""
 const SUITS = {
 	"basic":{"name":"Traje básico","price":0,"health":100,"color":Color(0.92,0.65,0.13)},
 	"reinforced":{"name":"Traje reforzado","price":900,"health":145,"color":Color(0.34,0.54,0.52)},
@@ -91,9 +146,5 @@ static func reward_for(id: String, multiplier_active: bool) -> float:
 	return base * GOLD_MULTIPLIER if multiplier_active and id != "gold" else base
 
 # Price of the next trap when already carrying "slots"; 0 once at the limit.
-static func trap_slot_price(slots: int) -> int:
-	var index := slots - TRAP_SLOTS_START
-	return TRAP_SLOT_PRICES[index] if index >= 0 and index < TRAP_SLOT_PRICES.size() else 0
-
 static func money(amount: float) -> String:
 	return ("%.1f" % amount).trim_suffix(".0").replace(".",",")

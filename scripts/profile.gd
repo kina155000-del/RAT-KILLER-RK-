@@ -1,24 +1,27 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 7
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
+var equipment: Dictionary = {}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
 var equipped_weapon: String = "broom"
 var equipped_suit: String = "basic"
 var traps: Array = ["snap"]
 var equipped_trap: String = "snap"
-var trap_slots: int = RKRules.TRAP_SLOTS_START
 var sensitivity: float = 1.0
 var quality: int = 1
 var touch: bool = false
 var last_settled_session: int = 0
 var active_session: int = 0
+var cargo_session: int = 0
+var cargo_reward: float = 0.0
+var cargo_delivered: int = 0
 var profile_warning := ""
 var save_error := ""
 var write_blocked := false
@@ -29,9 +32,9 @@ func _ready() -> void:
 func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
-		"traps":["snap"],"equipped_trap":"snap","trap_slots":RKRules.TRAP_SLOTS_START,
+		"traps":["snap"],"equipped_trap":"snap","equipment":{},
 		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
-		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0}
+		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
 func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUNTER) -> int:
 	if not (value is float or value is int) or not is_finite(float(value)):
@@ -47,8 +50,8 @@ func _half(value: float) -> float:
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
-		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"trap_slots":trap_slots,
-		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session}
+		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
+		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
 	coins=data.coins
@@ -60,12 +63,15 @@ func _apply(data: Dictionary) -> void:
 	equipped_weapon=data.equipped_weapon
 	equipped_suit=data.equipped_suit
 	traps=data.traps.duplicate()
+	equipment=data.get("equipment",{}).duplicate()
 	equipped_trap=data.equipped_trap
-	trap_slots=data.trap_slots
 	sensitivity=data.sensitivity
 	quality=data.quality
 	touch=data.touch
 	last_settled_session=data.last_settled_session
+	cargo_session=data.cargo_session
+	cargo_reward=data.cargo_reward
+	cargo_delivered=data.cargo_delivered
 
 # Reject unreadable/future profiles without overwriting their bytes. V1 was the
 # original unversioned format; normalize fields independently and retain valid data.
@@ -103,6 +109,11 @@ func _read_candidate(path: String) -> Dictionary:
 		for id in RKRules.WEAPON_ORDER:
 			if loaded.has(id) and (loaded[id] is int or loaded[id] is float) and is_finite(float(loaded[id])):
 				data.weapons[id]=_whole(loaded[id],1,1,RKRules.MAX_WEAPON_LEVEL)
+	var saved_equipment: Variant=raw.get("equipment",{})
+	if saved_equipment is Dictionary:
+		for id in RKRules.EQUIPMENT_UPGRADES:
+			if saved_equipment.has(id):
+				data.equipment[id]=_whole(saved_equipment[id],1,1,RKRules.EQUIPMENT_UPGRADES[id].values.size())
 	var loaded_suits: Variant=raw.get("suits",[])
 	if loaded_suits is Array:
 		for id in RKRules.SUIT_ORDER:
@@ -113,7 +124,6 @@ func _read_candidate(path: String) -> Dictionary:
 		data.traps=RKRules.TRAP_ORDER.filter(func(id): return id=="snap" or id in loaded_traps)
 	var trap: Variant=raw.get("equipped_trap","snap")
 	data.equipped_trap=trap if trap is String and trap in data.traps else "snap"
-	data.trap_slots=_whole(raw.get("trap_slots",RKRules.TRAP_SLOTS_START),RKRules.TRAP_SLOTS_START,RKRules.TRAP_SLOTS_START,RKRules.TRAP_SLOTS_MAX)
 	var weapon: Variant=raw.get("equipped_weapon","broom")
 	var suit: Variant=raw.get("equipped_suit","basic")
 	data.equipped_weapon=weapon if weapon is String and data.weapons.has(weapon) else "broom"
@@ -125,6 +135,12 @@ func _read_candidate(path: String) -> Dictionary:
 	var tactile: Variant=raw.get("touch",data.touch)
 	data.touch=tactile if tactile is bool else data.touch
 	data.last_settled_session=_whole(raw.get("last_settled_session",0),0)
+	if version>=5:
+		var cs:=_whole(raw.get("cargo_session",0),0)
+		if cs==data.last_settled_session+1:
+			data.cargo_session=cs
+			data.cargo_reward=_half(float(raw.get("cargo_reward",0.0))) if raw.get("cargo_reward",0.0) is float or raw.get("cargo_reward",0.0) is int else 0.0
+			data.cargo_delivered=_whole(raw.get("cargo_delivered",0),0)
 	return {"status":"valid","data":data}
 
 func load_profile() -> bool:
@@ -155,6 +171,14 @@ func load_profile() -> bool:
 		_apply(selected.data)
 	else:
 		_apply(_defaults())
+	# A commit-protected cargo journal survives an app kill. Recovery never pays
+	# uncollected rodents, and clears the journal in the same settlement write.
+	if cargo_session>last_settled_session:
+		active_session=cargo_session
+		if not settle(cargo_reward,cargo_delivered,false,active_session):
+			write_blocked=true
+			profile_warning="Carga recuperada pendiente: vuelve a abrir tras liberar almacenamiento."
+			return false
 	if not profile_warning.is_empty():
 		push_warning(profile_warning)
 	return true
@@ -228,6 +252,24 @@ func _commit(before: Dictionary) -> bool:
 	_apply(before)
 	return false
 
+func equipment_level(id: String) -> int:
+	return int(equipment.get(id,1))
+
+func equipment_value(id: String) -> Variant:
+	return RKRules.equipment_value(id,equipment_level(id))
+
+func upgrade_equipment(id: String, expected_level: int=-1) -> bool:
+	if not RKRules.EQUIPMENT_UPGRADES.has(id):return false
+	var level:=equipment_level(id)
+	var costs: Array=RKRules.EQUIPMENT_UPGRADES[id].costs
+	if level>costs.size() or (expected_level!=-1 and level!=expected_level):return false
+	var cost: int=costs[level-1]
+	if coins<cost:return false
+	var before:=_snapshot()
+	coins-=cost
+	equipment[id]=level+1
+	return _commit(before)
+
 func buy_weapon(id: String) -> bool:
 	if not RKRules.WEAPONS.has(id) or weapons.has(id):
 		return false
@@ -298,32 +340,35 @@ func equip_trap(id: String) -> bool:
 	equipped_trap=id
 	return _commit(before)
 
-func buy_trap_slot(expected_slots: int = -1) -> bool:
-	if expected_slots!=-1 and trap_slots!=expected_slots:
-		return false # A queued duplicate press cannot buy the next one.
-	var cost := RKRules.trap_slot_price(trap_slots)
-	if cost<=0 or coins < cost:
-		return false
-	var before:=_snapshot()
-	coins -= cost
-	trap_slots += 1
-	return _commit(before)
-
 func begin_mission() -> int:
 	if write_blocked or active_session!=0 or last_settled_session>=MAX_COUNTER:
 		return 0
 	active_session=last_settled_session+1
 	return active_session
 
+func checkpoint_cargo(session_id: int, reward: float, delivered: int) -> bool:
+	if session_id!=active_session or session_id<=last_settled_session or reward<cargo_reward or delivered<cargo_delivered:
+		return false
+	var before:=_snapshot()
+	cargo_session=session_id
+	cargo_reward=_half(reward)
+	cargo_delivered=delivered
+	return _commit(before)
+
 func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
 		return false
 	var before:=_snapshot()
 	coins=minf(float(MAX_COUNTER),coins+_half(earned))
+	var rank_bonus:=RKRules.rank_bonus(total_kills,mini(MAX_COUNTER,total_kills+maxi(0,kills)))
+	coins=minf(float(MAX_COUNTER),coins+rank_bonus)
 	total_kills=mini(MAX_COUNTER,total_kills+clampi(kills,0,MAX_COUNTER))
 	matches=mini(MAX_COUNTER,matches+1)
 	wins=mini(matches,wins+int(success))
 	last_settled_session=session_id
+	cargo_session=0
+	cargo_reward=0.0
+	cargo_delivered=0
 	if not _commit(before):
 		return false
 	active_session=0

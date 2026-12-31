@@ -9,7 +9,7 @@ signal notice(text: String)
 var stage: RKHouse
 var player: RKPlayer
 var owned: Array = []
-var capacity := RKRules.TRAP_SLOTS_START
+var capacity := 3
 var selected := "snap"
 var marker: MeshInstance3D
 
@@ -53,7 +53,7 @@ func focused_trap() -> RKTrap:
 		var feet := trap.global_position - player.global_position
 		feet.y = 0.0
 		var distance := minf(flat.length(), feet.length())
-		if distance < best_distance and reachable(trap.global_position):
+		if absf(trap.global_position.y-player.global_position.y) < 1.25 and distance < best_distance and reachable(trap.global_position):
 			best = trap
 			best_distance = distance
 	return best
@@ -74,11 +74,10 @@ func target_point() -> Vector3:
 		flat.y = 0.0
 		if flat.length() >= 0.7 and flat.length() <= 2.8:
 			point = floor_hit
-	point.y = 0.035 if absf(point.x) < 9.0 and absf(point.z) < 6.0 else 0.0
-	return point
+	return stage.ground_support(point,player.global_position.y,player.global_position)
 
 func can_place_at(point: Vector3) -> bool:
-	if not stage.clear_at(point, 0.24) or not reachable(point):
+	if not point.is_finite() or absf(point.y-player.global_position.y)>1.25 or not stage.clear_floor_item(point,.24) or not reachable(point):
 		return false
 	for trap in placed():
 		if trap.global_position.distance_to(point) < 0.7:
@@ -142,6 +141,9 @@ func _physics_process(_delta: float) -> void:
 		marker.global_position = trap.global_position + Vector3(0,0.03,0)
 	else:
 		var point := target_point()
+		if not point.is_finite():
+			marker.hide()
+			return
 		marker.global_position = point + Vector3(0,0.02,0)
 		color = Color(0.35,0.85,0.45) if can_place_at(point) else Color(0.90,0.25,0.20)
 	marker.material_override = RKVisuals.material(color,0.8,0.8)

@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var failures := 0
 var checks := 0
@@ -129,7 +130,7 @@ func run() -> void:
 	game.show_shop()
 	await tick(3)
 	var seen: Array[String] = []
-	for i in range(12):
+	for i in range(RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size()+RKRules.TRAP_ORDER.size()+3):
 		var f:=focus_text()
 		if f not in seen: seen.append(f)
 		if f=="ABRIR ARMERÍA": break
@@ -149,7 +150,8 @@ func run() -> void:
 	check(focus_text()=="INICIAR MISIÓN","TV D-pad reaches start through setup options")
 	await tap_pad(JOY_BUTTON_A)
 	await tick(3)
-	check(game.state=="playing" and is_instance_valid(game.player),"TV confirm starts actual mission")
+	check(game.state=="arrival" and is_instance_valid(game.player),"TV confirm starts actual mission arrival")
+	await Mission.arrival(game)
 	check(game.player.cooldown==0.0,"confirm release does not trigger attack in new match")
 	var player: RKPlayer=game.player
 	await key(KEY_W,true)
@@ -204,7 +206,7 @@ func run() -> void:
 	check(game.state=="paused","Android Back pauses")
 	game.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(game.state=="playing","Android Back resumes")
-	game.finish_match(false,"Control audit")
+	await Mission.depart(game)
 	await tick()
 	check(game.state=="result" and focused(),"result focus")
 	await tap_pad(JOY_BUTTON_B)
@@ -219,15 +221,17 @@ func run() -> void:
 	for b in game.screen.find_children("*","CheckButton",true,false): toggle=b
 	check(is_instance_valid(toggle) and toggle.disabled and not toggle.button_pressed,"TV settings disables touch")
 	game.start_match()
+	await Mission.arrival(game)
 	await tick()
 	check(not game.player.touch_enabled and game.attack_control==null,"TV no touch HUD even with preference")
-	game.finish_match(false,"TV audit")
+	await Mission.depart(game)
 	game.build_lobby()
 	game.show_lobby()
 	game.tv_mode=false
 	Profile.weapons["pistol"]=1
 	Profile.equipped_weapon="pistol"
 	game.start_match()
+	await Mission.arrival(game)
 	await tick(3)
 	player=game.player
 	check(player.touch_enabled and is_instance_valid(game.attack_control),"phone touch HUD")

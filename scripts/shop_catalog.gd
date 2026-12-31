@@ -35,11 +35,14 @@ var price_label: Label
 var stats: Label
 var balance: Label
 var notice: Label
+var price_coin: TextureRect
+var notice_coin: TextureRect
 var action: Button
 var upgrade_action: Button
 var displayed_level: int=1
 var back_button: Button
 var armory_button: Button
+var equipment_button: Button
 var list: VBoxContainer
 
 func open(owner: Node, previous_id: String = "") -> void:
@@ -118,6 +121,7 @@ func _build() -> void:
 	items_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if balance==null:
 		balance=text(top,"",20,GOLD)
+		RKCoin.wrap(balance,28)
 		balance.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	back_button=btn(top,"VOLVER",func(): game.show_lobby())
 	back_button.custom_minimum_size.x=132
@@ -150,6 +154,7 @@ func _build() -> void:
 		cards.append(b)
 	armory_button=btn(list,"ABRIR ARMERÍA",func(): game.show_armory())
 	armory_button.custom_minimum_size.y=50
+	equipment_button=btn(list,"MEJORAS DE EQUIPO",func(): game.show_equipment_upgrades())
 	var center:=box(content,Color(0.025,0.041,0.05),BORDER,10)
 	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size.x=312
@@ -205,7 +210,9 @@ func _build() -> void:
 	stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	notice=text(detail,"",14,MUTED)
 	notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	notice_coin=RKCoin.wrap(notice,20)
 	price_label=text(details_shell,"",22,GOLD)
+	price_coin=RKCoin.wrap(price_label,28)
 	action=btn(details_shell,"COMPRAR",_buy_or_equip,true)
 	upgrade_action=btn(details_shell,"MEJORAR",_upgrade_weapon,true)
 	upgrade_action.name="UpgradeWeapon"
@@ -218,10 +225,13 @@ func _build() -> void:
 		b.focus_neighbor_left=b.get_path_to(b)
 		b.focus_neighbor_right=b.get_path_to(action)
 	armory_button.focus_neighbor_top=armory_button.get_path_to(cards.back())
-	armory_button.focus_neighbor_bottom=armory_button.get_path_to(back_button)
+	armory_button.focus_neighbor_bottom=armory_button.get_path_to(equipment_button)
+	equipment_button.focus_neighbor_top=equipment_button.get_path_to(armory_button)
+	equipment_button.focus_neighbor_bottom=equipment_button.get_path_to(back_button)
+	equipment_button.focus_neighbor_right=equipment_button.get_path_to(action)
 	armory_button.focus_neighbor_right=armory_button.get_path_to(action)
 	back_button.focus_neighbor_bottom=back_button.get_path_to(cards[0])
-	back_button.focus_neighbor_top=back_button.get_path_to(armory_button)
+	back_button.focus_neighbor_top=back_button.get_path_to(equipment_button)
 	back_button.focus_neighbor_left=back_button.get_path_to(cards[0])
 	action.focus_neighbor_right=action.get_path_to(action)
 	upgrade_action.focus_neighbor_right=upgrade_action.get_path_to(upgrade_action)
@@ -264,16 +274,27 @@ func _build_world() -> void:
 	camera.look_at(Vector3(0,-0.18,0))
 	camera.current=true
 
+func _slots() -> int:
+	return int(Profile.equipment_value("trap_slots"))
+
+func _slot_limit() -> int:
+	return int(RKRules.EQUIPMENT_UPGRADES.trap_slots.values.back())
+
+func _slot_price() -> int:
+	var costs: Array=RKRules.EQUIPMENT_UPGRADES.trap_slots.costs
+	var level:=Profile.equipment_level("trap_slots")
+	return costs[level-1] if level<=costs.size() else 0
+
 func _entry_data(item: Dictionary) -> Dictionary:
 	if item.kind=="slot":
-		return {"name":"Trampa adicional","price":RKRules.trap_slot_price(Profile.trap_slots),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
+		return {"name":"Trampa adicional","price":_slot_price(),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
 	if item.kind=="trap":
 		return RKRules.TRAPS[item.id]
 	return RKRules.WEAPONS[item.id] if item.kind=="weapon" else RKRules.SUITS[item.id]
 
 func _owned(item: Dictionary) -> bool:
 	if item.kind=="slot":
-		return Profile.trap_slots>=RKRules.TRAP_SLOTS_MAX
+		return _slots()>=_slot_limit()
 	if item.kind=="trap":
 		return item.id in Profile.traps
 	return Profile.weapons.has(item.id) if item.kind=="weapon" else item.id in Profile.suits
@@ -351,8 +372,9 @@ func _refresh() -> void:
 	for i in entries.size():
 		var x:=entries[i];var data:=_entry_data(x)
 		var indicator: String="EQUIPADO" if _equipped(x) else ("EN INVENTARIO" if _owned(x) else "%d MONEDAS" % data.price)
+		RKCoin.mark_button(cards[i],not _owned(x))
 		if x.kind=="slot":
-			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · LLEVAS %d" % [data.price,Profile.trap_slots]
+			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · LLEVAS %d" % [data.price,_slots()]
 		cards[i].text="%s\n%s%s" % [data.name,(">  " if i==selected_index else ""),indicator]
 		var frame:=StyleBoxFlat.new()
 		frame.bg_color=Color(0.19,0.22,0.17) if i==selected_index else Color(0.095,0.145,0.15)
@@ -372,18 +394,20 @@ func _refresh() -> void:
 		displayed_level=level
 		var w:=RKRules.weapon_stats(item.id,level)
 		# Display only abstract in-game statistics, not real firearm specifications.
-		description.text="Equipo ficticio de exterminio. "+("Ataque de proximidad." if w.type=="melee" else ("Ataque de dispersión." if w.type=="spread" else "Ataque a distancia."))
+		description.text="Equipo ficticio de exterminio. "+str(w.description)
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
 	elif item.kind=="trap":
 		description.text=item_data.description
-		stats.text="LLEVAS    %d TRAMPAS" % Profile.trap_slots
+		stats.text="LLEVAS    %d TRAMPAS" % _slots()
 	elif item.kind=="slot":
 		description.text=item_data.description
-		stats.text="LLEVAS    %d\nLÍMITE    %d" % [Profile.trap_slots,RKRules.TRAP_SLOTS_MAX]
+		stats.text="LLEVAS    %d\nLÍMITE    %d" % [_slots(),_slot_limit()]
 	else:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
 	price_label.text="ADQUIRIDO" if owned else "%d MONEDAS" % item_data.price
+	price_coin.visible=not owned
+	RKCoin.mark_button(action,not owned)
 	action.text="EQUIPADO" if equipped else ("EQUIPAR" if owned else "COMPRAR · %d" % item_data.price)
 	action.disabled=equipped or (not owned and Profile.coins<item_data.price) or Profile.write_blocked
 	if item.kind=="slot":
@@ -397,6 +421,7 @@ func _refresh() -> void:
 		upgrade_cost=RKRules.upgrade_price(item.id,displayed_level)
 		var maxed:=displayed_level>=RKRules.MAX_WEAPON_LEVEL
 		upgrade_action.text="NIVEL MÁXIMO" if maxed else "MEJORAR · %d" % upgrade_cost
+		RKCoin.mark_button(upgrade_action,not maxed)
 		upgrade_action.disabled=maxed or Profile.coins<upgrade_cost or Profile.write_blocked
 	else:
 		upgrade_action.disabled=true
@@ -410,6 +435,7 @@ func _refresh() -> void:
 		notice.text=Profile.save_error
 	else:
 		notice.text=""
+	notice_coin.visible=notice.text.begins_with("Te faltan ")
 	var destination: Button=action if not action.disabled else (upgrade_action if not upgrade_action.disabled else back_button)
 	for b in cards:
 		b.focus_neighbor_right=b.get_path_to(destination)
@@ -428,7 +454,7 @@ func _buy_or_equip() -> void:
 	var item:=entries[selected_index]
 	var result:=false
 	if item.kind=="slot":
-		result=Profile.buy_trap_slot()
+		result=Profile.upgrade_equipment("trap_slots",Profile.equipment_level("trap_slots"))
 	elif item.kind=="trap":
 		result=Profile.equip_trap(item.id) if _owned(item) else Profile.buy_trap(item.id)
 	elif item.kind=="weapon":

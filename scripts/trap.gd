@@ -27,11 +27,14 @@ func setup(id: String) -> void:
 	kind = id
 	data = RKRules.TRAPS[id]
 	uses = data.uses
+	if uses > 1:
+		uses += int(Profile.equipment_value("trap_power"))
 	add_to_group("traps")
 	var scene := RKVisuals.character_scene("res://assets/traps/trap_%s.glb" % id)
 	model = scene.instantiate() as Node3D if scene != null else Node3D.new()
 	model.scale = Vector3.ONE * SIZE
 	add_child(model)
+	for node in model.find_children("*","VisualInstance3D",true,false):node.layers=2 if global_position.y < -1.60 else 1
 	hammer = model.find_child("Hammer",true,false) as Node3D
 	door = model.find_child("Door",true,false) as Node3D
 	arcs = model.find_child("Arcs",true,false) as Node3D
@@ -63,7 +66,7 @@ func _physics_process(delta: float) -> void:
 		if not rat is RKRat or rat.dead:
 			continue
 		var offset: Vector3 = rat.global_position - global_position
-		offset.y = 0.0
+		if absf(offset.y)>.85:continue
 		var distance := offset.length()
 		if distance <= float(data.radius) + 0.25 * float(rat.data.size):
 			if accepts(rat) and reachable(rat):
@@ -82,6 +85,7 @@ func accepts(rat: RKRat) -> bool:
 	return true
 
 func reachable(rat: RKRat) -> bool:
+	if absf(global_position.y-rat.global_position.y)>.85:return false
 	# Walls block traps: no capture or shock through them.
 	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3(0,0.20,0), rat.global_position + Vector3(0,0.20,0), 1)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
@@ -145,6 +149,7 @@ func show_captive(species: String) -> void:
 	captive.scale = Vector3.ONE * minf(size * 0.75, 0.75) * SIZE
 	captive.position = Vector3(0,0.045,0.03) * SIZE
 	add_child(captive)
+	for node in captive.find_children("*","VisualInstance3D",true,false):node.layers=2 if global_position.y < -1.60 else 1
 
 # Short original sounds synthesised once; no audio files or third-party samples.
 static var sounds: Dictionary = {}

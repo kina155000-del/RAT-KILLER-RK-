@@ -1,0 +1,110 @@
+name: Vídeo de recorrido RK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rk-house-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: "4.4.1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar renderizado y vídeo
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Grabar el motor de juego
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in overview rats; do
+            export XDG_DATA_HOME="$(mktemp -d)" RK_REVIEW_MODE="$mode" RK_REVIEW_FPS=30
+            timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/$mode.avi" res://tests/house_preview.tscn 2>&1 | tee "captures/$mode.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' "captures/$mode.log"; then exit 1; fi
+            grep -E 'RK HOUSE PREVIEW END .*result=PASS' "captures/$mode.log"
+            name=RK_Recorrido_Casa
+            if [ "$mode" = rats ]; then name=RK_Tuneles_Escondites; fi
+            start=$(sed -nE 's/.*RK HOUSE PREVIEW START.*draw_frame=([0-9]+).*/\1/p' "captures/$mode.log" | tail -1)
+            end=$(sed -nE 's/.*RK HOUSE PREVIEW END.*draw_frame=([0-9]+).*/\1/p' "captures/$mode.log" | tail -1)
+            test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+            seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+            duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+            ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i "captures/$mode.avi" -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart "captures/$name.mp4"
+            ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json "captures/$name.mp4" | tee "captures/$mode-video.json"
+            test -s "captures/$name.mp4"
+          done
+      - name: Grabar agacharse en juego
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/crouch.avi" res://tests/crouch_preview.tscn 2>&1 | tee captures/crouch.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/crouch.log; then exit 1; fi
+          grep -Fx 'RK CROUCH MOVIE 6/6' captures/crouch.log
+          start=$(sed -nE 's/.*CROUCH_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/crouch.log | tail -1)
+          end=$(sed -nE 's/.*CROUCH_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/crouch.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/crouch.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_Agacharse.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Agacharse.mp4 | tee captures/crouch-video.json
+          test -s captures/RK_Agacharse.mp4
+      - name: Grabar interruptores funcionales
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/lights.avi" res://tests/lights_preview.tscn 2>&1 | tee captures/lights.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/lights.log; then exit 1; fi
+          grep -E 'RK LIGHTS MOVIE 4/4' captures/lights.log
+          start=$(sed -nE 's/.*LIGHTS_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/lights.log | tail -1)
+          end=$(sed -nE 's/.*LIGHTS_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/lights.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/lights.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_Interruptores.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Interruptores.mp4 | tee captures/lights-video.json
+          test -s captures/RK_Interruptores.mp4
+      - name: Grabar recorrido del sótano
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/basement.avi" res://tests/basement_preview.tscn 2>&1 | tee captures/basement.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/basement.log; then exit 1; fi
+          grep -Fx 'RK BASEMENT MOVIE 7/7' captures/basement.log
+          start=$(sed -nE 's/.*BASEMENT_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/basement.log | tail -1)
+          end=$(sed -nE 's/.*BASEMENT_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/basement.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/basement.avi -t "$duration" -an -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart captures/RK_Sotano.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Sotano.mp4 | tee captures/basement-video.json
+          test -s captures/RK_Sotano.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-recorrido-casa
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.log
+            captures/*video.json
