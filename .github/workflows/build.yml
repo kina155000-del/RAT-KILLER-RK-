@@ -70,7 +70,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/performance" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/performance.tscn 2>&1 | tee logs/performance.log
           grep -Fx 'RK PERFORMANCE 6/6' logs/performance.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
-          grep -Fx 'RK HUD CHECKS 47/47' logs/hud-ui.log
+          grep -Fx 'RK HUD CHECKS 50/50' logs/hud-ui.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
           grep -Fx 'RK CATALOG CHECKS 65/65' logs/shop-catalog.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
