@@ -17,6 +17,7 @@ var clip_index:=-1
 var rat: RKRat
 var rat_crossed:=false
 var bed_hidden:=false
+var sofa_hidden:=false
 var mouse_crossed:=false
 var camera_collisions:=0
 
@@ -55,11 +56,12 @@ func _ready() -> void:
 	game.world.add_child(camera)
 	camera.make_current()
 	if mode=="rats":
-		# Two true traversal demonstrations and a real bed refuge.
+		# Two true traversal demonstrations, bed and newly accessible sofa refuge.
 		segments=[
 			{"id":"hole_rat","duration":2.5,"a":Vector3(-8.7,.65,1.78),"b":Vector3(-8.9,.48,1.48),"look_a":Vector3(-9.2,.24,0),"look_b":Vector3(-9.2,.22,.15)},
 			{"id":"hole_mouse","duration":2.5,"a":Vector3(1.65,.49,-6.3),"b":Vector3(1.25,.40,-6.5),"look_a":Vector3(0,.15,-6.8),"look_b":Vector3(.1,.15,-6.8)},
-			{"id":"bed","duration":4.0,"a":Vector3(-6.1,.48,-4.65),"b":Vector3(-7.45,.30,-4.40),"look_a":Vector3(-7.55,.23,-5.42),"look_b":Vector3(-7.55,.23,-6.05)}
+			{"id":"bed","duration":4.0,"a":Vector3(-6.1,.48,-4.65),"b":Vector3(-7.45,.30,-4.40),"look_a":Vector3(-7.55,.23,-5.42),"look_b":Vector3(-7.55,.23,-6.05)},
+			{"id":"sofa_hide","duration":3.5,"a":Vector3(-6.02,.40,3.92),"b":Vector3(-6.03,.23,4.13),"look_a":Vector3(-7.5,.27,4.4),"look_b":Vector3(-7.5,.24,4.62)}
 		]
 	else:
 		# Real in-engine camera rails with intentional cuts at room boundaries.
@@ -101,8 +103,8 @@ func _process(_delta: float) -> void:
 	if not started:return
 	if frame>=count:
 		started=false
-		var pass_check:=camera_collisions==0 and (mode!="rats" or (rat_crossed and mouse_crossed and bed_hidden))
-		print("RK HOUSE PREVIEW END mode=",mode," frames=",frame," camera_collisions=",camera_collisions," rat=",rat_crossed," mouse=",mouse_crossed," bed=",bed_hidden," result=",("PASS" if pass_check else "FAIL")," draw_frame=",Engine.get_frames_drawn()," process_frame=",Engine.get_process_frames())
+		var pass_check:=camera_collisions==0 and (mode!="rats" or (rat_crossed and mouse_crossed and bed_hidden and sofa_hidden))
+		print("RK HOUSE PREVIEW END mode=",mode," frames=",frame," camera_collisions=",camera_collisions," rat=",rat_crossed," mouse=",mouse_crossed," bed=",bed_hidden," sofa=",sofa_hidden," result=",("PASS" if pass_check else "FAIL")," draw_frame=",Engine.get_frames_drawn()," process_frame=",Engine.get_process_frames())
 		get_tree().quit(0 if pass_check else 1)
 		return
 	var local_time:=float(frame)/float(fps)
@@ -123,6 +125,8 @@ func _process(_delta: float) -> void:
 				_new_rat("mouse",hole.a,hole.b,true)
 			"bed":
 				_new_rat("common",Vector3(-7.55,0,-4.65),stage.rat_hideouts[0].point,false)
+			"sofa_hide":
+				_new_rat("common",Vector3(-7.5,0,3.9),Vector3(-7.5,0,4.6),false)
 	var t:=smoothstep(0.0,1.0,clampf(local_time/float(seg.duration),0,1))
 	camera.global_position=(seg.a as Vector3).lerp(seg.b,t)
 	camera.look_at((seg.look_a as Vector3).lerp(seg.look_b,t),Vector3.UP)
@@ -134,4 +138,5 @@ func _process(_delta: float) -> void:
 		if seg.id=="hole_rat" and rat.position.z>0.55:rat_crossed=true
 		if seg.id=="hole_mouse" and rat.position.x>0.55:mouse_crossed=true
 		if seg.id=="bed" and rat.hiding:bed_hidden=true
+		if seg.id=="sofa_hide" and rat.hiding:sofa_hidden=true
 	frame+=1

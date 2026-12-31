@@ -8,6 +8,8 @@ var rat_passages: Array[Dictionary]=[]
 var rat_hideouts: Array[Dictionary]=[]
 var windows: Array[Dictionary]=[]
 var rat_navigation: RKRatNavigation
+var basement:RKBasement
+var basement_blend:=0.0
 const WALL_THICKNESS:=0.40
 const HALF_WIDTH:=10.4
 const FRONT_Z:=6.0
@@ -52,6 +54,7 @@ func build(lobby: bool, quality: int) -> void:
 	lighting.light_color = Color(0.85,0.89,1.0)
 	lighting.light_energy = 0.83
 	lighting.directional_shadow_max_distance = 36.0
+	lighting.light_cull_mask=1
 	lighting.shadow_enabled = quality >= 1
 	add_child(lighting)
 	var wall := Color(0.66,0.67,0.61)
@@ -59,8 +62,8 @@ func build(lobby: bool, quality: int) -> void:
 	var trim := Color(0.31,0.37,0.34)
 	var wood := Color(0.40,0.29,0.20)
 	var concrete := Color(0.44,0.47,0.46)
-	box(Vector3(0,-0.3,0),Vector3(30,0.55,28),Color(0.25,0.36,0.26),true,false)
-	box(Vector3(0,-0.06,-1.4),Vector3(20.8,0.12,14.8),concrete,true,false)
+	floor_section(Vector3(0,-0.3,0),Vector3(30,0.55,28),Color(0.25,0.36,0.26),true,"garden_grass")
+	floor_section(Vector3(0,-0.06,-1.4),Vector3(20.8,0.12,14.8),concrete,true)
 	box(Vector3(0,-0.02,9.8),Vector3(3.2,0.10,7.6),Color(0.53,0.53,0.48),false,false)
 	# Five connected room zones; no dead-end vestibule.
 	for data in [[Vector3(-5.2,0.015,3),Vector3(10.0,0.03,5.7),Color(0.52,0.39,0.27)],
@@ -68,7 +71,7 @@ func build(lobby: bool, quality: int) -> void:
 		[Vector3(-5.2,0.015,-4.4),Vector3(10.0,0.03,8.5),Color(0.43,0.46,0.39)],
 		[Vector3(5.2,0.015,-2.85),Vector3(10.0,0.03,5.4),Color(0.39,0.40,0.37)],
 		[Vector3(5.2,0.015,-7.3),Vector3(10.0,0.03,2.7),Color(0.43,0.39,0.33)]]:
-		box(data[0],data[1],data[2],false,false)
+		floor_section(data[0],data[1],data[2],false)
 	# The authored timber and stone textures now provide true surface seams,
 	# avoiding oversized dark grid lines over the furniture.
 	for x in [-13.8,13.8]:
@@ -101,13 +104,13 @@ func build(lobby: bool, quality: int) -> void:
 	wall_z(-4.0,-2.9,0,interior); wall_z(-1.1,2.0,0,interior); wall_z(3.8,4.25,0,interior)
 	wall_x(-1.35,1.35,4.25,interior)
 	# Holes are open collision geometry, not painted black decals.
-	wall_x_hole(-HALF_WIDTH,-6,0,-9.2,0.82,0.55,interior,"sala_dormitorio")
+	wall_x_hole(-HALF_WIDTH,-6,0,-9.2,0.60,0.40,interior,"sala_dormitorio")
 	wall_x(-4,0,0,interior)
 	wall_x(0,3,0,interior)
-	wall_x_hole(5,HALF_WIDTH,0,8.0,0.82,0.55,interior,"cocina_servicio")
-	wall_z_hole(-8.8,-4.0,0,-6.8,0.42,0.27,interior,"raton_dormitorio_bodega")
+	wall_x_hole(5,HALF_WIDTH,0,8.0,0.60,0.40,interior,"cocina_servicio")
+	wall_z_hole(-8.8,-4.0,0,-6.8,0.34,0.24,interior,"raton_dormitorio_bodega")
 	# Storage annex creates a genuine fifth room, with an ordinary side door.
-	wall_x_hole(0,3.8,-5.6,2.8,0.82,0.55,interior,"servicio_bodega")
+	wall_x_hole(0,3.8,-5.6,2.8,0.60,0.40,interior,"servicio_bodega")
 	wall_x(5.6,HALF_WIDTH,-5.6,interior)
 	add_door("entrada","entrada",Vector3(0,0,6),2.0,0.0,-1.0,false,trim)
 	add_door("patio","patio",Vector3(6,0,REAR_Z),2.0,0.0,1.0,true,trim)
@@ -134,11 +137,17 @@ func build(lobby: bool, quality: int) -> void:
 		box(Vector3(x,0.23,7.0),Vector3(0.9,0.44,0.7),wood,true)
 		RKVisuals.shape(self,"sphere",Vector3(x,0.61,7.0),Vector3(0.9,0.55,0.7),Color(0.28,0.54,0.25))
 	# Furniture is arranged as functional groups. Collisions match their visible frame.
-	collider(Vector3(-7.5,0.38,4.6),Vector3(2.2,0.75,1.05))
-	collider(Vector3(-7.25,0.615,3.1),Vector3(1.55,0.13,0.85))
-	for x in [-7.87,-6.63]:
-		for z in [2.81,3.39]:collider(Vector3(x,0.28,z),Vector3(0.11,0.56,0.11))
-	collider(Vector3(-7.25,0.42,1.05),Vector3(2.0,0.82,0.60))
+	# Wider, solid high-legged sofa; the upholstered body is overhead, not a solid cube.
+	collider(Vector3(-7.5,0.79,4.6),Vector3(2.62,0.78,1.05))
+	collider(Vector3(-7.5,1.18,4.985),Vector3(2.62,0.66,0.28))
+	for x in [-8.65,-6.35]:
+		for z in [4.21,4.99]:collider(Vector3(x,0.20,z),Vector3(0.14,0.40,0.14))
+	collider(Vector3(-7.25,0.615,3.1),Vector3(1.85,0.13,0.95))
+	for x in [-8.02,-6.48]:
+		for z in [2.76,3.44]:collider(Vector3(x,0.28,z),Vector3(0.11,0.56,0.11))
+	collider(Vector3(-7.25,0.80,1.05),Vector3(2.2,0.78,0.66))
+	for x in [-8.19,-6.31]:
+		for z in [0.82,1.28]:collider(Vector3(x,0.21,z),Vector3(0.12,0.42,0.12))
 	collider(Vector3(-4.60,0.39,3.75),Vector3(0.95,0.78,0.98))
 	collider(Vector3(-9.75,0.90,1.6),Vector3(0.58,1.8,1.45))
 	collider(Vector3(9.15,0.49,4.55),Vector3(1.65,0.98,2.4))
@@ -158,6 +167,10 @@ func build(lobby: bool, quality: int) -> void:
 	rat_hideouts.append({"id":"cama","point":bed+Vector3(0,0,0.30),"height":0.44,"radius":0.65})
 	rat_hideouts.append({"id":"mesa_sala","point":Vector3(-7.25,0,3.1),"height":0.55,"radius":0.45})
 	rat_hideouts.append({"id":"mesa_cocina","point":Vector3(5.35,0,3.15),"height":0.64,"radius":0.46})
+	rat_hideouts.append({"id":"sofa","point":Vector3(-7.5,0,4.6),"height":0.40,"radius":0.45})
+	rat_hideouts.append({"id":"tras_sofa","point":Vector3(-7.5,0,5.52),"height":1.50,"radius":0.32})
+	rat_hideouts.append({"id":"mueble_tv","point":Vector3(-7.25,0,1.05),"height":0.41,"radius":0.33})
+	rat_hideouts.append({"id":"escritorio","point":Vector3(-9.60,0,-3.0),"height":0.64,"radius":0.28})
 	collider(Vector3(-1.7,0.90,-7.7),Vector3(2.1,1.8,0.92))
 	for p in [Vector3(8.9,0.48,-4.25),Vector3(7.45,0.49,-4.25),Vector3(1.65,0.45,-4.5)]:
 		collider(p,Vector3(1.12,p.y*2,1.05))
@@ -205,6 +218,12 @@ func build(lobby: bool, quality: int) -> void:
 	add_room_light("servicio","Servicio",Vector3(5.2,2.98,-2.85),Vector3(2.65,1.35,-0.24),Vector3(0,0,-1))
 	add_room_light("bodega","Bodega",Vector3(5.2,2.98,-7.25),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
 	add_porch_light()
+	if not lobby:
+		basement=RKBasement.new()
+		add_child(basement)
+		basement.build(quality)
+		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
+		add_basement_fixture(Vector3(5.3,-.73,2.50))
 	rat_navigation=RKRatNavigation.new(self)
 	if not lobby:
 		create_light_prompt()
@@ -223,6 +242,72 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 	add_child(door)
 	door.setup(id,title,center,width,yaw,swing,opened)
 	doors[id]=door
+
+func floor_section(pos:Vector3,size:Vector3,color:Color,collision:bool,material_key:String="") -> void:
+	var footprint:=Rect2(Vector2(pos.x-size.x*.5,pos.z-size.z*.5),Vector2(size.x,size.z))
+	if is_lobby or not footprint.intersects(RKBasement.APERTURE):
+		box(pos,size,color,collision,false)
+		return
+	var cut:=footprint.intersection(RKBasement.APERTURE)
+	# Exactly subtract stair aperture from each floor surface and its collider.
+	var pieces:Array[Rect2]=[
+		Rect2(footprint.position,Vector2(cut.position.x-footprint.position.x,footprint.size.y)),
+		Rect2(Vector2(cut.end.x,footprint.position.y),Vector2(footprint.end.x-cut.end.x,footprint.size.y)),
+		Rect2(Vector2(cut.position.x,footprint.position.y),Vector2(cut.size.x,cut.position.y-footprint.position.y)),
+		Rect2(Vector2(cut.position.x,cut.end.y),Vector2(cut.size.x,footprint.end.y-cut.end.y))]
+	for rect in pieces:
+		if rect.size.x<=.001 or rect.size.y<=.001:continue
+		var c:=rect.get_center()
+		var piece:=box(Vector3(c.x,pos.y,c.y),Vector3(rect.size.x,size.y,rect.size.y),color,collision,false)
+		if not material_key.is_empty():piece.material_override=RKHouseMaterials.surface(material_key,.65)
+		elif not collision and absf(pos.y-.015)<.02:
+			var mat_key:="oak_floor" if pos.x<0 else ("tile_floor" if pos.z>-5.6 else "concrete_floor")
+			piece.material_override=RKHouseMaterials.surface(mat_key,.65)
+
+func add_basement_fixture(fixture:Vector3)->void:
+	var base:=box(fixture+Vector3(0,.08,0),Vector3(.83,.13,.83),Color(.25,.29,.29),false,false)
+	base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var glow:=box(fixture,Vector3(.70,.14,.70),LAMP_ON,false,false)
+	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lamp:=OmniLight3D.new()
+	lamp.position=fixture-Vector3(0,.20,0)
+	lamp.light_cull_mask=2
+	base.layers=2
+	glow.layers=2
+	lamp.light_color=Color(1,.85,.64)
+	lamp.light_energy=1.90
+	lamp.omni_range=6.2
+	lamp.omni_attenuation=.8
+	add_child(lamp)
+	room_lights.sotano.lights.append(lamp)
+	room_lights.sotano.fixtures.append(glow)
+	set_room_light("sotano",room_lights.sotano.on)
+
+func ground_support(point:Vector3,reference_y:float)->Vector3:
+	# Sample only the local floor/ramp, never another storey via a long ray.
+	var a:=Vector3(point.x,reference_y+.62,point.z)
+	var b:=Vector3(point.x,reference_y-1.2,point.z)
+	var query:=PhysicsRayQueryParameters3D.create(a,b,1)
+	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or (hit.normal as Vector3).y<.55:return Vector3(INF,INF,INF)
+	var ground:Vector3=hit.position
+	return ground+Vector3(0,.045,0)
+
+func clear_floor_item(point:Vector3,radius:float,allow_curb:bool=false)->bool:
+	if not point.is_finite():return false
+	if is_instance_valid(basement) and (basement.is_stair(point,radius) or point.y < -1.60):
+		# A small actual volume on the sampled surface guards shelves and rails;
+		# on a ramp the support is slanted, so leave a small clearance below.
+		if point.y < -1.60 and not RKBasement.ROOM.grow(-radius-.15).has_point(Vector2(point.x,point.z)):return false
+		if point.y < -1.60 and not basement.is_stair(point,radius) and absf(point.y-RKBasement.FLOOR_Y)>.16:return false
+		var shape:=BoxShape3D.new()
+		shape.size=Vector3(radius*2.0,.26,radius*2.0)
+		var q:=PhysicsShapeQueryParameters3D.new()
+		q.shape=shape
+		q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.25,0))
+		q.collision_mask=1
+		return get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
+	return clear_at(point,radius) or (allow_curb and absf(point.x)<5.0 and point.z>=12.5 and point.z<18.0)
 
 func box(pos: Vector3, size: Vector3, color: Color, collision: bool, obstacle: bool = true, rotation_value: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var m := RKVisuals.shape(self,"box",pos,size,color,rotation_value)
@@ -335,6 +420,10 @@ func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector
 	var glow := box(fixture,Vector3(0.70,0.14,0.70),LAMP_ON,false,false)
 	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lamp := OmniLight3D.new()
+	lamp.light_cull_mask=2 if id=="sotano" else 1
+	if id=="sotano":
+		base.layers=2
+		glow.layers=2
 	lamp.name="Luz_"+id
 	lamp.position=fixture-Vector3(0,0.20,0)
 	lamp.light_color=Color(1,0.85,0.64)
@@ -358,6 +447,7 @@ func add_porch_light() -> void:
 		glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glows.append(glow)
 		var light := OmniLight3D.new()
+		light.light_cull_mask=1
 		light.name="Luz_porche"
 		light.position=p+Vector3(0,-0.09,0.35)
 		light.light_color=Color(1,0.76,0.44)
@@ -404,6 +494,8 @@ func add_switch(id: String,pos: Vector3,normal: Vector3) -> void:
 	var dot:=switch_part(unit,"box",Vector3(0.084,0.10,0.077),Vector3(0.022,0.022,0.015),Color(0.36,0.79,0.48),Vector3.ZERO,0.75)
 	dot.name="Piloto"
 	switches[id]={"pos":pos,"normal":normal,"rocker":rocker,"dot":dot,"plate":plate,"unit":unit}
+	if id=="sotano":
+		for node in unit.find_children("*","VisualInstance3D",true,false):node.layers=2
 
 func set_room_light(id: String,on: bool) -> bool:
 	if not room_lights.has(id):
@@ -568,6 +660,12 @@ func _process(delta: float) -> void:
 	env.ambient_light_energy=lerpf(0.48,0.34,indoor_blend)
 	env.ambient_light_color=Color(0.69,0.77,0.91).lerp(Color(0.93,0.86,0.76),indoor_blend)
 	lighting.light_energy=lerpf(0.83,0.24,indoor_blend)
+	var beneath:=clampf((-p.y-.40)/1.4,0.0,1.0) if is_instance_valid(basement) else 0.0
+	basement_blend=move_toward(basement_blend,beneath,delta*2.5)
+	if basement_blend>0.0:
+		lighting.light_energy=lerpf(lighting.light_energy,.0,basement_blend)
+		env.ambient_light_energy=lerpf(env.ambient_light_energy,.035,basement_blend)
+		env.fog_density=lerpf(env.fog_density,.009,basement_blend)
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_DISABLED:
@@ -594,10 +692,8 @@ func wall_x_hole(a: float,b: float,z: float,mid: float,width: float,height: floa
 	wall_x(right,b,z,color)
 	box(Vector3(mid,(height+3.04)*0.5,z),Vector3(width,3.04-height,WALL_THICKNESS),color,true)
 	rat_passages.append({"id":id,"center":Vector3(mid,0,z),"a":Vector3(mid,0,z-0.85),"b":Vector3(mid,0,z+0.85),"width":width,"height":height})
-	# Broken plaster edges are shallow structural trim; the actual hole stays open.
-	for edge in [left,right]:
-		box(Vector3(edge,0.12,z),Vector3(0.035,0.24,WALL_THICKNESS+0.05),color.darkened(0.26),false,false)
-	box(Vector3(mid,height+0.018,z),Vector3(width,0.036,WALL_THICKNESS+0.045),color.darkened(0.22),false,false)
+	rodent_hole_finish(Vector3(mid,0,z),width,height,false,color)
+
 
 func wall_z_hole(a: float,b: float,x: float,mid: float,width: float,height: float,color: Color,id: String) -> void:
 	var low:=mid-width*0.5
@@ -606,11 +702,53 @@ func wall_z_hole(a: float,b: float,x: float,mid: float,width: float,height: floa
 	wall_z(high,b,x,color)
 	box(Vector3(x,(height+3.04)*0.5,mid),Vector3(WALL_THICKNESS,3.04-height,width),color,true)
 	rat_passages.append({"id":id,"center":Vector3(x,0,mid),"a":Vector3(x-0.85,0,mid),"b":Vector3(x+0.85,0,mid),"width":width,"height":height})
-	for edge in [low,high]:
-		box(Vector3(x,0.09,edge),Vector3(WALL_THICKNESS+0.05,0.18,0.035),color.darkened(0.26),false,false)
-	box(Vector3(x,height+0.018,mid),Vector3(WALL_THICKNESS+0.045,0.036,width),color.darkened(0.22),false,false)
+	rodent_hole_finish(Vector3(x,0,mid),width,height,true,color)
+
+# Thin, recessed dark jambs and torn plaster/baseboard silhouette. Only
+# existing masonry blocks bodies: decorative chips are wholly OUTSIDE the hole.
+func rodent_hole_finish(c: Vector3,w: float,h: float,along_z: bool,color: Color) -> void:
+	var tangent:=Vector3.FORWARD if along_z else Vector3.RIGHT
+	var normal:=Vector3.RIGHT if along_z else Vector3.BACK
+	var depth:=WALL_THICKNESS*0.5
+	for side in [-1.0,1.0]:
+		var face: Vector3=c+normal*(depth+.003)*side
+		for edge in [-1.0,1.0]:
+			var p: Vector3=face+tangent*(w*.5*edge)
+			# Non-intersecting jagged damage framing the actual small opening.
+			hole_chip(p, tangent*edge, h, Color(.23,.20,.16), side, normal)
+			hole_chip(p+tangent*.026*edge,tangent*edge,h*.77,color.darkened(.31),side,normal)
+		var cap: Vector3=face+Vector3.UP*h
+		hole_chip(cap-tangent*w*.41,Vector3.UP,w*.36,color.darkened(.30),side,normal,tangent)
+		hole_chip(cap+tangent*w*.20,Vector3.UP,w*.27,Color(.29,.25,.20),side,normal,tangent)
+	# Jamb liners lie within the actual wall; their visible surfaces are just
+	# behind the damaged outer face, not a fake black panel across the opening.
+	for edge in [-1.0,1.0]:
+		var jp: Vector3=c+tangent*(w*.5+.006)*edge+Vector3.UP*h*.5
+		var dims:=Vector3(WALL_THICKNESS,.99*h,.012) if along_z else Vector3(.012,.99*h,WALL_THICKNESS)
+		box(jp,dims,Color(.14,.12,.10),false,false)
+	var top_dims:=Vector3(WALL_THICKNESS,.012,w) if along_z else Vector3(w,.012,WALL_THICKNESS)
+	box(c+Vector3.UP*(h+.006),top_dims,Color(.13,.11,.09),false,false)
+
+func hole_chip(p: Vector3,outward: Vector3,length: float,tint: Color,side: float,normal: Vector3,axis: Vector3=Vector3.UP) -> void:
+	var vertices:=PackedVector3Array([p,p+axis*length*.36+outward*.035,p+axis*length*.70+outward*.016,p+axis*length,p+axis*length*.78+outward*.064,p+axis*length*.26+outward*.047])
+	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([normal*side,normal*side,normal*side,normal*side,normal*side,normal*side])
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,5,1,2,5,2,4,5,2,3,4])
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var instance:=MeshInstance3D.new()
+	instance.name="RodentHoleChippedPlaster"
+	instance.mesh=mesh
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=tint;mat.roughness=1.0;mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	instance.material_override=mat;instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bool:
+	if is_instance_valid(basement):
+		if p.y < -1.60:return basement.clear_at(p,.35*rodent_size,true,.455*rodent_size)
+		if basement.is_stair(p,.35*rodent_size):return false
 	if absf(p.x)>13.25 or absf(p.z)>12.50:return false
 	var radius:=0.30*rodent_size
 	var height:=0.455*rodent_size
@@ -627,6 +765,9 @@ func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bo
 	return true
 
 func clear_at(p: Vector3, radius: float = 0.42) -> bool:
+	if is_instance_valid(basement):
+		if p.y < -1.60:return basement.clear_at(p,radius)
+		if basement.is_stair(p,radius):return false
 	if absf(p.x) > 13.25 or absf(p.z) > 12.50:
 		return false
 	for r in blocked:

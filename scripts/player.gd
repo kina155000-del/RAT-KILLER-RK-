@@ -60,6 +60,7 @@ var fire_input_armed := false
 var attack_anim := 0.0
 var gait := 0.0
 var combat_enabled:=true
+var visual_floor_layer:=1
 var rng := RandomNumberGenerator.new()
 
 static func add_binding(action: StringName, event: InputEvent) -> void:
@@ -136,6 +137,7 @@ func setup() -> void:
 	rng.randomize()
 	collision_layer = 2
 	collision_mask = 1
+	floor_snap_length=.28
 	body_collision=CollisionShape3D.new()
 	body_collision.name="PlayerCapsule"
 	var capsule := CapsuleShape3D.new()
@@ -306,6 +308,10 @@ func _physics_process(delta: float) -> void:
 	velocity.z = world.z * pace
 	velocity.y = -2.4 if not is_on_floor() else -0.1
 	move_and_slide()
+	var desired_layer:=2 if global_position.y < -1.60 else 1
+	if desired_layer!=visual_floor_layer:
+		visual_floor_layer=desired_layer
+		for node in camera.find_children("*","VisualInstance3D",true,false):node.layers=desired_layer
 	var real_move := Vector2(get_real_velocity().x,get_real_velocity().z)
 	var movement_amount := clampf(real_move.length()/pace,0.0,1.0)
 	gait += delta * movement_amount * 9.0

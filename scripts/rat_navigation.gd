@@ -45,6 +45,7 @@ func grid_for(rodent_size: float) -> AStarGrid2D:
 	grid.update()
 	var radius:=0.30*rodent_size
 	var height:=0.455*rodent_size
+	if is_instance_valid(house.basement):_mark(grid,RKBasement.APERTURE.grow(radius))
 	for obstacle in house.rat_obstacles:
 		if float(obstacle.bottom)>=height+0.015 or float(obstacle.top)<0.015:continue
 		_mark(grid,(obstacle.rect as Rect2).grow(radius))

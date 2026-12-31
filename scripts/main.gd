@@ -35,6 +35,7 @@ var earned := 0.0
 var remaining_time := 0.0
 var gold_time := 0.0
 var respawn_queue := 0
+var respawn_floors:Array[bool]=[]
 var spawn_cooldown := 0.0
 var hud_tick := 0.0
 var clock := 0.0
@@ -490,6 +491,7 @@ func start_match() -> void:
 	gold_time=0
 	active_rats=0
 	respawn_queue=0
+	respawn_floors.clear()
 	spawn_cooldown=0
 	remaining_time=float(duration)
 	status_line=""
@@ -514,8 +516,10 @@ func _on_arrived() -> void:
 	if state!="arrival":return
 	state="playing"
 	player.resume_inputs()
-	for i in int(RKRules.DIFFICULTIES[difficulty].population):
-		spawn_rat()
+	var population:int=int(RKRules.DIFFICULTIES[difficulty].population)
+	var downstairs:int=roundi(population*.55)
+	for i in population:
+		spawn_rat(i<downstairs)
 	status_line=""
 	status_time=0
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
@@ -527,6 +531,7 @@ func enter_cleanup(success: bool, reason: String) -> void:
 	pending_success=success
 	result_reason=reason
 	respawn_queue=0
+	respawn_floors.clear()
 	player.combat_enabled=false
 	player.clear_touch()
 	trap_kit.process_mode=Node.PROCESS_MODE_DISABLED
@@ -595,11 +600,12 @@ func _physics_process(_delta: float) -> void:
 	if state=="playing" and player.action_ready("rk_drop_bag") and Input.is_action_just_pressed("rk_drop_bag"):
 		cleanup.drop()
 
-func spawn_rat() -> RKRat:
+func spawn_rat(lower:bool=false) -> RKRat:
 	var id := RKRules.roll_species(difficulty,rng)
 	var rat := RKRat.new()
 	world.add_child(rat)
-	rat.position = stage.spawn_point(player.position,0.34*float(RKRules.SPECIES[id].size),difficulty>1)
+	rat.basement_level=lower and is_instance_valid(stage.basement)
+	rat.position=stage.basement.spawn_point(float(RKRules.SPECIES[id].size),player.global_position) if rat.basement_level else stage.spawn_point(player.position,0.34*float(RKRules.SPECIES[id].size),difficulty>1)
 	rat.setup(id,stage,player,RKRules.DIFFICULTIES[difficulty].speed)
 	rat.add_to_group("rats")
 	rat.eliminated.connect(on_rat_eliminated)
@@ -626,6 +632,7 @@ func on_rat_eliminated(rat: RKRat) -> void:
 		status_time=0
 	if mode==0:
 		respawn_queue+=1
+		respawn_floors.append(rat.basement_level)
 	elif mode==1 and kills>=RKRules.target(difficulty,mode):
 		pending_success=true
 		enter_cleanup(true,"Contrato completado")
@@ -734,7 +741,7 @@ func _process(delta: float) -> void:
 			if respawn_queue>0 and spawn_cooldown<=0:
 				respawn_queue-=1
 				spawn_cooldown=0.15
-				spawn_rat()
+				spawn_rat(respawn_floors.pop_front() if not respawn_floors.is_empty() else false)
 		hud_tick+=delta
 		if hud_tick>=0.1:
 			hud_tick=0

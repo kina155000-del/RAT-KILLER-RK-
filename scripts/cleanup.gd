@@ -30,7 +30,7 @@ func register_death(rat: RKRat, reward: float) -> bool:
 	if records.has(id):return false
 	rat.retained=true
 	var position_at:=rat.global_position
-	position_at.y=0.045
+	position_at.y+=0.045
 	rat.global_position=position_at
 	rat.model.rotation=Vector3(0,0,PI/2)
 	rat.model.position.y=0.13*float(rat.data.size)
@@ -45,6 +45,7 @@ func register_death(rat: RKRat, reward: float) -> bool:
 	stain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(stain)
 	stain.global_position=position_at+Vector3(0,-0.01,0)
+	stain.layers=2 if position_at.y < -1.60 else 1
 	records[id]={"species":rat.species,"reward":reward,"volume":VOLUME[rat.species],"state":"floor","rat":rat,"stain":stain,"position":position_at}
 	reduce_floor_detail()
 	changed.emit()
@@ -65,15 +66,15 @@ func reduce_floor_detail() -> void:
 			var data:Dictionary=RKRules.SPECIES[rec.species]
 			var scale_body:=float(data.size)
 			RKVisuals.shape(proxy,"sphere",Vector3(0,0.09,0)*scale_body,Vector3(0.42,0.20,0.70)*scale_body,data.color)
+			for node in proxy.find_children("*","VisualInstance3D",true,false):node.layers=2 if rec.position.y < -1.60 else 1
 			rec.rat.queue_free()
 			rec.rat=proxy
 			return
 
 func visible_reachable(point: Vector3) -> bool:
 	if not is_instance_valid(player) or not player.enabled:return false
-	var flat:=point-player.global_position
-	flat.y=0
-	if flat.length()>REACH:return false
+	var offset:=point-player.global_position
+	if offset.length()>REACH or absf(offset.y)>1.25:return false
 	var origin:=player.global_position+Vector3(0,0.65,0)
 	var dest:=point+Vector3(0,0.25,0)
 	var q:=PhysicsRayQueryParameters3D.create(origin,dest,1,[player.get_rid()])
@@ -117,6 +118,7 @@ func refresh_hand() -> void:
 		carrying_visual=bag_mesh(player.camera)
 		carrying_visual.position=Vector3(-0.45,-0.82,-0.78)
 		carrying_visual.scale=Vector3.ONE*0.7
+		for node in carrying_visual.find_children("*","VisualInstance3D",true,false):node.layers=player.visual_floor_layer
 
 func load_units() -> int:
 	return int(bags[carried].units) if carried!=0 else 0
@@ -147,8 +149,8 @@ func collect(id: int) -> bool:
 func drop() -> bool:
 	if carried==0 or not player.enabled:return false
 	var point:=player.global_position+(-player.global_basis.z)*0.9
-	point.y=0.04
-	if (not stage.clear_at(point,0.28) and not (absf(point.x)<5.0 and point.z>=12.5 and point.z<18.0)) or not visible_reachable(point):
+	point=stage.ground_support(point,player.global_position.y)
+	if not stage.clear_floor_item(point,.28,true) or not visible_reachable(point):
 		notice.emit("No hay espacio para dejar la bolsa aquí.")
 		return false
 	var bag: Dictionary=bags[carried]
@@ -156,6 +158,7 @@ func drop() -> bool:
 	bag.position=point
 	bag.object=bag_mesh(self)
 	bag.object.global_position=point
+	for node in bag.object.find_children("*","VisualInstance3D",true,false):node.layers=2 if point.y < -1.60 else 1
 	carried=0
 	refresh_hand()
 	changed.emit()

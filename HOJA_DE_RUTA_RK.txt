@@ -1324,3 +1324,16 @@ REGISTRO - Remaster artístico de decoración (31/12/2026)
   Colisiones, distribución, rutas, puertas/ventanas/interruptores, cama baja
   y refugios intactos. Validación visual real por Movie Writer y nuevas
   pruebas de arte en Godot 4.4.1, para ambas calidades.
+
+REGISTRO - Refugios discretos y bodega subterránea (31/12/2026)
+  Pasos de roedores entre habitaciones reducidos y visualmente disimulados;
+  tres para rata común de 0,60 x 0,40 m y el pequeño para ratones de 0,34 x
+  0,24 m. Se prueba el paso real por todos, según tamaño, sin atravesar muros.
+  Sofá, mesa y mueble de TV ampliados, con patas y huecos reales; ocho
+  refugios arriba (cuatro nuevos), más refugios independientes abajo.
+  Sótano accesible por una escalera física con barandilla y colisión de
+  rampa; suelo inferior y luz independiente con dos lámparas, estantes,
+  cajas y mesa de trabajo. 55% de la población abajo sin aumentar el
+  total del modo. Ratas y trampas por nivel, restos/bolsas respetan altura,
+  se pueden recoger y subir con ellas a la camioneta. Sin pagos nuevos:
+  solo las entregas. Séptimo circuito en partida; seis en lobby.

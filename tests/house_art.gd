@@ -55,7 +55,7 @@ func run() -> void:
 	game.start_match()
 	await Mission.arrival(game)
 	verify(game.stage,0)
-	ck(game.stage.windows.size()==8 and game.stage.room_lights.size()==6 and game.stage.rat_passages.size()==4,"window, switch, hole topology maintained")
+	ck(game.stage.windows.size()==8 and game.stage.room_lights.size()==(6 if game.stage.is_lobby else 7) and game.stage.rat_passages.size()==4,"window, switch, hole topology maintained")
 	ck(is_equal_approx(float(game.stage.rat_hideouts[0].height),0.44),"real lowered bed clearance unchanged")
 	await Mission.depart(game)
 	print("RK HOUSE ART ",checks-failures,"/",checks)

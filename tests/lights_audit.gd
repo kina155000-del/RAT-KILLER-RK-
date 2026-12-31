@@ -46,7 +46,7 @@ func safe_approach(id:String)->bool:
 	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.BODY_RADIUS;capsule.height=RKPlayer.STANDING_HEIGHT
 	for dist in [1.25,0.95,1.55,1.85]:
 		for lateral in [0.0,-0.4,0.4,-0.7,0.7]:
-			var where:Vector3=Vector3(target.x,.10,target.z)+sw.normal*float(dist)+tangent*float(lateral)
+			var where:Vector3=Vector3(target.x,RKBasement.FLOOR_Y+.10 if id=="sotano" else .10,target.z)+sw.normal*float(dist)+tangent*float(lateral)
 			var query:=PhysicsShapeQueryParameters3D.new()
 			query.shape=capsule
 			query.transform=Transform3D(Basis.IDENTITY,where+Vector3(0,.86,0))
@@ -75,8 +75,8 @@ func run()->void:
 	await Mission.arrival(game)
 	var stage:RKHouse=game.stage
 	for rat in get_tree().get_nodes_in_group("rats"):rat.set_physics_process(false)
-	check(stage.switches.size()==6 and stage.room_lights.size()==6,"six distinct physical circuits")
-	for id in ["sala","cocina","dormitorio","servicio","bodega","porche"]:
+	check(stage.switches.size()==7 and stage.room_lights.size()==7,"seven distinct physical circuits")
+	for id in ["sala","cocina","dormitorio","servicio","bodega","porche","sotano"]:
 		var sw:Dictionary=stage.switches[id]
 		check(is_instance_valid(sw.plate) and is_instance_valid(sw.rocker) and is_instance_valid(sw.dot) and sw.unit.name=="Interruptor_"+id,"recognizable actual faceplate, moving rocker, visible pilot "+id)
 		var q:=PhysicsRayQueryParameters3D.create(sw.pos+sw.normal*.14,sw.pos-sw.normal*.12,1)
@@ -102,7 +102,7 @@ func run()->void:
 	game.player.touch_enabled=true
 	game.build_hud()
 	await tick()
-	for id in ["sala","cocina","dormitorio","servicio","bodega","porche"]:
+	for id in ["sala","cocina","dormitorio","servicio","bodega","porche","sotano"]:
 		var accessible:=await safe_approach(id)
 		check(accessible,"touch device can aim at "+id)
 		if not accessible:continue

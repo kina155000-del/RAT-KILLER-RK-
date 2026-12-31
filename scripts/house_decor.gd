@@ -106,10 +106,10 @@ func contact_shadows(root: Node3D) -> void:
 	# One instanced draw call with feathered contact occlusion under major
 	# props. Shadows never add colliders or fill the bed's true opening.
 	var entries: Array=[
-		[Vector3(-7.5,.058,4.6),Vector2(2.46,1.26)],
+		[Vector3(-7.5,.058,4.6),Vector2(2.87,1.26)],
 		[Vector3(-4.6,.058,3.75),Vector2(1.18,1.20)],
-		[Vector3(-7.25,.062,3.1),Vector2(1.60,.95)],
-		[Vector3(-7.25,.058,1.05),Vector2(2.15,.80)],
+		[Vector3(-7.25,.062,3.1),Vector2(1.92,1.05)],
+		[Vector3(-7.25,.058,1.05),Vector2(2.35,.82)],
 		[Vector3(-9.75,.058,1.6),Vector2(.76,1.57)],
 		[Vector3(9.15,.058,4.55),Vector2(1.85,2.60)],
 		[Vector3(9.05,.058,1.1),Vector2(1.35,1.10)],

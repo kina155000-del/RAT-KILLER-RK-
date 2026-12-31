@@ -211,16 +211,18 @@ def rug_model(p,d):
    tube('Rug fringe',[(x,p[1]+.012,p[2]+side*d[1]*.5),(x+.018,p[1]+.005,p[2]+side*(d[1]*.5+.065))],.008,rug_border)
 def sofa(p,width,armchair=False):
  x,z=p;depth=.94 if armchair else 1.04
+ lift=0 if armchair else .275
+ before=set(bpy.context.scene.objects)
  # Grounded upholstered base and visible turned timber feet.
  soft('Upholstered base',(x,.40,z),(width,.55,depth),teal,True,.45)
  for sx in [-1,1]:
   for sd in [-1,1]:
-   rod('Turned timber foot',(x+sx*(width/2-.16),.035,z+sd*(depth/2-.13)),(x+sx*(width/2-.16),.21,z+sd*(depth/2-.13)),.045,walnut,True,.07)
+   rod('Turned timber foot',(x+sx*(width/2-.16),.035,z+sd*(depth/2-.13)),(x+sx*(width/2-.16),.21+lift,z+sd*(depth/2-.13)),.045,walnut,True,.07)
  soft('Rounded backrest',(x,.82,z+depth*.37),(width,.70,.28),tealdark,True,.49)
  for sx in [-1,1]:
   soft('Rounded armrest',(x+sx*(width/2-.14),.70,z),(.28,.48,depth*.92),teal,True,.50)
   tube('Arm stitching',[(x+sx*(width/2-.14),.88,z-depth*.39),(x+sx*(width/2-.14),.93,z),(x+sx*(width/2-.14),.88,z+depth*.40)],.009,tealdark)
- count=1 if armchair else 2
+ count=1 if armchair else 3
  seatw=(width-.48)/count
  for i in range(count):
   xx=x+(i-(count-1)*.5)*seatw
@@ -228,6 +230,9 @@ def sofa(p,width,armchair=False):
   rectangle_pipe('Seat welt',(xx,.62,z-.045),(seatw-.055,depth*.72),tealdark,.011)
   soft('Back cushion',(xx,.91,z+depth*.29),(seatw-.04,.51,.22),teallight,True,.47)
   soft('Decorative pillow',(xx+(.07 if i%2 else -.09),.86,z+depth*.13),(.34,.34,.19),gold if i==0 else cream,True,.52,20,10)
+ for ob in set(bpy.context.scene.objects)-before:
+  if 'Turned timber foot' not in ob.name:
+   ob.location.z+=lift
 def cabinet_front_x(name,x,y,z,w,h,color=cream,side=-1):pass
 def cabinet_panel(p,d,front_axis='z',front_sign=1,m=oak,panels=2):
  x,y,z=p
@@ -260,6 +265,9 @@ def endroom(name):
   if len(objs)>1:bpy.ops.object.join()
   bpy.context.object.name=flag+'_'+material.replace(' ','_')
  path=os.path.join(ROOT,name+'.glb')
+ selected=os.environ.get('RK_HOUSE_ART_ROOM','')
+ if selected and selected!=name:
+  reset();return
  bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_yup=True,export_apply=True,export_texcoords=True,export_normals=True)
  print('RK ROOM EXPORTED',name,path)
  reset()
@@ -267,20 +275,25 @@ def endroom(name):
 # ------------------- Sala -------------------
 reset()
 rug_model((-7.25,.045,3.1),(2.50,1.85))
-sofa((-7.50,4.60),2.18)
+sofa((-7.50,4.60),2.62)
 sofa((-4.60,3.75),.95,True)
-furniture_table((-7.25,3.10),(1.55,.85),.615,.13)
+furniture_table((-7.25,3.10),(1.85,.95),.615,.13)
 for j in range(3):box('Magazine',( -7.49+j*.028,.70+j*.026,3.18),(.34,.025,.25),[blue,paper,clay][j],.006,False)
 cup((-6.88,.68,3.0),ivory)
 box('TV remote',(-7.04,.692,3.40),(.25,.055,.085),black,.018,False)
 for i in range(5):box('Remote button',(-7.13+.042*i,.722,3.40),(.022,.01,.038),steel,.003,False)
-cabinet_panel((-7.25,.41,1.05),(2.0,.74,.59),'z',1,oak,2)
-tabletop('Media console top',(-7.25,.825,1.05),(2.07,.075,.65),walnut)
+console_before=set(bpy.context.scene.objects)
+cabinet_panel((-7.25,.41,1.05),(2.20,.74,.59),'z',1,oak,2)
+tabletop('Media console top',(-7.25,.825,1.05),(2.27,.075,.65),walnut)
 box('TV pedestal',(-7.25,.91,1.05),(.52,.10,.31),iron,.035)
 box('TV screen bezel',(-7.25,1.32,1.05),(1.66,.89,.14),black,.042)
 box('Reflective TV display',(-7.25,1.32,1.126),(1.56,.80,.014),screen,.024)
 box('TV soft reflection',(-7.49,1.52,1.135),(.56,.045,.008),glass,.005,False)
 disc('TV standby indicator',(-6.52,.91,1.135),.017,.015,green,'z')
+for ob in set(bpy.context.scene.objects)-console_before:ob.location.z+=.38
+for x in [-8.19,-6.31]:
+ for z in [.82,1.28]:
+  rod('Tapered console leg',(x,.025,z),(x,.42,z),.038,walnut,True,.06)
 # Bookcase near wall, genuinely open shelves facing +X.
 for y in [.14,.68,1.23,1.78]:box('Bookcase shelf',(-9.75,y,1.60),(.58,.075,1.45),oak,.019)
 for z in [.91,2.29]:box('Bookcase side',(-9.75,.93,z),(.58,1.78,.09),walnut,.018)
@@ -297,7 +310,7 @@ lamp((-9.55,0,4.40),1.85,.20,True)
 art((-10.16,1.95,3.10),.84,.72,'x',1,blue)
 art((-7.74,2.34,.25),.72,.62,'z',1,clay)
 art((-6.76,2.34,.25),.72,.62,'z',1,teal)
-plant((-7.86,.87,1.08),.33)
+plant((-7.86,1.25,1.08),.33)
 endroom('living')
 
 # ------------------- Cocina -------------------

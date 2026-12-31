@@ -50,11 +50,10 @@ func target_point() -> Vector3:
 		flat.y = 0.0
 		if flat.length() >= 0.7 and flat.length() <= 2.8:
 			point = floor_hit
-	point.y = 0.035 if absf(point.x) < 9.0 and absf(point.z) < 6.0 else 0.0
-	return point
+	return stage.ground_support(point,player.global_position.y)
 
 func can_place_at(point: Vector3) -> bool:
-	if not stage.clear_at(point, 0.24):
+	if not point.is_finite() or absf(point.y-player.global_position.y)>1.25 or not stage.clear_floor_item(point,.24):
 		return false
 	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0,0.5,0), point + Vector3(0,0.2,0), 1)
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
@@ -105,6 +104,9 @@ func _physics_process(_delta: float) -> void:
 	marker.visible = looking_down and charges[selected] > 0
 	if marker.visible:
 		var point := target_point()
+		if not point.is_finite():
+			marker.hide()
+			return
 		marker.global_position = point + Vector3(0,0.02,0)
 		var ok := can_place_at(point) and active_count() < RKRules.MAX_ACTIVE_TRAPS
 		marker.material_override = RKVisuals.material(Color(0.35,0.85,0.45) if ok else Color(0.90,0.25,0.20),0.8,0.8)
