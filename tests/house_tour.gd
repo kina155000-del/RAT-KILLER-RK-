@@ -402,6 +402,24 @@ func _process(_delta: float) -> void:
 		roam_distance+=rat.global_position.distance_to(roam_last)
 		roam_last=rat.global_position
 		roam_camera=choose_roam_camera(aim,cut or roam_camera==Vector3.ZERO)
+		# An independently exploring rat can pass a doorway or duck beneath a
+		# table faster than the spectator can follow. Make a real camera cut
+		# rather than crossing masonry or altering the rat simulation.
+		var view_world:=stage.get_world_3d().direct_space_state
+		if roam_camera==Vector3.ZERO or not view_world.intersect_ray(PhysicsRayQueryParameters3D.create(roam_camera,aim,1)).is_empty():
+			var backup:=choose_roam_camera(aim,true)
+			if backup!=Vector3.ZERO and view_world.intersect_ray(PhysicsRayQueryParameters3D.create(backup,aim,1)).is_empty():
+				roam_camera=backup;cut=true
+			else:
+				# Low viewpoint inside a legitimate open furniture gap.
+				for h in [.22,.10,.85]:
+					var found:=false
+					for i in 16:
+						var angle:=TAU*float(i)/16.0
+						var at:=aim+Vector3(cos(angle)*.95,h,sin(angle)*.95)
+						if clear_camera(at) and view_world.intersect_ray(PhysicsRayQueryParameters3D.create(at,aim,1)).is_empty():
+							roam_camera=at;cut=true;found=true;break
+					if found:break
 		pos=roam_camera
 		if pos==Vector3.ZERO:problems+=1
 		if stage.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos,aim,1)).is_empty():roam_visible+=1
