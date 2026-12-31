@@ -1,0 +1,67 @@
+extends Node
+var checks:=0
+var failures:=0
+func verify(ok:bool,msg:String)->void:
+	checks+=1
+	if ok:print("PASS ",msg)
+	else:failures+=1;push_error("FAIL: "+msg)
+func _ready()->void:call_deferred("run")
+func run()->void:
+	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
+	var house:=RKHouse.new()
+	add_child(house)
+	house.build(false,1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	verify(house.picture_records.size()==23,"23 original picture/print placements on real objects")
+	var used:Dictionary={}
+	var sources:Array[Dictionary]=[]
+	var all_mounted:=true
+	var all_separate:=true
+	var world:=house.get_world_3d().direct_space_state
+	for item:Dictionary in house.picture_records:
+		var mesh:MeshInstance3D=item.node
+		var mat:=mesh.material_override as StandardMaterial3D
+		var tex:=mat.albedo_texture if mat!=null else null
+		var normal:Vector3=item.normal
+		var front:Vector3=item.front
+		var surface:Vector3=item.surface
+		var actual:=mesh.global_basis.z.normalized()
+		verify(is_instance_valid(tex) and tex.resource_path.ends_with(item.texture+".png") and tex.get_width()==354 and tex.get_height()==354 and mesh.mesh is QuadMesh and actual.dot(normal)>.999 and mesh.layers==item.layer,"actual original PNG surface "+item.id)
+		used[item.texture]=true
+		if item.kind in ["frame","existing","paper"]:
+			sources.append(item)
+			var q:=PhysicsRayQueryParameters3D.create(front+normal*.10,surface-normal*.15,1)
+			var hit:=world.intersect_ray(q)
+			var mounted:=not hit.is_empty()
+			if mounted:mounted=front.distance_to(hit.position)<.30
+			if not mounted:print("MOUNT_NOT_ON_WALL ",item.id," ",surface," front=",front," hit=",hit)
+			all_mounted=all_mounted and mounted
+		else:
+			# Covers and labels remain within the declared furniture surface;
+			# they are not physics objects and do not modify player/rat nav.
+			verify(mesh.get_parent().find_children("*","CollisionObject3D",true,false).is_empty(),"no new pickup or obstacle "+item.id)
+	for i in sources.size():
+		var a:Dictionary=sources[i]
+		var an:Vector3=a.normal
+		var ar:=Vector3.UP.cross(an).normalized()
+		for j in range(i+1,sources.size()):
+			var b:Dictionary=sources[j]
+			var bn:Vector3=b.normal
+			var delta:Vector3=b.surface-a.surface
+			if an.dot(bn)<.999 or absf(delta.dot(an))>.12:continue
+			var ad:Vector2=a.outer
+			var bd:Vector2=b.outer
+			if absf(delta.dot(ar))<(ad.x+bd.x)*.5-.01 and absf(delta.y)<(ad.y+bd.y)*.5-.01:
+				print("PICTURE_OVERLAP ",a.id," ",b.id)
+				all_separate=false
+	verify(used.size()==12,"all 12 distinct generated art PNGs are used")
+	verify(all_mounted,"all wall artwork actually mounts on solid wall")
+	verify(all_separate,"no intersecting frames on same wall surface")
+	verify(house.furniture_geometry.size()==58 and house.doors.size()==9 and house.rat_passages.size()==4,"approved geometry and gameplay layout unchanged")
+	var lower:=0
+	for item in house.picture_records:
+		if item.layer==2:lower+=1
+	verify(lower==3,"lower-storey art receives only lower-storey lighting")
+	print("RK HOUSE PICTURES ",checks-failures,"/",checks)
+	get_tree().quit(1 if failures else 0)

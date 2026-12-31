@@ -69,6 +69,34 @@ func inspect_item(item:Dictionary)->void:
 	var label:String=id.replace("_"," ").capitalize()
 	shot("furniture_"+id,item.room.to_upper()+" · "+label,2.55,best,b,target,target,64,"outside" if item.room in ["patio","jardin"] else "ground")
 
+func inspect_picture(item:Dictionary)->void:
+	var id:String=item.id
+	var target:Vector3=item.front
+	var normal:Vector3=item.normal
+	var up:=Vector3.UP if absf(normal.y)<.5 else Vector3.FORWARD
+	var right:=up.cross(normal).normalized()
+	var is_small:bool=item.kind in ["cover","label"]
+	var best:=Vector3.ZERO;var found:=false
+	var world:=stage.get_world_3d().direct_space_state
+	# Stay on the correct face of the actual image. For a small printed
+	# surface a short oblique camera view keeps it legible without stretching.
+	for dist in ([.46,.58,.72,.90,1.10] if is_small else [.90,1.05,1.22,1.45,1.65]):
+		for lateral in [0.0,-.15,.15,-.28,.28]:
+			var at:=target+normal*float(dist)+right*float(lateral)
+			if absf(normal.y)>.5:at+=Vector3(0,0,.22)
+			if not clear_camera(at):continue
+			var hit:=world.intersect_ray(PhysicsRayQueryParameters3D.create(at,target,1))
+			if not hit.is_empty() and (not is_small or hit.position.distance_to(target)>.12):continue
+			best=at;found=true;break
+		if found:break
+	if not found:
+		print("HOUSE_TOUR_PICTURE_NO_VIEW ",id)
+		problems+=1
+		return
+	var b:=best+right*.065
+	if not rail_clear(best,b):b=best
+	shot("picture_"+id,item.room.to_upper()+" · "+id.replace("_"," ").capitalize(),2.0,best,b,target,target,48 if is_small else 55,"lower" if item.layer==2 else "ground")
+
 func build_shots() -> void:
 	shot("neighborhood","VECINDARIO · Fachada y calle",3.5,Vector3(17,4.8,25),Vector3(12.9,3.8,20.2),Vector3(0,1.6,2),Vector3(0,1.5,4),70,"outside")
 	shot("facade","EXTERIOR · Fachada y ventanas",3.2,Vector3(11.7,2.6,11.6),Vector3(10.5,2.55,10.6),Vector3(0,1.7,.5),Vector3(0,1.6,3),75,"outside")
@@ -90,6 +118,10 @@ func build_shots() -> void:
 		else:print("HOUSE_TOUR_OVERVIEW_BLOCK ",id)
 		for item in stage.furniture_geometry:
 			if item.room==id and not item.flat:inspect_item(item)
+		for item in stage.picture_records:
+			if item.room==id:inspect_picture(item)
+	for item in stage.picture_records:
+		if item.room=="pasillo":inspect_picture(item)
 	# Both real species and genuine hiding locations shown clearly at floor height.
 	shot("sofa_refuge","SALA · Rata se esconde bajo el sofá",4.2,Vector3(-7.4,.34,3.10),Vector3(-7.65,.26,3.25),Vector3(-9.03,.20,3.70),Vector3(-9.03,.20,3.70),72)
 	shot("bed_refuge","DORMITORIO · Refugio bajo la cama",4.2,Vector3(-5.74,.33,-.35),Vector3(-5.78,.27,-.47),Vector3(-7.35,.24,-1.20),Vector3(-7.35,.22,-1.20),70)
@@ -117,6 +149,8 @@ func build_shots() -> void:
 		["cellar_east","Contenedores y estantes",Vector3(6.8,-1.76,3.3),Vector3(6.9,-1.76,3.5),Vector3(9.35,-2.13,3.75)]]:
 		if rail_clear(data[2],data[3]):shot(data[0],"SÓTANO · "+data[1],3.1,data[2],data[3],data[4],data[4],74,"lower")
 		else:print("HOUSE_TOUR_LOWER_BLOCK ",data[0])
+	for item in stage.picture_records:
+		if item.room=="sotano":inspect_picture(item)
 	var sw:Dictionary=stage.switches.sotano
 	var pos:Vector3=sw.pos;var norm:Vector3=sw.normal
 	shot("switch_sotano","SÓTANO · Interruptor independiente",3.0,pos+norm*.86+Vector3.UP*.10,pos+norm*.72+Vector3.UP*.06,pos+norm*.07,pos+norm*.07,52,"lower")

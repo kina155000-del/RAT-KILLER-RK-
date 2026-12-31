@@ -8,6 +8,7 @@ var rat_passages: Array[Dictionary]=[]
 var rat_hideouts: Array[Dictionary]=[]
 var upper_perches: Array[Dictionary]=[]
 var furniture_geometry: Array=[]
+var picture_records:Array[Dictionary]=[]
 var windows: Array[Dictionary]=[]
 var rat_navigation: RKRatNavigation
 var basement:RKBasement
@@ -110,6 +111,9 @@ func build(lobby: bool, quality: int) -> void:
 	layout.furnishing(decor)
 	layout.exterior_details(decor)
 	decor.finish()
+	var pictures:=RKHousePictures.new(self,1)
+	pictures.upper()
+	picture_records.append_array(pictures.records)
 	# Trees and garden border are arranged outside the actual paved routes.
 	for p in [Vector3(-12.0,0.0,2.7),Vector3(12.0,0.0,-4.2),Vector3(-12.0,0.0,-9.3)]:
 		RKVisuals.shape(self,"cylinder",p+Vector3(0,1.15,0),Vector3(0.40,2.3,0.40),wood)
@@ -121,6 +125,9 @@ func build(lobby: bool, quality: int) -> void:
 		basement=RKBasement.new()
 		add_child(basement)
 		basement.build(quality)
+		var cellar_pictures:=RKHousePictures.new(basement,2)
+		cellar_pictures.lower()
+		picture_records.append_array(cellar_pictures.records)
 		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
 		add_basement_fixture(Vector3(5.3,-.73,2.50))
 		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.STAIR_Z),2)
