@@ -193,8 +193,8 @@ REGLAS TRANSVERSALES
 =============================================================================
 
 Instantánea de referencia, NO estado vivo: comprobar de nuevo antes de actuar.
-Último commit de código/CI antes de crear este documento:
-8b8d6ec69d94304191149265936eb08b0c915cfa
+Último commit de CI de referencia: f7c2cbe26b84bc4baced9835955e0523e7333430
+Trabajo en curso: v0.2, RK-007 (modelos originales integrados).
 Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
 
 [HECHO] Godot 4, proyecto sin dependencias externas para ejecutar el prototipo.
@@ -203,8 +203,12 @@ Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
         jardín, geometría provisional, colisiones y puertas abiertas.
 [HECHO] FPS básico: caminar/correr, mirar, atacar, recargar, salud, derrota.
 [HECHO] Escoba, pistola RK-01, escopeta RK-12; tres trajes básicos.
-[HECHO] Seis especies con modelos procedurales, comportamiento básico, daño y
-        recompensa; dificultad, tres modos y bono dorado.
+[HECHO] Seis especies con comportamiento básico, daño y recompensa; dificultad,
+        tres modos y bono dorado. Ahora con modelos GLB originales y variantes
+        ligeras, ocho piezas articuladas, marcha y cola con movimiento.
+[PARCIAL] RK-007: exterminador GLB con traje teñido según equipamiento, máscara,
+          correas, guantes, botas, mochila y pivotes; revisión artística y
+          validación en Godot con render/dispositivos reales pendientes.
 [HECHO] Monedas, tienda/armería, mejoras de armas (10 niveles en v0.1),
         equipamiento, estadísticas y guardado local.
 [PARCIAL] Teclado/ratón, mando y controles táctiles en código; falta verificar
@@ -213,18 +217,12 @@ Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
 [PARCIAL] GitHub Actions con cinco paquetes objetivo y publicación condicional.
 [HECHO] Importación y prueba integrada headless en Godot 4.8 local; también
         prueba de proyecto aceptada en GitHub Actions (Godot 4.4.1).
-[HECHO] Primera compilación Linux x64 aprobada en Actions.
-[BLOQUEADO] Primera compilación Windows: el export avanzó, pero empaquetado
-            falló por "python3: command not found", exit code 127. Instalar
-            Python en job Windows o sustituir ese paso por una herramienta
-            disponible, verificar PE y ZIP y construir nuevamente.
-[BLOQUEADO] Primera compilación Android y TV: export preset Android rechazado
-            por error de configuración sin diagnóstico detallado en la salida.
-            Investigar SDK/JDK, plantillas, preset, arquitecturas, modo de firma,
-            rutas/permisos y variables. No asumir una causa concreta sin logs.
-            El fallo inicial bloqueó las variantes TV y Fire TV posteriores.
-[BLOQUEADO] Primera publicación completa omitida porque no pasaron todos
-            los paquetes. No anunciar APK/EXE descargables antes de verificar.
+[HECHO] Windows, Linux y Android/TV/Fire TV compilaron y publicación completa
+        aprobada en Actions, build 3. La primera ejecución falló en Windows por
+        falta de Python y Android por configuración; la corrección de CI
+        f7c2cbe resolvió el bloqueo de compilación. Aún falta validar instalaciones
+        en hardware real; no confundir paquete generado con dispositivo probado.
+        https://github.com/kina155000-del/RAT-KILLER-RK-/actions/runs/52883937532
 [PENDIENTE] Configurar firma Android persistente del proyecto.
 [PENDIENTE] Explosivos, trampas, armas a distancia adicionales, sangre y
             desmembramiento, audio, modelos y animaciones definitivas, IA avanzada,
@@ -1012,20 +1010,21 @@ FASE 12 — PROYECTO MADURO Y CIERRE DE CICLO (v2.x+)
 =============================================================================
 
 ID      PRIORIDAD    ESTADO       TAREA Y CRITERIO CONCRETO
-RK-001  P0           BLOQUEADO    Windows: instalar Python en job o usar
+RK-001  P0           HECHO        Windows: instalar Python en job o usar
                                   herramienta disponible; comprobar ZIP.
-RK-002  P0           BLOQUEADO    Android: export preset, obtener diagnóstico,
+RK-002  P0           HECHO        Android: export preset, obtener diagnóstico,
                                   resolver y validar APK.
-RK-003  P0           PENDIENTE    Android TV/Google TV + Fire TV: generar APK,
+RK-003  P0           HECHO        Android TV/Google TV + Fire TV: generar APK,
                                   comprobar launcher, banner, firma y ABIs.
 RK-004  P0           PENDIENTE    Firma persistente RK: configuración segura
                                   por el propietario, sin secretos en repo.
-RK-005  P0           PENDIENTE    Confirmar release completa de cinco archivos
+RK-005  P0           PARCIAL      Confirmar release completa de cinco archivos
                                   y pruebas básicas de instalación disponibles.
 RK-006  P1           PENDIENTE    Auditar navegación con mando/táctil en
                                   todas las pantallas y añadir regresiones.
-RK-007  P1           PENDIENTE    Diseño de modelos originales definitivos
-                                  del exterminador y seis ratas.
+RK-007  P1           PARCIAL      13 GLB originales integrados: exterminador,
+                                  seis especies, seis variantes ligeras.
+                                  Pendiente revisión artística y hardware.
 RK-008  P1           PENDIENTE    Modelo/animación de escoba y golpe pulido.
 RK-009  P1           PENDIENTE    Trampa funcional con activación, captura,
                                   límite y baja única.
@@ -1179,9 +1178,20 @@ REGISTRO DE SESIONES (plantilla para añadir al final)
   Limitaciones y tareas pendientes:
   Siguiente paso concreto:
 
-Próxima sesión sugerida: corregir la compilación de Windows e investigar el
-preset Android; luego desarrollar v0.2 (modelos, escoba, trampas y módulo de
-daño visual). No se han aplicado esas correcciones al escribir este TXT.
+REGISTRO DE DESARROLLO - RK-007
+  Solicitud: comenzar los modelos 3D originales del exterminador y las 6 ratas.
+  Trabajo: 13 archivos GLB generados con Blender; fuente reproducible en
+  tools/art/build_rk_characters.py; integración de mallas, pivotes, color del
+  traje y movimiento de patas/cola. En calidad baja se usan variantes ligeras.
+  Se mantienen hitboxes, economía, salud, daño, modos y dificultad.
+  Pruebas locales: modelos/pivotes/tinte y regresión de juego; 200 ratas en
+  headless con mallas ligeras. No acredita FPS real.
+  Vista previa: docs/RK007_modelos.jpg (render de Blender, no gameplay).
+  Límites: modelos estilizados de primera revisión, pivotes rígidos sin rig
+  esquelético avanzado; necesitan aprobación visual y pruebas físicas.
+  Siguiente paso: RK-008, pulir escoba y su animación; RK-009, trampas;
+  RK-010/011, daño visual y desmembramiento ficticio. Mantener la firma
+  Android persistente y pruebas de dispositivos como pendientes.
 
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.

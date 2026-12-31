@@ -536,7 +536,7 @@ func finish_match(success: bool, reason: String) -> void:
 func _process(delta: float) -> void:
 	clock+=delta
 	if is_instance_valid(lobby_avatar):
-		lobby_avatar.position.y=sin(clock*1.6)*0.018
+		RKVisuals.animate_exterminator(lobby_avatar,clock)
 	if state=="playing":
 		if Input.is_action_just_pressed("rk_pause"):
 			pause_match()

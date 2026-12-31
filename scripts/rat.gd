@@ -11,7 +11,10 @@ var house: RKHouse
 var player: Node3D
 var speed_factor := 1.0
 var model: Node3D
-var legs: Array[MeshInstance3D] = []
+var legs: Array[Node3D] = []
+var tail_base: Node3D
+var tail_tip: Node3D
+var head: Node3D
 var direction := Vector3.FORWARD
 var recalc := 0.0
 var bite_timer := 0.0
@@ -42,34 +45,21 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	model = Node3D.new()
 	model.scale = Vector3.ONE * size
 	add_child(model)
-	var fur: Color = data.color
-	var pink := Color(0.63,0.37,0.36)
-	var eye := Color(0.95,0.21,0.12) if data.damage > 0 else Color(0.07,0.06,0.05)
-	var glow := 0.6 if id == "gold" else 0.0
-	var low_detail := Profile.quality==0
-	RKVisuals.shape(model,"sphere",Vector3(0,0.25,0.065),Vector3(0.57,0.45,0.76),fur,Vector3.ZERO,glow)
-	RKVisuals.shape(model,"sphere",Vector3(0,0.23,-0.35),Vector3(0.38,0.32,0.44),fur,Vector3.ZERO,glow)
-	if not low_detail:
-		RKVisuals.shape(model,"sphere",Vector3(0,0.18,-0.54),Vector3(0.15,0.13,0.24),fur)
-		RKVisuals.shape(model,"sphere",Vector3(0,0.18,-0.64),Vector3(0.09,0.08,0.08),pink)
-	for side in [-1,1]:
-		RKVisuals.shape(model,"sphere",Vector3(side*0.15,0.42,-0.25),Vector3(0.15,0.17,0.075),fur)
-		if not low_detail:
-			RKVisuals.shape(model,"sphere",Vector3(side*0.15,0.42,-0.285),Vector3(0.09,0.11,0.035),pink)
-		RKVisuals.shape(model,"sphere",Vector3(side*0.155,0.28,-0.48),Vector3(0.075,0.075,0.075),eye,Vector3.ZERO,0.5 if data.damage>0 else 0.0)
-		for z in [-0.20,0.23]:
-			legs.append(RKVisuals.shape(model,"sphere",Vector3(side*0.20,0.075,z),Vector3(0.14,0.15,0.25),fur))
-	if low_detail:
-		RKVisuals.shape(model,"cylinder",Vector3(0.06,0.10,0.65),Vector3(0.07,0.60,0.07),pink,Vector3(PI/2,0,0.1))
-	else:
-		for i in 4:
-			RKVisuals.shape(model,"sphere",Vector3(sin(i*0.6)*0.12,0.10,0.45+i*0.13),Vector3(0.09-i*0.013,0.08-i*0.01,0.24),pink)
-	if id == "radio":
-		for side in [-1,1]:
-			RKVisuals.shape(model,"sphere",Vector3(side*0.25,0.38,0.12),Vector3(0.16,0.18,0.18),Color(0.65,1,0.15),Vector3.ZERO,1.0)
-	if id == "tank":
-		for i in 3:
-			RKVisuals.shape(model,"box",Vector3(0,0.42,-0.10+i*0.20),Vector3(0.51,0.16,0.17),Color(0.32,0.42,0.44))
+	# Each species has an original articulated GLB and a lighter mesh variant.
+	var figure := RKVisuals.rat_model(id, Profile.quality == 0)
+	model.add_child(figure)
+	# Diagonal gait pairs alternate. The pivot is at the leg joint, not its centre.
+	for leg_name in ["LegFrontL","LegRearL","LegFrontR","LegRearR"]:
+		var leg := figure.find_child(leg_name,true,false) as Node3D
+		if leg != null:
+			legs.append(leg)
+	tail_base = figure.find_child("TailBase",true,false) as Node3D
+	tail_tip = figure.find_child("TailTip",true,false) as Node3D
+	head = figure.find_child("RatHead",true,false) as Node3D
+	# The imported geometry is entirely visual; hitbox and gameplay stats above
+	# are intentionally unchanged. Only a handful of joints animate per rat.
+	for mesh in figure.find_children("*","MeshInstance3D",true,false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _physics_process(delta: float) -> void:
 	if dead or not is_instance_valid(player):
@@ -107,10 +97,18 @@ func _physics_process(delta: float) -> void:
 		direction = direction.rotated(Vector3.UP,1.5)
 	position.y = 0.0
 	rotation.y = lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
-	phase += delta * pace * 7.5
+	phase += delta * maxf(pace, 0.2) * 7.5
+	var amplitude := minf(pace / 2.0, 1.0)
 	for i in legs.size():
-		legs[i].rotation.x = sin(phase+i*PI)*0.45
-	model.position.y = absf(sin(phase))*0.026
+		var offset := 0.0 if i == 0 or i == 3 else PI
+		legs[i].rotation.x = lerpf(legs[i].rotation.x, sin(phase+offset)*0.45*amplitude, minf(1.0,delta*14))
+	if is_instance_valid(tail_base):
+		tail_base.rotation.y = sin(phase*0.56)*0.20
+	if is_instance_valid(tail_tip):
+		tail_tip.rotation.y = sin(phase*0.56-0.65)*0.26
+	if is_instance_valid(head):
+		head.rotation.x = sin(phase*2.0)*0.035*amplitude
+	model.position.y = absf(sin(phase))*0.018*amplitude
 
 func hit(amount: int) -> void:
 	if dead:

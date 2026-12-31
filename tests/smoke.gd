@@ -13,7 +13,48 @@ func _ready() -> void:
 	# Never run with a real profile; see README.
 	call_deferred("run")
 
+func triangle_count(root: Node) -> int:
+	var count := 0
+	for mesh_node in root.find_children("*","MeshInstance3D",true,false):
+		if mesh_node.mesh != null:
+			count += mesh_node.mesh.get_faces().size() / 3
+	return count
+
+func has_suit_tint(root: Node, suit_id: String) -> bool:
+	var expected: Color = RKRules.SUITS[suit_id].color
+	for mesh_node in root.find_children("*","MeshInstance3D",true,false):
+		for surface in mesh_node.mesh.get_surface_count():
+			var tint: Material = mesh_node.get_surface_override_material(surface)
+			if tint is StandardMaterial3D and tint.vertex_color_use_as_albedo and tint.albedo_color.is_equal_approx(expected):
+				return true
+	return false
+
+func check_character_models() -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	for id in RKRules.SPECIES:
+		var full := RKVisuals.rat_model(id,false)
+		var lite := RKVisuals.rat_model(id,true)
+		holder.add_child(full)
+		holder.add_child(lite)
+		var rig_ok := true
+		for joint in ["RatBody","RatHead","LegFrontL","LegFrontR","LegRearL","LegRearR","TailBase","TailTip"]:
+			rig_ok = rig_ok and full.find_child(joint,true,false)!=null and lite.find_child(joint,true,false)!=null
+		check(rig_ok,"articulated GLB model (standard and lite) "+id)
+		var full_triangles := triangle_count(full)
+		var lite_triangles := triangle_count(lite)
+		check(full_triangles>100 and lite_triangles>100 and lite_triangles<full_triangles,"lighter geometry "+id)
+		full.free()
+		lite.free()
+	for id in RKRules.SUIT_ORDER:
+		var avatar := RKVisuals.exterminator(holder,id,"broom")
+		check(avatar.find_child("Head",true,false)!=null and avatar.find_child("ForearmR",true,false)!=null and avatar.find_child("ShinL",true,false)!=null and avatar.find_child("EquippedWeapon",true,false)!=null,"exterminator articulated model and equipped weapon "+id)
+		check(has_suit_tint(avatar,id),"equipped suit tint "+id)
+		avatar.free()
+	holder.free()
+
 func run() -> void:
+	check_character_models()
 	var expected := [1,5,30,50,75,500]
 	var ids := ["common","fast","mutant","radio","tank","gold"]
 	for i in ids.size():
@@ -113,8 +154,9 @@ func run() -> void:
 	check(game.state=="result","contract completes")
 	game.mode=0
 	game.difficulty=4
+	Profile.quality=0
 	game.start_match()
-	check(game.active_rats==200,"infestation population")
+	check(game.active_rats==200,"infestation population with light models")
 	await get_tree().physics_frame
 	var first: RKRat = get_tree().get_nodes_in_group("rats")[0]
 	first.hit(10000)
