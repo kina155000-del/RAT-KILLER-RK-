@@ -1175,8 +1175,8 @@ REGISTRO DE DECISIONES (inicial)
   D-008 | CONFIRMADA | Más intensidad visual para armas de fuego/bombas,
                        baja para escoba/trampas.
   D-009 | CONFIRMADA | Multiplataforma; automatizar builds con GitHub Actions.
-  D-010 | TÉCNICA | Godot 4 Compatibility, GDScript; CI en 4.4.1,
-                   validación local del prototipo en 4.8.
+  D-010 | TÉCNICA | Godot 4 Compatibility, GDScript; CI en 4.4.1.
+                   Validar cada cambio con 4.4.1, no solo en 4.8.
   D-011 | PROPUESTA | Rangos Aprendiz, Exterminador, Especialista,
                      Veterano y Élite; umbrales aún por determinar.
   D-012 | PROPUESTA | Mapas siguientes, armas adicionales, rangos, jefes,
@@ -1246,6 +1246,19 @@ REGISTRO DE DESARROLLO - Balance económico v0.2 (RK-017 parcial)
   Pruebas: regresión de 95 casos económicos, 48 smoke, controles e
   interruptores. Pendiente calibrar el tiempo real hasta cada compra.
   Los rangos profesionales y nuevas armas de RK-017 siguen pendientes.
+
+REGISTRO DE DESARROLLO - Corrección de compatibilidad Godot 4.4.1
+  Build 7 falló en Importar proyecto y probar; el compilador rechazó
+  Basis.scaled_local() en scripts/house_decor.gd (API de una versión
+  más nueva). Las etapas de exportación quedaron omitidas por dependencia,
+  no fallaron Windows/Android por separado. Se sustituyó por multiplicación
+  de Basis de rotación y escala local, equivalente y compatible.
+  Importación limpia y regresiones locales con el motor 4.4.1 exacto:
+  48 smoke, 21 atmósfera, 60 controles y 95 economía, sin errores de script.
+  Importación headless puede emitir mensajes de miniaturas/texture_2d_get
+  del renderizador dummy; no bloquean ni alteran las pruebas de modelos.
+  Regla: verificar la misma versión que CI antes de subir código.
+  Pendiente confirmación de exportaciones de GitHub Actions.
 
 =============================================================================
 FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.

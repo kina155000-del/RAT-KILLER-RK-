@@ -7,7 +7,7 @@ Juego original 3D en primera persona de acción y progresión. Comienza como ext
 ## Abrir el juego
 
 1. Descarga o clona el repositorio.
-2. Abre `project.godot` en Godot 4 (edición estándar, no requiere .NET). Probado con Godot 4.8, renderizador Compatibility.
+2. Abre `project.godot` en Godot **4.4.1** (edición estándar, no requiere .NET), renderizador Compatibility. Usa la misma versión que GitHub Actions para validar cambios; una prueba con una versión más nueva no garantiza la compatibilidad.
 3. Pulsa **F6** para la escena principal o **F5** para ejecutar el proyecto.
 4. Desde el lobby elige Jugar, dificultad y modo.
 
@@ -91,9 +91,10 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 
 ## Validación
 
-Ejecutar una importación inicial y la prueba integrada con un perfil de prueba aislado en Linux/macOS:
+Ejecutar una importación inicial y las pruebas integradas con un perfil de prueba aislado en Linux/macOS. Confirmar primero que el ejecutable corresponde a Godot 4.4.1:
 
 ```sh
+godot --version # debe indicar 4.4.1.stable
 godot --headless --editor --path . --import --quit
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/smoke.tscn
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/atmosphere.tscn

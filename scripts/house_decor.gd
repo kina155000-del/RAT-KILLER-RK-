@@ -24,7 +24,9 @@ func piece(pos: Vector3, size: Vector3, color: Color, kind: String = "box", rot:
 	var key := zone + "|" + kind + "|" + str(color) + "|" + str(emission)
 	if not batches.has(key):
 		batches[key] = {"zone":zone,"kind":kind,"color":color,"emission":emission,"transforms":[]}
-	batches[key].transforms.append(Transform3D(Basis.from_euler(rot).scaled_local(size),pos))
+	# Godot 4.4.1: rotation * diagonal scale applies local-axis scaling.
+	# Basis.scaled_local() is not available in the CI engine version.
+	batches[key].transforms.append(Transform3D(Basis.from_euler(rot) * Basis.from_scale(size),pos))
 
 func mesh_for(kind: String) -> PrimitiveMesh:
 	if not primitive_meshes.has(kind):
