@@ -454,6 +454,8 @@ func show_settings() -> void:
 	var list := page("CONFIGURACIÓN","Ajustes de rendimiento y controles.")
 	label(list,"Calidad gráfica",18,MUTED)
 	options(list,["Baja · sin sombras","Media","Alta"],Profile.quality,func(i: int): Profile.quality=i; Profile.save_profile(); apply_quality())
+	label(list,"Efectos visuales de impacto",18,MUTED)
+	options(list,["Sin sangre","Reducidos","Completos"],Profile.violence,func(i: int): Profile.violence=i; Profile.save_profile())
 	label(list,"Sensibilidad de cámara",18,MUTED)
 	var slider := HSlider.new()
 	slider.min_value = 0.3
@@ -660,6 +662,7 @@ func spawn_rat(lower:bool=false) -> RKRat:
 	rat.basement_level=lower and is_instance_valid(stage.basement)
 	rat.position=stage.basement.spawn_point(float(RKRules.SPECIES[id].size),player.global_position) if rat.basement_level else stage.spawn_point(player.position,0.34*float(RKRules.SPECIES[id].size),difficulty>1)
 	rat.setup(id,stage,player,RKRules.DIFFICULTIES[difficulty].speed)
+	rat.impact_fx=cleanup.effects
 	rat.add_to_group("rats")
 	rat.eliminated.connect(on_rat_eliminated)
 	rat.bite.connect(player.damage)

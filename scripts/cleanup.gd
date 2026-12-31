@@ -19,7 +19,9 @@ var mission_id:=0
 var player: RKPlayer
 var stage: RKHouse
 var vehicle: RKExtractionVehicle
-const MAX_DETAILED_CORPSES=200
+const ImpactFX=preload("res://scripts/rat_damage_fx.gd")
+var effects:ImpactFX
+const DETAILED_CORPSE_BUDGET=[65,120,200]
 var carrying_visual: Node3D
 
 func configure(who: RKPlayer, house: RKHouse, session: int) -> void:
@@ -27,6 +29,8 @@ func configure(who: RKPlayer, house: RKHouse, session: int) -> void:
 	stage=house
 	mission_id=session
 	capacity=int(Profile.equipment_value("bag"))
+	effects=ImpactFX.new()
+	add_child(effects)
 
 func register_death(rat: RKRat, reward: float) -> bool:
 	var id:=rat.get_instance_id()
@@ -35,21 +39,8 @@ func register_death(rat: RKRat, reward: float) -> bool:
 	var position_at:=rat.global_position
 	position_at.y+=0.045
 	rat.global_position=position_at
-	rat.model.rotation=Vector3(0,0,PI/2)
-	rat.model.position.y=0.13*float(rat.data.size)
-	var stain:=MeshInstance3D.new()
-	var disk:=CylinderMesh.new()
-	disk.top_radius=0.21*float(rat.data.size)
-	disk.bottom_radius=disk.top_radius
-	disk.height=0.008
-	disk.radial_segments=14
-	stain.mesh=disk
-	stain.material_override=RKVisuals.material(Color(0.30,0.065,0.065),0.95,0)
-	stain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(stain)
-	stain.global_position=position_at+Vector3(0,-0.01,0)
-	stain.layers=2 if position_at.y < -1.60 else 1
-	records[id]={"species":rat.species,"reward":reward,"volume":VOLUME[rat.species],"state":"floor","rat":rat,"stain":stain,"position":position_at}
+	var stain:=effects.death(rat,id,position_at)
+	records[id]={"species":rat.species,"reward":reward,"volume":VOLUME[rat.species],"state":"floor","rat":rat,"stain":stain,"position":position_at,"source":rat.last_impact.get("source","generic")}
 	reduce_floor_detail()
 	changed.emit()
 	return true
@@ -59,16 +50,22 @@ func reduce_floor_detail() -> void:
 	for id in records:
 		var rec: Dictionary=records[id]
 		if rec.state=="floor" and rec.rat is RKRat and is_instance_valid(rec.rat):detailed+=1
-	if detailed<=MAX_DETAILED_CORPSES:return
+	if detailed<=int(DETAILED_CORPSE_BUDGET[Profile.quality]):return
 	for id in records:
 		var rec: Dictionary=records[id]
 		if rec.state=="floor" and rec.rat is RKRat and is_instance_valid(rec.rat):
 			var proxy:=Node3D.new()
 			add_child(proxy)
 			proxy.global_position=rec.position
+			proxy.rotation.y=rec.rat.rotation.y
 			var data:Dictionary=RKRules.SPECIES[rec.species]
 			var scale_body:=float(data.size)
 			RKVisuals.shape(proxy,"sphere",Vector3(0,0.09,0)*scale_body,Vector3(0.42,0.20,0.70)*scale_body,data.color)
+			RKVisuals.shape(proxy,"sphere",Vector3(0.025,.08,-.36)*scale_body,Vector3(.22,.15,.34)*scale_body,data.color.darkened(.15))
+			var tail:=RKVisuals.shape(proxy,"cylinder",Vector3(.04,.04,.48)*scale_body,Vector3(.052,.44,.052)*scale_body,Color(.34,.24,.21),Vector3(PI/2,0,-.24))
+			tail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			effects.remove_owner(id)
+			rec.stain=null
 			for node in proxy.find_children("*","VisualInstance3D",true,false):node.layers=2 if rec.position.y < -1.60 else 1
 			rec.rat.queue_free()
 			rec.rat=proxy
@@ -169,7 +166,7 @@ func collect(id: int, require_aim: bool=false) -> bool:
 	bags[carried].ids.append(id)
 	bags[carried].units+=int(rec.volume)
 	if is_instance_valid(rec.rat):rec.rat.queue_free()
-	if is_instance_valid(rec.stain):rec.stain.queue_free()
+	effects.remove_owner(id)
 	rec.rat=null
 	rec.stain=null
 	notice.emit("Recogido: "+str(RKRules.SPECIES[rec.species].name))

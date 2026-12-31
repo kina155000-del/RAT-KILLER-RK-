@@ -178,3 +178,7 @@ Ganar un contrato paga 15 / 35 / 80 / 180 / 400 según la dificultad, más las r
 | Lanzapulsos | 6000 | 1000 |
 
 Cada mejora de arma cuesta el 15 % del arma (mínimo 15 monedas) y sube un 25 % por nivel. Valores provisionales.
+
+
+### Modelos y efectos de impacto (RK-007/010/011)
+Siete roedores, cada uno con GLB detallado y ligero: hocico, ojos, garras, pelo y piel renovados. El detalle completo usa mapas normales compartidos. En Configuración se puede elegir Sin sangre, Reducidos o Completos (solo apariencia). Escoba/cepo tienen marcas discretas; jaula/placa no las generan. Los disparos y el lanzapulsos separan piezas articuladas del propio modelo en modo completo, con física de escenario, partículas, caída breve y marcas irregulares. Las piezas no tienen colisión jugable ni recompensa; recoger el ejemplar retira sus efectos. Límites por calidad para piezas, manchas, partículas, animaciones y cadáveres detallados. El lanzapulsos es ficticio; todavía no hay bombas convencionales ni ragdoll integral. Prueba dedicada: `tests/damage_fx.tscn`.

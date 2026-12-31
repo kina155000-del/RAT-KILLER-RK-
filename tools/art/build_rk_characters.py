@@ -187,8 +187,11 @@ def build_rat(species, lite=False, name=None):
     base,top,belly,nose,ear,eye=[col(d[k]) for k in ("base","top","belly","nose","ear","eye")]
     skin=material("RK_Rat_Gold" if species=="gold" else "RK_Rat_Organic",.41 if species=="gold" else .86,.43 if species=="gold" else 0.0)
     glow=material("RK_Rat_Glow_"+species,.48,0.0, (d["eye"],.8 if species=="gold" else 1.1))
-    mats=[skin,glow]
-    seg=10 if lite else 18
+    bare=material("RK_Rat_BareSkin",.68,0.0)
+    wet=material("RK_Rat_EyeNose",.27,0.0)
+    keratin=material("RK_Rat_Keratin",.61,0.0)
+    mats=[skin,glow,bare,wet,keratin]
+    seg=10 if lite else 22
     s=d["w"]; h=d["h"]; lm=d["l"]
     def p(x,y,z):return (x*s,y*lm,z*h)
     def fur(q):
@@ -199,11 +202,12 @@ def build_rat(species, lite=False, name=None):
         c=mix(c,top,.18*max(0,1-abs(q[0])/.12)*max(0,min(1,(z-.30)*6)))
         patch=.5+.5*math.sin(q[0]*23+q[1]*17+q[2]*26)*math.cos(q[1]*14-q[2]*13)
         streak=.5+.5*math.sin(q[0]*81+q[1]*23+q[2]*37)
-        return mix(mix(c,top,.25*patch),base,.12*streak) if species!="gold" else mix(c,base,.08*streak)
+        stain=.5+.5*math.sin(q[0]*7+q[1]*21-q[2]*15)*math.sin(q[1]*13+q[2]*8)
+        return mix(mix(mix(c,top,.31*patch),base,.12*streak),col("#332c24"),.16*stain) if species!="gold" else mix(c,base,.08*streak)
     body=Mesh()
-    rings=[(-.40,.235,.065,.09),(-.34,.247,.18,.17),(-.23,.264,.251,.208),
-           (-.08,.269,.268,.218),(.08,.267,.243,.210),(.23,.266,.191,.172),
-           (.34,.25,.145,.134),(.38,.25,.075,.086)]
+    rings=[(-.40,.219,.052,.078),(-.36,.245,.135,.145),(-.30,.265,.204,.190),
+           (-.19,.273,.249,.207),(-.05,.272,.262,.208),(.08,.253,.234,.191),
+           (.19,.245,.201,.164),(.29,.249,.164,.136),(.36,.250,.108,.103),(.38,.25,.065,.077)]
     if lite:rings=rings[::2]+[rings[-1]]
     body.loft_y([(y*lm,z*h,w*s,h2*h) for y,z,w,h2 in rings],base,seg,gradient=fur)
     # Raised shoulder silhouette and rump; organic mutated forms rather than recolors.
@@ -232,38 +236,48 @@ def build_rat(species, lite=False, name=None):
         for j,y in enumerate((-.20,-.07,.07,.21)):
             # Bent bony ridges along shoulder line.
             body.tube([p(0,y,.39),p(0,y-.018,.49+(j%2)*.018),p(0,y-.065,.51)],[(.047,.048),(.025,.027),(.003,.003)],mix(base,top,.5),8 if lite else 10)
+    # A restrained irregular guard-hair silhouette on the detailed mesh.
+    # Tufts share the same fur surface and do not create additional nodes.
+    if not lite and species!="gold":
+        for j in range(18):
+            y=-.30+j*.032
+            side=-1 if j%2==0 else 1
+            x=side*(.035+.043*math.sin(j*2.19))
+            z=.442+.022*math.sin(j*.62)
+            body.tube([p(x,y,z-.012),p(x+side*.010,y-.012,z+.015),p(x+side*.019,y-.038,z+.022)],
+                      [.012,.008,.0015],mix(top,base,.18),4,gradient=fur)
     body.object("RatBody",root,(0,0,0),mats)
     head=Mesh()
     # Snout has accurate sloping profile: wide skull, tapered muzzle.
-    skull=[(.21,.259,.115,.13),(.29,.295,.198,.157),(.39,.275,.165,.145),
-           (.49,.21,.098,.094),(.575,.17,.057,.064),(.615,.158,.023,.027)]
-    if lite:skull=[skull[i] for i in (0,1,3,5)]
+    skull=[(.21,.259,.115,.13),(.265,.282,.168,.143),(.31,.287,.189,.141),
+           (.39,.266,.159,.121),(.46,.226,.119,.098),(.52,.190,.077,.072),(.575,.165,.048,.047),(.615,.158,.022,.025)]
+    if lite:skull=[skull[i] for i in (0,2,4,7)]
     head.loft_y([(y*lm,z*h,w*s,h2*h) for y,z,w,h2 in skull],base,seg,gradient=fur)
-    head.el(p(0,.610,.157),(.052*s,.036*lm,.035*h),nose,10 if lite else 14,6 if lite else 8)
+    head.el(p(0,.610,.157),(.052*s,.036*lm,.035*h),nose,10 if lite else 16,6 if lite else 9,slot=3)
     for side in (-1,1):
         eyex=.144 if species!="tank" else .150
-        head.el(p(side*eyex,.415,.295),(.037*s,.039*lm,.029*h),mix(top,base,.12),8 if lite else 12,6)
-        head.el(p(side*(eyex+.022),.427,.298),(.021*s,.024*lm,.022*h),eye,8 if lite else 12,6,slot=1 if species in ("mutant","radio","tank","gold") else 0)
-        if not lite:head.el(p(side*(eyex+.034),.437,.309),(.005,.006,.005),col("#a59b8d"),6,5)
+        head.el(p(side*eyex,.415,.295),(.034*s,.036*lm,.027*h),mix(top,base,.12),8 if lite else 12,6)
+        head.el(p(side*(eyex+.022),.427,.298),(.017*s,.020*lm,.017*h),eye,8 if lite else 14,7,slot=1 if species in ("mutant","radio","tank","gold") else 3)
+        if not lite:head.el(p(side*(eyex+.034),.437,.309),(.003,.004,.003),col("#827b72"),6,5,slot=3)
         ear_w=(.09 if species not in ("fast","tank") else .105 if species=="fast" else .061)
         ear_h=(.105 if species not in ("fast","tank") else .12 if species=="fast" else .071)
         if species=="mouse": ear_w,ear_h=.115,.12
         if species!="gold":ear_w*=.86;ear_h*=.86
-        head.ear(side,p(side*.145,.286,.402),(ear_w*s,ear_h*h),mix(base,top,.24),ear,10 if lite else 16)
+        head.ear(side,p(side*.145,.286,.402),(ear_w*s,ear_h*h),mix(base,top,.24),ear,10 if lite else 18,slot=2)
         if not lite:
             # Three sparse whiskers per side. They are mesh tubes, not hair particles.
-            for j in range(3):
+            for j in range(4):
                 head.tube([p(side*.061,.548,.16+j*.019),p(side*.17,.563-j*.023,.17+j*.026),p(side*.253,.533-j*.032,.163+j*.035)],
-                          [.0045,.0032,.0018],col("#b9aaa2") if species!="gold" else col("#ffdd90"),5)
+                          [.0038,.0023,.0012],col("#a79c8f") if species!="gold" else col("#ffdd90"),5,slot=4)
         if species in ("mutant","tank"):
             # Small stylized bony cheek guards, readable as mutant anatomy.
             head.el(p(side*.14,.38,.225),(.084*s,.10*lm,.065*h),mix(base,top,.5),10,6)
     if species not in ("gold","mutant","tank"):
         for side in (-1,1):
-            head.tube([p(side*.022,.594,.127),p(side*.024,.616,.103),p(side*.024,.610,.087)],[.015,.011,.006],col("#b99c65"),6)
+            head.tube([p(side*.022,.594,.127),p(side*.024,.616,.103),p(side*.024,.610,.087)],[.015,.011,.006],col("#b99c65"),6,slot=4)
     if species in ("mutant","tank"):
         for side in (-1,1):
-            head.tube([p(side*.047,.547,.126),p(side*.052,.566,.083),p(side*.047,.587,.061)],[.021,.013,.004],col("#e0c8a1"),7)
+            head.tube([p(side*.047,.547,.126),p(side*.052,.566,.083),p(side*.047,.587,.061)],[.021,.013,.004],col("#e0c8a1"),7,slot=4)
     head.object("RatHead",root,p(0,.27,.25),mats)
     # Four genuine articulated pivots with identifiable paws.
     for side,lr in ((-1,"L"),(1,"R")):
@@ -272,11 +286,15 @@ def build_rat(species, lite=False, name=None):
             pivot=p(xx,yy,.18 if front else .20)
             leg.tube([pivot,p(xx+side*.026,yy-.048,.105),p(xx+side*.029,yy+.016,.074)],
                 [(.067*s,.070*h),(.055*s,.06*h),(.038*s,.043*h)],base,8 if lite else 12,gradient=fur)
-            leg.el(p(xx+side*.029,yy+.075,.035),(.058*s,.096*lm,.037*h),mix(nose,base,.46),8 if lite else 12,5 if lite else 6)
+            leg.el(p(xx+side*.029,yy+.075,.035),(.056*s,.083*lm,.032*h),mix(nose,base,.40),8 if lite else 14,5 if lite else 7,slot=2)
             if not lite:
-                for toe in range(3):
-                    tx=xx+side*.03+(toe-1)*.025
-                    leg.tube([p(tx,yy+.113,.032),p(tx,yy+.16,.022),p(tx,yy+.18,.014)],[.011,.008,.0035],mix(col("#917849"),belly,.25),6)
+                for toe in range(4 if front else 5):
+                    tx=xx+side*.03+(toe-(1.5 if front else 2.0))*.021
+                    length=.145+.022*(1.0-abs(toe-(1.5 if front else 2.0))/2.0)
+                    leg.tube([p(tx,yy+.095,.032),p(tx,yy+length-.02,.022),p(tx,yy+length,.017)],
+                             [.010,.008,.006],mix(nose,base,.29),6,slot=2)
+                    leg.tube([p(tx,yy+length-.005,.020),p(tx,yy+length+.018,.014),p(tx,yy+length+.028,.008)],
+                             [.007,.005,.0015],mix(col("#917849"),belly,.25),5,slot=4)
             leg.object("Leg"+fb+lr,root,pivot,mats)
     # Two nested segments allow a flexible tail while avoiding a bone per ring.
     tail_len=.60*d["tail"]
@@ -284,10 +302,10 @@ def build_rat(species, lite=False, name=None):
     tail_mid=p(.043,-.36-tail_len*.50,.078)
     tail_end=p(.135,-.36-tail_len,.055)
     t1=Mesh()
-    t1.tube([tail_start,p(.012,-.36-tail_len*.18,.102),tail_mid],[.041*h,.035*h,.026*h],mix(nose,base,.25),8 if lite else 12)
+    t1.tube([tail_start,p(.012,-.36-tail_len*.18,.102),tail_mid],[.041*h,.035*h,.026*h],mix(nose,base,.25),8 if lite else 16,slot=2)
     tail_a=t1.object("TailBase",root,tail_start,mats)
     t2=Mesh()
-    t2.tube([tail_mid,p(.075,-.36-tail_len*.76,.060),tail_end],[.026*h,.018*h,.005*h],mix(nose,base,.18),8 if lite else 12)
+    t2.tube([tail_mid,p(.075,-.36-tail_len*.76,.060),tail_end],[.026*h,.018*h,.005*h],mix(nose,base,.18),8 if lite else 16,slot=2)
     t2.object("TailTip",tail_a,tail_mid,mats)
     return root
 

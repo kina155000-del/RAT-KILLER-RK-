@@ -124,10 +124,10 @@ static func rat_model(species: String, low_detail: bool) -> Node3D:
 	if scene == null:
 		return Node3D.new()
 	var figure:=scene.instantiate() as Node3D
-	apply_rat_surfaces(figure,id)
+	apply_rat_surfaces(figure,id,low_detail)
 	return figure
 
-static func apply_rat_surfaces(figure:Node3D,species:String)->void:
+static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=false)->void:
 	for mesh in figure.find_children("*","MeshInstance3D",true,false):
 		var part:String=String(mesh.name)
 		var tail:=part.begins_with("Tail")
@@ -137,10 +137,13 @@ static func apply_rat_surfaces(figure:Node3D,species:String)->void:
 			# Radioactive/rare eyes and glowing mutation accents retain their
 			# contrast and emission. Texture only the original organic surface.
 			if original.emission_enabled or not String(original.resource_name).begins_with("RK_Rat_"):continue
-			var key:=str(original.get_instance_id())+":"+str(tail)+":"+species
+			var name_id:=String(original.resource_name)
+			if name_id.contains("EyeNose") or name_id.contains("Keratin"):continue
+			var skin:=tail or name_id.contains("BareSkin")
+			var key:=str(original.get_instance_id())+":"+str(skin)+":"+species+":"+str(low_detail)
 			if not rat_surfaces.has(key):
 				var tinted:=original.duplicate() as StandardMaterial3D
-				var texture_id:="tail" if tail else "fur"
+				var texture_id:="tail" if skin else "fur"
 				if not rat_texture_cache.has(texture_id):
 					rat_texture_cache[texture_id]=load("res://assets/characters/rat_"+texture_id+"_grimy.png")
 				tinted.albedo_texture=rat_texture_cache[texture_id]
@@ -149,7 +152,14 @@ static func apply_rat_surfaces(figure:Node3D,species:String)->void:
 				tinted.uv1_world_triplanar=false
 				tinted.uv1_scale=Vector3(2.9,2.3,4.2) if tail else Vector3(2.2,2.2,2.8)
 				tinted.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-				tinted.roughness=.53 if species=="gold" else (.74 if tail else .93)
+				tinted.roughness=.53 if species=="gold" else (.74 if skin else .93)
+				if not low_detail:
+					var normal_id:=texture_id+"_normal"
+					if not rat_texture_cache.has(normal_id):
+						rat_texture_cache[normal_id]=load("res://assets/characters/rat_"+normal_id+".png")
+					tinted.normal_enabled=true
+					tinted.normal_texture=rat_texture_cache[normal_id]
+					tinted.normal_scale=.60 if tail else (.28 if skin else .48)
 				tinted.resource_name="RK_Rat_Grimy_"+texture_id
 				rat_surfaces[key]=tinted
 			mesh.set_surface_override_material(i,rat_surfaces[key])

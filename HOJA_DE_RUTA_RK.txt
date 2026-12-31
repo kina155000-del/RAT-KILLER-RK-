@@ -1036,17 +1036,19 @@ RK-005  P0           PARCIAL      Confirmar release completa de cinco archivos
                                   y pruebas básicas de instalación disponibles.
 RK-006  P1           PARCIAL      Regresiones de navegación/inputs 60/60;
                                   pendiente hardware físico.
-RK-007  P1           PARCIAL      13 GLB originales integrados: exterminador,
-                                  seis especies, seis variantes ligeras.
-                                  Pendiente revisión artística y hardware.
+RK-007  P1           PARCIAL      15 GLB originales: exterminador y siete
+                                  especies con versiones completas/ligeras,
+                                  anatomía y materiales renovados. Falta hardware.
 RK-008  P1           PENDIENTE    Modelo/animación de escoba y golpe pulido.
 RK-009  P1           PARCIAL      Cuatro trampas con modelos propios,
                                   tienda, límite y baja única; 57/57.
                                   Balance provisional; falta hardware real.
-RK-010  P1           PENDIENTE    Evento de daño unificado, perfil visual,
-                                  ragdoll/animación de eliminación.
-RK-011  P1           PENDIENTE    Intensidad visual configurable y
-                                  desmembramiento estilizado por arma.
+RK-010  P1           PARCIAL      Evento de impacto por arma, caída articulada,
+                                  piezas con física y manchas sobre soporte.
+                                  Ragdoll integral y hardware pendientes.
+RK-011  P1           PARCIAL      Tres intensidades persistentes; piezas reales
+                                  separables según arma, límites por calidad.
+                                  Falta validar visualmente en dispositivos.
 RK-012  P1           PENDIENTE    Efectos de sonido originales y mezcla básica.
 RK-013  P1           PENDIENTE    Rifles, francotirador y explosivos de ficción.
 RK-014  P1           PENDIENTE    IA avanzada, navegación y recuperación.
@@ -1402,3 +1404,19 @@ REGISTRO - Arranque ligero y carga bajo demanda (31/12/2026)
   fondo/lobby (una medición serial en Godot 4.8, no benchmark de APK).
   Se añade prueba startup de 14 comprobaciones a CI. Mantener la vista
   de presentación alineada con futuros rediseños de la fachada.
+
+
+REGISTRO 2026-12-31 — RK-007 / RK-010 / RK-011
+- 7 especies x 2 LOD: hocicos, orejas, ojos, garras, pelaje y piel diferenciados.
+- Mapas normales compartidos solo en detalle completo; materiales orgánicos
+  y de ojos/piel diferenciados; mantiene mutantes y doradas reconocibles.
+- Evento hit(amount,source,point,impulse): escoba/cepo discretos, jaula y
+  placa sin manchas; armas de fuego y pulso con partículas y partes modulares
+  con física de mundo. Las piezas no bloquean jugador ni cuentan como bajas.
+- Caída articulada breve, raíz de recogida fija al soporte; manchas de textura
+  irregular. El diario conserva una sola baja y recompensa; recoger retira FX.
+- Configuración persistente sin sangre / reducido / completo. Presupuestos
+  independientes por calidad y proxies para cadáveres antiguos; sin límites
+  al diario. Explosivos convencionales aún no implementados (pulso ficticio).
+- Prueba automática tests/damage_fx.tscn en CI. Pendiente revisión gráfica
+  en hardware real, ragdoll integral y ajustes finos de apariencia.

@@ -99,7 +99,7 @@ func trigger(targets: Array[RKRat]) -> void:
 			play_sound("snap")
 			finish()
 			rat.hold(data.hold)
-			rat.hit(data.damage)
+			rat.hit(data.damage,kind,rat.global_position+Vector3.UP*.15,Vector3.UP)
 		"glue":
 			var rat := targets[0]
 			caught[rat.get_instance_id()] = true
@@ -116,7 +116,7 @@ func trigger(targets: Array[RKRat]) -> void:
 			close_door()
 			play_sound("cage")
 			finish()
-			rat.hit(rat.hp)
+			rat.hit(rat.hp,kind,rat.global_position,Vector3.ZERO)
 		"shock":
 			flash = 0.45
 			cooldown = data.cooldown
@@ -125,7 +125,7 @@ func trigger(targets: Array[RKRat]) -> void:
 				finish()
 			for rat in targets:
 				rat.hold(data.hold)
-				rat.hit(data.damage)
+				rat.hit(data.damage,kind,rat.global_position+Vector3.UP*.15,Vector3.UP)
 	state_changed.emit()
 
 func finish() -> void:

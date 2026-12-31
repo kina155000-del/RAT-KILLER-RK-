@@ -16,6 +16,7 @@ var traps: Array = ["snap"]
 var equipped_trap: String = "snap"
 var sensitivity: float = 1.0
 var quality: int = 1
+var violence: int = 2
 var touch: bool = false
 var last_settled_session: int = 0
 var active_session: int = 0
@@ -33,7 +34,7 @@ func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap","equipment":{},
-		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
+		"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
 func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUNTER) -> int:
@@ -51,7 +52,7 @@ func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
-		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
+		"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
 	coins=data.coins
@@ -67,6 +68,7 @@ func _apply(data: Dictionary) -> void:
 	equipped_trap=data.equipped_trap
 	sensitivity=data.sensitivity
 	quality=data.quality
+	violence=data.get("violence",2)
 	touch=data.touch
 	last_settled_session=data.last_settled_session
 	cargo_session=data.cargo_session
@@ -132,6 +134,7 @@ func _read_candidate(path: String) -> Dictionary:
 	if (sens is int or sens is float) and is_finite(float(sens)):
 		data.sensitivity=clampf(float(sens),0.3,2.5)
 	data.quality=_whole(raw.get("quality",data.quality),data.quality,0,2)
+	data.violence=_whole(raw.get("violence",2),2,0,2)
 	var tactile: Variant=raw.get("touch",data.touch)
 	data.touch=tactile if tactile is bool else data.touch
 	data.last_settled_session=_whole(raw.get("last_settled_session",0),0)

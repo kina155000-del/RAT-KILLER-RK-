@@ -406,9 +406,9 @@ func attack() -> void:
 				var hit_data := ray(start,start+aim)
 				if hit_data.get("collider") == obj:
 					if not stats.has("max_targets"):
-						obj.hit(stats.damage)
+						obj.hit(stats.damage,weapon_id,hit_data.position,aim.normalized())
 					else:
-						candidates.append({"target":obj,"distance":aim.length_squared(),"angle":aim.normalized().dot(forward)})
+						candidates.append({"target":obj,"distance":aim.length_squared(),"angle":aim.normalized().dot(forward),"point":hit_data.position,"direction":aim.normalized()})
 		var clustered: bool=stats.has("cluster_radius")
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary): return a.angle>b.angle if clustered and absf(a.angle-b.angle)>.005 else a.distance<b.distance)
 		var primary: Vector3=candidates[0].target.global_position if not candidates.is_empty() else Vector3.ZERO
@@ -418,7 +418,7 @@ func attack() -> void:
 			var obj: RKRat=candidate.target
 			if is_instance_valid(obj) and not obj.dead:
 				if clustered and obj.global_position.distance_to(primary)>float(stats.cluster_radius):continue
-				obj.hit(mini(obj.hp,int(stats.damage)))
+				obj.hit(mini(obj.hp,int(stats.damage)),weapon_id,candidate.point,candidate.direction)
 				hits+=1
 	elif stats.type == "pulse":
 		emit_virtual_pulse(start,forward)
@@ -432,7 +432,7 @@ func attack() -> void:
 				direction = (forward+camera.global_basis.x*rng.randf_range(-0.075,0.075)+camera.global_basis.y*rng.randf_range(-0.075,0.075)).normalized()
 			var hit_data := ray(start,start+direction*float(stats.range))
 			if hit_data.get("collider") is RKRat:
-				hit_data.collider.hit(stats.damage)
+				hit_data.collider.hit(stats.damage,weapon_id,hit_data.position,direction)
 	weapon_changed.emit()
 
 # A bounded, fictional energy pulse. No physical projectile or real explosive
@@ -461,7 +461,7 @@ func emit_virtual_pulse(start: Vector3, forward: Vector3) -> void:
 	for i in mini(targets.size(),int(stats.max_targets)):
 		var obj: RKRat=targets[i].target
 		if is_instance_valid(obj) and not obj.dead:
-			obj.hit(mini(obj.hp,int(stats.damage)))
+			obj.hit(mini(obj.hp,int(stats.damage)),weapon_id,obj.global_position+Vector3.UP*.23*float(obj.data.size),(obj.global_position-point).normalized())
 	show_virtual_pulse(point,radius)
 
 # Short original synthesized sci-fi SFX; no music, samples or external audio.

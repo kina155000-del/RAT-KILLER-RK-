@@ -24,6 +24,8 @@ var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
 var retained := false
+var last_impact:Dictionary={}
+var impact_fx:Node
 var basement_level:=false
 var refuge_path: Array[Vector3]=[]
 var refuge_point:=Vector3.ZERO
@@ -88,6 +90,7 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 func _physics_process(delta: float) -> void:
 	if dead or not is_instance_valid(player):
 		return
+	model.rotation.z=move_toward(model.rotation.z,0.0,delta*2.5)
 	recalc -= delta
 	bite_timer -= delta
 	lure_time = maxf(0.0, lure_time - delta)
@@ -298,9 +301,12 @@ func lure(point: Vector3, seconds: float) -> void:
 	lure_point = point
 	lure_time = seconds
 
-func hit(amount: int) -> void:
+func hit(amount: int, source:String="generic", point:Vector3=Vector3.INF, impulse:Vector3=Vector3.ZERO) -> void:
 	if dead:
 		return
+	var center:=global_position+Vector3.UP*.23*float(data.size)
+	last_impact={"source":source,"point":point if point.is_finite() else center,
+		"direction":impulse.normalized() if impulse.is_finite() and impulse.length_squared()>.0001 else -global_basis.z}
 	hp -= amount
 	if hiding or not refuge_path.is_empty():leave_refuge(.12)
 	if escape!=null:escape.alert_from_hit()
@@ -317,4 +323,6 @@ func hit(amount: int) -> void:
 			hide()
 			queue_free()
 	else:
+		model.rotation.z=clampf(global_basis.x.dot(last_impact.direction)*.32,-.32,.32)
+		if is_instance_valid(impact_fx):impact_fx.live_impact(self,last_impact)
 		recalc = 0.0
