@@ -8,6 +8,10 @@ var stage: RKHouse
 var lobby_avatar: Node3D
 var lobby_camera: Camera3D
 var player: RKPlayer
+var trap_kit: RKTrapKit
+var hud_trap: Label
+var trap_control: Button
+var trap_next_control: Button
 var layer: CanvasLayer
 var screen: Control
 var ui_theme: Theme
@@ -134,6 +138,8 @@ func reset_touch_controls() -> void:
 	attack_control = null
 	reload_control = null
 	pause_control = null
+	trap_control = null
+	trap_next_control = null
 	if is_instance_valid(player):
 		player.clear_touch()
 
@@ -337,16 +343,33 @@ func show_armory() -> void:
 		var price := RKRules.upgrade_price(id,level)
 		var upgrade := button(row,"MÁXIMO" if level>=RKRules.MAX_WEAPON_LEVEL else "MEJORAR · %d" % price,func(): Profile.upgrade_weapon(id,level); show_armory(),true)
 		upgrade.disabled = level>=RKRules.MAX_WEAPON_LEVEL or Profile.coins<price
+	label(list,"TRAMPAS · la elegida es la primera que colocas",18,MUTED)
+	for id in Profile.traps:
+		var t: Dictionary = RKRules.TRAPS[id]
+		var row := item_row(list,t.name,"%d por misión · %s" % [t.charges,t.description],trap_icon(id))
+		var equip := button(row,"EQUIPADA" if Profile.equipped_trap==id else "EQUIPAR",func(): Profile.equip_trap(id); show_armory())
+		equip.disabled = Profile.equipped_trap==id
 	button(list,"ABRIR TIENDA",show_shop)
 	focus_menu(list)
 
-func item_row(parent: Node,title_text: String,description: String) -> HBoxContainer:
+func trap_icon(id: String) -> Texture2D:
+	return load("res://assets/traps/icon_%s.png" % id) as Texture2D
+
+func item_row(parent: Node,title_text: String,description: String,icon: Texture2D=null) -> HBoxContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel",style(Color(0.09,0.14,0.15),Color(0.22,0.32,0.33),1,6))
 	parent.add_child(p)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",8)
 	p.add_child(row)
+	if icon != null:
+		var picture := TextureRect.new()
+		picture.texture = icon
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(104,104)
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(picture)
 	var holder := vbox(row,3)
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(holder,title_text,22,GOLD)
@@ -400,9 +423,9 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interruptores · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interruptores · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga e interruptor cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interruptores · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interruptores · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interruptor cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
 
@@ -429,6 +452,13 @@ func start_match() -> void:
 	player.defeated.connect(func(): finish_match(false,"El exterminador ha caído"))
 	player.health_changed.connect(update_hud)
 	player.weapon_changed.connect(update_hud)
+	trap_kit = RKTrapKit.new()
+	world.add_child(trap_kit)
+	trap_kit.setup(stage,player,Profile.traps,Profile.equipped_trap)
+	trap_kit.changed.connect(update_hud)
+	trap_kit.notice.connect(func(text: String): status_line=text; status_time=2.0; update_hud())
+	player.trap_requested.connect(trap_kit.place)
+	player.trap_cycle_requested.connect(trap_kit.cycle)
 	settled=false
 	kills=0
 	earned=0.0
@@ -501,8 +531,9 @@ func build_hud() -> void:
 	hud_health.custom_minimum_size.y=16
 	hud_health.show_percentage=false
 	bottom.add_child(hud_health)
-	var right_bottom := panel(r,Vector4(1,1,1,1),Vector4(-255,-115,-18,-18),true)
+	var right_bottom := panel(r,Vector4(1,1,1,1),Vector4(-285,-140,-18,-18),true)
 	hud_weapon=label(right_bottom,"",16)
+	hud_trap=label(right_bottom,"",15,GOLD)
 	var aim_center := CenterContainer.new()
 	aim_center.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	r.add_child(aim_center)
@@ -529,7 +560,7 @@ func build_hud() -> void:
 		attack_button.offset_left=-150
 		attack_button.offset_right=-20
 		attack_button.offset_top=-250
-		attack_button.offset_bottom=-140
+		attack_button.offset_bottom=-150
 		attack_button.focus_mode=Control.FOCUS_NONE
 		attack_control = attack_button
 		attack_button.button_down.connect(func():
@@ -547,6 +578,23 @@ func build_hud() -> void:
 		reload_button.offset_bottom=-150
 		reload_button.focus_mode=Control.FOCUS_NONE
 		reload_control = reload_button
+		# Trap buttons sit above the reload button, clear of the look area centre.
+		var trap_button := button(r,"TRAMPA",func(): trap_kit.place())
+		var next_button := button(r,"CAMBIAR",func(): trap_kit.cycle())
+		var slot := 0
+		for b in [trap_button,next_button]:
+			b.anchor_left=1
+			b.anchor_top=1
+			b.anchor_right=1
+			b.anchor_bottom=1
+			b.offset_left=-290 if slot==0 else -150
+			b.offset_right=-156 if slot==0 else -20
+			b.offset_top=-315
+			b.offset_bottom=-260
+			b.focus_mode=Control.FOCUS_NONE
+			slot+=1
+		trap_control = trap_button
+		trap_next_control = next_button
 		var pause_button := button(r,"PAUSA",pause_match)
 		pause_button.position=Vector2(24,142)
 		pause_button.focus_mode=Control.FOCUS_NONE
@@ -571,6 +619,8 @@ func update_hud() -> void:
 	hud_notice.text=status_line if status_time>0 else ""
 	var ammo_text := "CUERPO A CUERPO" if player.stats.mag==0 else ("RECARGANDO" if player.reloading>0 else "%d / %d" % [player.ammo,player.stats.mag])
 	hud_weapon.text="%s  ·  Nv.%d\n%s" % [player.stats.name,Profile.weapons[player.weapon_id],ammo_text]
+	if is_instance_valid(trap_kit) and is_instance_valid(hud_trap):
+		hud_trap.text=trap_kit.summary()
 
 func pause_match() -> void:
 	if state!="playing":
@@ -668,6 +718,12 @@ func _input(event: InputEvent) -> void:
 			elif is_instance_valid(reload_control) and reload_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = true
 				player.reload_weapon()
+			elif is_instance_valid(trap_control) and trap_control.get_global_rect().has_point(event.position):
+				button_touches[event.index] = true
+				trap_kit.place()
+			elif is_instance_valid(trap_next_control) and trap_next_control.get_global_rect().has_point(event.position):
+				button_touches[event.index] = true
+				trap_kit.cycle()
 			elif is_instance_valid(pause_control) and pause_control.get_global_rect().has_point(event.position):
 				pause_match()
 			elif is_instance_valid(stage) and stage.accepts_light_touch(event.position):

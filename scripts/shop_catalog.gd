@@ -57,6 +57,8 @@ func open(owner: Node, previous_id: String = "") -> void:
 		entries.append({"id":id,"kind":"weapon"})
 	for id in RKRules.SUIT_ORDER:
 		entries.append({"id":id,"kind":"suit"})
+	for id in RKRules.TRAP_ORDER:
+		entries.append({"id":id,"kind":"trap"})
 	for i in entries.size():
 		if entries[i].id==previous_id:
 			selected_index=i
@@ -135,6 +137,8 @@ func _build() -> void:
 	for i in entries.size():
 		if i==0 or i==RKRules.WEAPON_ORDER.size():
 			text(list,"01   ARMAS" if i==0 else "02   TRAJES",13,GOLD)
+		elif i==RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size():
+			text(list,"03   TRAMPAS",13,GOLD)
 		var item:=entries[i]
 		var b:=btn(list,"",func(): _select(i))
 		b.name="Catalog_"+item.id
@@ -260,12 +264,18 @@ func _build_world() -> void:
 	camera.current=true
 
 func _entry_data(item: Dictionary) -> Dictionary:
+	if item.kind=="trap":
+		return RKRules.TRAPS[item.id]
 	return RKRules.WEAPONS[item.id] if item.kind=="weapon" else RKRules.SUITS[item.id]
 
 func _owned(item: Dictionary) -> bool:
+	if item.kind=="trap":
+		return item.id in Profile.traps
 	return Profile.weapons.has(item.id) if item.kind=="weapon" else item.id in Profile.suits
 
 func _equipped(item: Dictionary) -> bool:
+	if item.kind=="trap":
+		return Profile.equipped_trap==item.id
 	return (Profile.equipped_weapon if item.kind=="weapon" else Profile.equipped_suit)==item.id
 
 func _select(index: int) -> void:
@@ -274,7 +284,8 @@ func _select(index: int) -> void:
 	var changed:=index!=selected_index or not is_instance_valid(display_model)
 	selected_index=index
 	if changed:
-		orbit_yaw=0.0;orbit_pitch=0.16
+		# Flat traps need a higher starting view than weapons and suits.
+		orbit_yaw=0.0;orbit_pitch=0.50 if entries[index].kind=="trap" else 0.16
 		_show_model(entries[index])
 		notice.text=""
 	_refresh()
@@ -290,6 +301,16 @@ func _show_model(item: Dictionary) -> void:
 	if item.kind=="weapon":
 		product=RKVisuals.weapon(display_model,item.id)
 		product.rotation.y=PI/2
+	elif item.kind=="trap":
+		var trap_scene:=RKVisuals.character_scene("res://assets/traps/trap_%s.glb" % item.id)
+		if trap_scene==null:
+			return
+		product=trap_scene.instantiate() as Node3D
+		display_model.add_child(product)
+		product.rotation.y=PI*0.8
+		var arcs:=product.find_child("Arcs",true,false) as Node3D
+		if arcs!=null:
+			arcs.free()
 	else:
 		var packed:=RKVisuals.character_scene("res://assets/characters/exterminator.glb")
 		if packed==null:
@@ -334,7 +355,7 @@ func _refresh() -> void:
 	var item:=entries[selected_index];var item_data:=_entry_data(item)
 	var owned:=_owned(item);var equipped:=_equipped(item)
 	balance.text="%s MONEDAS" % RKRules.money(Profile.coins)
-	code.text=("%02d / " % (selected_index+1))+("ARMA RK" if item.kind=="weapon" else "VESTUARIO RK")
+	code.text=("%02d / " % (selected_index+1))+("ARMA RK" if item.kind=="weapon" else ("TRAMPA RK" if item.kind=="trap" else "VESTUARIO RK"))
 	title.text=item_data.name
 	ownership.text="EQUIPADO" if equipped else ("EN INVENTARIO" if owned else "DISPONIBLE")
 	if item.kind=="weapon":
@@ -344,6 +365,9 @@ func _refresh() -> void:
 		# Display only abstract in-game statistics, not real firearm specifications.
 		description.text="Equipo ficticio de exterminio. "+("Ataque de proximidad." if w.type=="melee" else ("Ataque de dispersión." if w.type=="spread" else "Ataque a distancia."))
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
+	elif item.kind=="trap":
+		description.text=item_data.description
+		stats.text="CARGAS POR MISIÓN    %d\nMÁXIMO COLOCADAS    %d" % [item_data.charges,RKRules.MAX_ACTIVE_TRAPS]
 	else:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
@@ -386,7 +410,9 @@ func _buy_or_equip() -> void:
 	selection_locked=true
 	var item:=entries[selected_index]
 	var result:=false
-	if item.kind=="weapon":
+	if item.kind=="trap":
+		result=Profile.equip_trap(item.id) if _owned(item) else Profile.buy_trap(item.id)
+	elif item.kind=="weapon":
 		result=Profile.equip_weapon(item.id) if _owned(item) else Profile.buy_weapon(item.id)
 	else:
 		result=Profile.equip_suit(item.id) if _owned(item) else Profile.buy_suit(item.id)

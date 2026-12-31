@@ -4,6 +4,8 @@ extends CharacterBody3D
 signal health_changed
 signal defeated
 signal weapon_changed
+signal trap_requested
+signal trap_cycle_requested
 
 var camera: Camera3D
 var pivot: Node3D
@@ -64,14 +66,18 @@ static func bind_inputs() -> void:
 		e.axis_value = pair[2]
 		add_binding(pair[0],e)
 		InputMap.action_set_deadzone(pair[0],pair[3])
-	for pair in [["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
+	for pair in [["rk_trap",KEY_G],["rk_trap_next",KEY_Q]]:
+		var e := InputEventKey.new()
+		e.physical_keycode = pair[1]
+		add_binding(pair[0],e)
+	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
 		add_binding(pair[0],e)
 
 func block_held_inputs() -> void:
 	blocked_actions.clear()
-	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
+	for action in ["rk_forward","rk_back","rk_left","rk_right","rk_reload","rk_sprint","rk_trap","rk_trap_next","rk_pad_left","rk_pad_right","rk_pad_up","rk_pad_down","rk_aim_left","rk_aim_right","rk_aim_up","rk_aim_down"] + ATTACK_ACTIONS:
 		if Input.is_action_pressed(action):
 			blocked_actions[action] = true
 
@@ -213,6 +219,10 @@ func _physics_process(delta: float) -> void:
 			weapon_changed.emit()
 	elif action_ready("rk_reload") and Input.is_action_just_pressed("rk_reload"):
 		reload_weapon()
+	if action_ready("rk_trap") and Input.is_action_just_pressed("rk_trap"):
+		trap_requested.emit()
+	if action_ready("rk_trap_next") and Input.is_action_just_pressed("rk_trap_next"):
+		trap_cycle_requested.emit()
 	var fire_held := touch_enabled and touch_fire
 	if not fire_input_armed:
 		# An OS/input-buffer pair may have arrived after the screen changed.

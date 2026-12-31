@@ -49,6 +49,17 @@ El proyecto no requiere paquetes externos, modelos descargados, conexión a Inte
 
 Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(nivel actual - 1))`. La primera cuesta 50 para la escoba, 100 para la pistola y 350 para la escopeta. Cada aumento de nivel cuesta aproximadamente un 65 % más que el anterior; máximo nivel 10, sin cambios a las estadísticas de combate. Los precios solamente afectan compras/mejoras futuras: saldo, niveles y equipos ya adquiridos se conservan. Las recompensas anteriores se han actualizado según el nuevo balance, sin cambiar el bono exclusivo de la dorada. Los saldos admiten medias monedas en el esquema 3 (migra perfiles anteriores). Balance provisional sujeto a pruebas de partidas reales.
 
+## Trampas (RK-009)
+
+| Trampa | Precio | Por misión | Efecto |
+| --- | ---: | ---: | --- |
+| Cepo de resorte | gratis | 5 | Elimina ratas pequeñas; hiere y frena a las grandes |
+| Bandeja de pegamento | 90 | 3 | Inmoviliza hasta 3 ratas |
+| Jaula de captura | 260 | 2 | Retira una rata (no la tanque) |
+| Placa eléctrica | 520 | 1 | 6 descargas en área |
+
+Se compran una vez y las cargas vuelven en cada misión. Máximo 3 colocadas; el cebo atrae ratas cercanas. Las bajas pagan la recompensa base, sin multiplicadores propios. Precios y valores son provisionales. Modelos originales: `tools/art/build_rk_traps.py`.
+
 ## La casa — balance de v0.1
 
 | Dificultad | Población inicial | Probabilidad de variante mutante tras la tirada dorada |
@@ -73,6 +84,8 @@ Las mejoras cuestan ahora `redondear((50 + 0,20 × precio del arma) × 1,65^(niv
 | Atacar | Clic izquierdo / F | RT / RB | Atacar |
 | Recargar | R | X | Recargar |
 | Correr | Shift | LT | — |
+| Colocar trampa | G | LB | Trampa |
+| Cambiar trampa | Q | Back/Select | Cambiar |
 | Pausa | Esc | Start/B | Pausa |
 | Interactuar con puerta o interruptor cercano | E | Y | Botón contextual |
 
@@ -102,6 +115,7 @@ godot --version # debe indicar 4.4.1.stable
 godot --headless --editor --path . --import --quit
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/smoke.tscn
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/atmosphere.tscn
+RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/traps.tscn
 ```
 
 No ejecutar la escena de pruebas sobre un perfil real: crea compras y monedas de prueba.

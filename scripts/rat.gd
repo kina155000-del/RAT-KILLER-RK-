@@ -18,6 +18,9 @@ var head: Node3D
 var direction := Vector3.FORWARD
 var recalc := 0.0
 var bite_timer := 0.0
+var held_time := 0.0
+var lure_time := 0.0
+var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
 var rng := RandomNumberGenerator.new()
@@ -66,6 +69,16 @@ func _physics_process(delta: float) -> void:
 		return
 	recalc -= delta
 	bite_timer -= delta
+	lure_time = maxf(0.0, lure_time - delta)
+	if held_time > 0.0:
+		# Stuck or stunned: cannot move or bite, only struggles.
+		held_time -= delta
+		velocity = Vector3.ZERO
+		phase += delta * 18.0
+		model.rotation.z = sin(phase) * 0.07
+		if held_time <= 0.0:
+			model.rotation.z = 0.0
+		return
 	var toward := player.global_position - global_position
 	toward.y = 0
 	var distance := toward.length()
@@ -75,6 +88,12 @@ func _physics_process(delta: float) -> void:
 		if distance < 8.0 and distance > 0.01:
 			desired = toward.normalized() if data.damage>0 else -toward.normalized()
 			desired = desired.rotated(Vector3.UP,rng.randf_range(-0.35,0.35))
+		# Bait attracts rats unless the exterminator is close enough to matter.
+		if lure_time > 0.0 and distance > 3.0:
+			var to_bait := lure_point - global_position
+			to_bait.y = 0
+			if to_bait.length() > 0.05:
+				desired = to_bait.normalized()
 		var viable := false
 		for offset in [0.0,0.7,-0.7,1.5,-1.5,2.3,-2.3,PI]:
 			var candidate := desired.rotated(Vector3.UP,offset)
@@ -109,6 +128,14 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(head):
 		head.rotation.x = sin(phase*2.0)*0.035*amplitude
 	model.position.y = absf(sin(phase))*0.018*amplitude
+
+func hold(seconds: float) -> void:
+	if not dead:
+		held_time = maxf(held_time, seconds)
+
+func lure(point: Vector3, seconds: float) -> void:
+	lure_point = point
+	lure_time = seconds
 
 func hit(amount: int) -> void:
 	if dead:

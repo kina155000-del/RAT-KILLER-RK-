@@ -1,7 +1,7 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
@@ -11,6 +11,8 @@ var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
 var equipped_weapon: String = "broom"
 var equipped_suit: String = "basic"
+var traps: Array = ["snap"]
+var equipped_trap: String = "snap"
 var sensitivity: float = 1.0
 var quality: int = 1
 var touch: bool = false
@@ -26,6 +28,7 @@ func _ready() -> void:
 func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
+		"traps":["snap"],"equipped_trap":"snap",
 		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0}
 
@@ -43,6 +46,7 @@ func _half(value: float) -> float:
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
+		"traps":traps.duplicate(),"equipped_trap":equipped_trap,
 		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session}
 
 func _apply(data: Dictionary) -> void:
@@ -54,6 +58,8 @@ func _apply(data: Dictionary) -> void:
 	suits=data.suits.duplicate(true)
 	equipped_weapon=data.equipped_weapon
 	equipped_suit=data.equipped_suit
+	traps=data.traps.duplicate()
+	equipped_trap=data.equipped_trap
 	sensitivity=data.sensitivity
 	quality=data.quality
 	touch=data.touch
@@ -100,6 +106,11 @@ func _read_candidate(path: String) -> Dictionary:
 		for id in RKRules.SUIT_ORDER:
 			if id in loaded_suits and id not in data.suits:
 				data.suits.append(id)
+	var loaded_traps: Variant=raw.get("traps",[])
+	if loaded_traps is Array:
+		data.traps=RKRules.TRAP_ORDER.filter(func(id): return id=="snap" or id in loaded_traps)
+	var trap: Variant=raw.get("equipped_trap","snap")
+	data.equipped_trap=trap if trap is String and trap in data.traps else "snap"
 	var weapon: Variant=raw.get("equipped_weapon","broom")
 	var suit: Variant=raw.get("equipped_suit","basic")
 	data.equipped_weapon=weapon if weapon is String and data.weapons.has(weapon) else "broom"
@@ -247,7 +258,7 @@ func buy_suit(id: String) -> bool:
 		return false
 	var before:=_snapshot()
 	coins -= cost
-	suits.append(id)
+	suits=RKRules.SUIT_ORDER.filter(func(s): return s==id or s in suits)
 	equipped_suit = id
 	return _commit(before)
 
@@ -263,6 +274,25 @@ func equip_suit(id: String) -> bool:
 		return false
 	var before:=_snapshot()
 	equipped_suit=id
+	return _commit(before)
+
+func buy_trap(id: String) -> bool:
+	if not RKRules.TRAPS.has(id) or id in traps:
+		return false
+	var cost: int = RKRules.TRAPS[id].price
+	if coins < cost:
+		return false
+	var before:=_snapshot()
+	coins -= cost
+	traps=RKRules.TRAP_ORDER.filter(func(t): return t==id or t in traps)
+	equipped_trap = id
+	return _commit(before)
+
+func equip_trap(id: String) -> bool:
+	if id not in traps or not RKRules.TRAPS.has(id):
+		return false
+	var before:=_snapshot()
+	equipped_trap=id
 	return _commit(before)
 
 func begin_mission() -> int:
