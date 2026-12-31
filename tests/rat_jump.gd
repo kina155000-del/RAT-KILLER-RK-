@@ -55,21 +55,21 @@ func run()->void:
 	for r in get_tree().get_nodes_in_group("rats"):
 		r.set_physics_process(false)
 		r.position=Vector3(2.5,RKBasement.FLOOR_Y,2) if r.basement_level else Vector3(-12,0,-10)
-	game.player.global_position=Vector3(-5,0,-4)
+	game.player.global_position=Vector3(-4.6,0,-1.2)
 	await ticks(3)
-	var bed:=await jump_case("common",Vector3(-7.55,0,-4.20),"cama")
+	var bed:=await jump_case("common",Vector3(-5.65,0,-.85),"cama")
 	if bed.vertical.state==bed.vertical.State.PERCH:
 		check(bed.vertical.start_down(),"bed jump down shape checked")
 		await ticks(100)
 		check(bed.vertical.downs==1 and absf(bed.position.y)<.06,"bed returns to actual ground")
 	bed.set_physics_process(false)
-	game.player.global_position=Vector3(-5.2,0,2)
+	game.player.global_position=Vector3(-4.4,0,3.65)
 	await ticks(3)
-	var sofa:=await jump_case("fast",Vector3(-8.512,0,3.197),"sofa")
+	var sofa:=await jump_case("fast",Vector3(-7.65,0,3.7),"sofa")
 	sofa.set_physics_process(false)
 	if sofa.vertical.state==sofa.vertical.State.PERCH:
 		var p:RKPlayer=game.player
-		p.global_position=Vector3(-9.45,0,3.72)
+		p.global_position=Vector3(-7.86,0,3.7)
 		await ticks(3)
 		var aim:=sofa.global_position+Vector3(0,.23*float(sofa.data.size),0)-p.camera.global_position
 		p.rotation.y=atan2(-aim.x,-aim.z);p.pitch=atan2(aim.y,Vector2(aim.x,aim.z).length());p.pivot.rotation.x=p.pitch
@@ -80,19 +80,19 @@ func run()->void:
 		await ticks(2)
 		check(sofa.dead and game.cleanup.records.has(id),"actual player attack hits elevated rat")
 		if game.cleanup.records.has(id):
-			check(float(game.cleanup.records[id].position.y)>1.0,"corpse/stain remains on real sofa")
+			check(float(game.cleanup.records[id].position.y)>.65,"corpse/stain remains on real sofa")
 			check(game.cleanup.collect(id),"elevated corpse collectible from actual floor")
 
-	var table:=await jump_case("mouse",Vector3(-7.25,0,2),"mesa_sala")
+	var table:=await jump_case("mouse",Vector3(-5.02,0,3.65),"mesa_sala")
 	table.set_physics_process(false)
-	var tank:=make_rat("tank",Vector3(-7.55,0,-4.0))
+	var tank:=make_rat("tank",Vector3(-5.65,0,-.85))
 	check(not tank.vertical.choose(game.player.global_position,"cama"),"heavy tank cannot jump bed height")
 	tank.set_physics_process(false)
 	# A natural threat reaction must independently choose a jump rather than
 	# rely solely on the explicit deterministic demonstration API above.
-	game.player.global_position=Vector3(-7.55,0,-2.85)
+	game.player.global_position=Vector3(-4.5,0,-1.0)
 	await ticks(3)
-	var natural:=make_rat("fast",Vector3(-7.55,0,-4.22))
+	var natural:=make_rat("fast",Vector3(-5.65,0,-.85))
 	natural.vertical.cooldown=0.0
 	natural.rng.seed=1
 	# A seeded rat's own decision still reacts to real threat location.

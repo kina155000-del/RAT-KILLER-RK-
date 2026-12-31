@@ -56,7 +56,7 @@ func run() -> void:
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await physics_ticks()
-	check(game.stage.room_lights.size()==7 and game.stage.light_prompt==null,"lobby seven circuits without gameplay prompt")
+	check(game.stage.room_lights.size()==9 and game.stage.light_prompt==null,"lobby seven circuits without gameplay prompt")
 	check(game.stage.environment_node.environment.fog_enabled and game.stage.environment_node.environment.fog_density>0.025,"lobby twilight distance fog")
 	check(game.stage.find_child("DecoracionEstatica",false,false)!=null,"street and furniture static batches")
 	game.mode=0
@@ -67,7 +67,7 @@ func run() -> void:
 	var player: RKPlayer=game.player
 	for rat in get_tree().get_nodes_in_group("rats"):
 		rat.set_physics_process(false)
-	check(stage.blocked.size()>33 and stage.rat_passages.size()==4 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-7.5,0,4.6)) and not stage.clear_at(Vector3(0,0,14)),"expanded house footprints with four physical passages; rat nav curb boundary preserved")
+	check(stage.blocked.size()>33 and stage.rat_passages.size()==4 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-9.03,0,3.7)) and not stage.clear_at(Vector3(0,0,14)),"expanded house footprints with four physical passages; rat nav curb boundary preserved")
 	var all_on:=true
 	for id in stage.room_lights:
 		all_on=all_on and stage.room_lights[id].on and stage.room_lights[id].lights[0].visible

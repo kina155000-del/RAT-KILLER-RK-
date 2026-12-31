@@ -2,7 +2,7 @@ name: House Tour RK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, preview-house-rebuild]
     paths:
       - '.github/workflows/house-tour.yml'
       - 'tests/house_tour.gd'
@@ -37,6 +37,19 @@ jobs:
           touch captures/.gdignore
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Verificar geometría y recorrido funcional
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in house_realism house_remaster house_art lights_audit rat_jump basement rat_escape; do
+            label="$test"
+            if [ "$test" = house_remaster ]; then label=house; fi
+            if [ "$test" = house_art ]; then label=art; fi
+            qa="$(mktemp -d)/rk_${label}_qa"
+            mkdir -p "$qa"
+            XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
+          done
       - name: Grabar recorrido completo del mapa
         shell: bash
         run: |

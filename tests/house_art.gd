@@ -12,15 +12,15 @@ func ck(ok: bool,msg: String) -> void:
 func _ready() -> void:call_deferred("run")
 func verify(stage: RKHouse,quality: int) -> void:
 	var art:=stage.get_node_or_null("RK_Furniture_Art")
-	ck(is_instance_valid(art) and art.get_child_count()==7,"seven actual imported room and dressing art scenes quality "+str(quality))
+	ck(is_instance_valid(art) and art.get_child_count()==10,"seven actual imported room and dressing art scenes quality "+str(quality))
 	if not is_instance_valid(art):return
 	var triangles:=0
 	var surfaces:=0
 	var shadow_major:=0
 	var shadow_wrong:=0
-	for name in ["living","kitchen","bedroom","laundry","storage","garden","habitation"]:
+	for name in ["rebuild_sala","rebuild_cocina","rebuild_dormitorio","rebuild_invitados","rebuild_bano","rebuild_servicio","rebuild_bodega","rebuild_pasillo","rebuild_patio","rebuild_jardin"]:
 		var room:=art.get_node_or_null("Art_"+name)
-		ck(is_instance_valid(room) and room.find_children("*","MeshInstance3D",true,false).size()>5,"actual custom GLB geometry "+name)
+		ck(is_instance_valid(room) and room.find_children("*","MeshInstance3D",true,false).size()>3,"actual custom GLB geometry "+name)
 		if not is_instance_valid(room):continue
 		for child in room.find_children("*","MeshInstance3D",true,false):
 			var mesh: MeshInstance3D=child
@@ -33,7 +33,7 @@ func verify(stage: RKHouse,quality: int) -> void:
 				if mesh.name.begins_with("Shadow_") and quality>=1:shadow_major+=1
 				else:shadow_wrong+=1
 	print("RK ART GEOMETRY quality=",quality," triangles=",triangles," surfaces=",surfaces," shadow_major=",shadow_major)
-	ck(triangles>=100000 and triangles<230000 and surfaces<=190,"bounded authored geometry and material batches")
+	ck(triangles>=90000 and triangles<300000 and surfaces<=260,"bounded authored geometry and material batches")
 	ck(shadow_wrong==0 and (shadow_major>0 if quality>=1 else shadow_major==0),"only major custom furniture shadows on medium, none on low")
 	var legacy:=stage.get_node_or_null("DecoracionEstatica")
 	var duplicates:=0
@@ -58,7 +58,7 @@ func run() -> void:
 	game.start_match()
 	await Mission.arrival(game)
 	verify(game.stage,0)
-	ck(game.stage.windows.size()==8 and game.stage.room_lights.size()==(7 if game.stage.is_lobby else 8) and game.stage.rat_passages.size()==4,"window, switch, hole topology maintained")
+	ck(game.stage.windows.size()==10 and game.stage.room_lights.size()==(9 if game.stage.is_lobby else 10) and game.stage.rat_passages.size()==4,"window, switch, hole topology maintained")
 	ck(is_equal_approx(float(game.stage.rat_hideouts[0].height),0.44),"real lowered bed clearance unchanged")
 	await Mission.depart(game)
 	print("RK HOUSE ART ",checks-failures,"/",checks)

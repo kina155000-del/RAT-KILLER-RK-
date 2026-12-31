@@ -75,7 +75,7 @@ func run()->void:
 	await Mission.arrival(game)
 	var stage:RKHouse=game.stage
 	for rat in get_tree().get_nodes_in_group("rats"):rat.set_physics_process(false)
-	check(stage.switches.size()==8 and stage.room_lights.size()==8,"eight distinct physical circuits")
+	check(stage.switches.size()==10 and stage.room_lights.size()==10,"eight distinct physical circuits")
 	var entry_sconce:SpotLight3D=stage.get_node_or_null("Luz_escalera_bodega") as SpotLight3D
 	var lower_sconce:SpotLight3D=stage.get_node_or_null("Luz_escalera_sotano") as SpotLight3D
 	check(is_instance_valid(entry_sconce) and is_instance_valid(lower_sconce) and stage.room_lights.bodega.lights.has(entry_sconce) and stage.room_lights.sotano.lights.has(lower_sconce) and entry_sconce.light_cull_mask==1 and lower_sconce.light_cull_mask==2,"stair sconces are physically present and wired separately to entry and cellar circuits")
@@ -86,7 +86,7 @@ func run()->void:
 			reasonable=reasonable and lamp.light_energy>0.0
 			if lamp.shadow_enabled:shadow_count+=1
 	check(reasonable and shadow_count<=1 and stage.room_lights.sala.lights[0].light_color!=stage.room_lights.cocina.lights[0].light_color,"medium caps local shadows to one light with distinct room temperatures")
-	for id in ["sala","cocina","dormitorio","servicio","bano","bodega","porche","sotano"]:
+	for id in ["sala","cocina","dormitorio","invitados","servicio","bano","bodega","pasillo","porche","sotano"]:
 		var sw:Dictionary=stage.switches[id]
 		check(is_instance_valid(sw.plate) and is_instance_valid(sw.rocker) and is_instance_valid(sw.dot) and sw.unit.name=="Interruptor_"+id,"recognizable actual faceplate, moving rocker, visible pilot "+id)
 		var q:=PhysicsRayQueryParameters3D.create(sw.pos+sw.normal*.14,sw.pos-sw.normal*.12,1)
@@ -112,7 +112,7 @@ func run()->void:
 	game.player.touch_enabled=true
 	game.build_hud()
 	await tick()
-	for id in ["sala","cocina","dormitorio","servicio","bano","bodega","porche","sotano"]:
+	for id in ["sala","cocina","dormitorio","invitados","servicio","bano","bodega","pasillo","porche","sotano"]:
 		var accessible:=await safe_approach(id)
 		check(accessible,"touch device can aim at "+id)
 		if not accessible:continue

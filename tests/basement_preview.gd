@@ -45,8 +45,8 @@ func run()->void:
 	var p:RKPlayer=game.player
 	var stage:RKHouse=game.stage
 	# Set opening shot before the clip start. From here, no position changes.
-	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,-4.70)
-	await turn(0,-.20,1)
+	p.global_position=Vector3(0,.10,RKBasement.STAIR_Z)
+	await turn(-PI/2,-.20,1)
 	await frames(8)
 	print("BASEMENT_CLIP_START process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())
 	var lower:=0
@@ -54,8 +54,8 @@ func run()->void:
 		if r.basement_level:lower+=1
 	check(lower==22 and game.active_rats==40,"real lower population 22/40")
 	await frames(25)
-	await walk(0,37,-.08)
-	check(p.global_position.z<-6.6 and p.global_position.y>-.2,"walks from laundry through rear storage door")
+	await walk(-PI/2,68,-.08)
+	check(p.global_position.x>3.0 and p.global_position.y>-.2,"walks from independent hall into rear stair vestibule")
 	await walk(-PI/2,97,-.36)
 	check(p.global_position.y<-3.0 and p.global_position.y>-3.5,"walk down actual ramp")
 	await frames(16)
@@ -63,12 +63,13 @@ func run()->void:
 	await walk(PI,116,-.05)
 	await turn(PI/2,-.12,35)
 	await frames(35)
+	await walk(0,25,-.10)
 	await walk(PI/2,29,-.14)
 	await turn(PI/2,-.10,25)
 	await frames(45)
 	check(p.global_position.y<-3.0 and p.global_position.x<8.4,"walks into cluttered lower aisle")
 	await walk(-PI/2,29,-.08)
-	await walk(0,65,-.05)
+	await walk(0,40,-.05)
 	await walk(PI/2,13,-.06)
 	var sw:Dictionary=stage.switches.sotano
 	await look_at(sw.pos+sw.normal*.08,20)

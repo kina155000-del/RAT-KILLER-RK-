@@ -119,13 +119,13 @@ func build(quality:int)->void:
 	# Three banks of shelving, packed slatted crates, an old water boiler,
 	# pipework, workbench and jars/bins. Matching collision below furniture.
 	shelf(Vector3(1.25,FLOOR_Y,-7.15),2.60)
-	shelf(Vector3(1.25,FLOOR_Y,1.1),2.60)
-	shelf(Vector3(8.95,FLOOR_Y,3.75),2.60)
-	for p in [Vector3(3.5,FLOOR_Y,-7.70),Vector3(5.0,FLOOR_Y,-7.70),Vector3(7.30,FLOOR_Y,-2.60),Vector3(2.0,FLOOR_Y,4.35),Vector3(6.8,FLOOR_Y,4.45)]:
+	shelf(Vector3(1.25,FLOOR_Y,1.25),2.60)
+	shelf(Vector3(9.35,FLOOR_Y,3.75),2.60)
+	for p in [Vector3(3.65,FLOOR_Y,-7.82),Vector3(4.80,FLOOR_Y,-7.82),Vector3(7.30,FLOOR_Y,-3.10),Vector3(2.35,FLOOR_Y,4.70),Vector3(6.8,FLOOR_Y,4.66)]:
 		crate(p,Vector3(.78,.66,.75))
 		crate(p+Vector3(.10,.66,-.02),Vector3(.62,.46,.64),false)
 	# Boiler with curved tank, pipe connections, valve and dial inset.
-	var b:=Vector3(8.20,FLOOR_Y,-2.90)
+	var b:=Vector3(7.85,FLOOR_Y,-.52)
 	art.piece(b+Vector3(0,.90,0),Vector3(.95,1.72,.95),Color(.46,.53,.53),"cylinder")
 	art.piece(b+Vector3(0,1.76,0),Vector3(.95,.20,.95),Color(.34,.41,.41),"sphere")
 	art.piece(b+Vector3(0,.12,0),Vector3(1.02,.22,1.02),DARK,"cylinder")
@@ -137,7 +137,7 @@ func build(quality:int)->void:
 	art.piece(b+Vector3(.02,1.27,.56),Vector3(.011,.07,.009),DARK,"box",Vector3(0,0,-.82))
 	prop(b+Vector3(0,.91,0),Vector3(1.05,1.82,1.05))
 	# Worn worktable, functional open rat refuge under its top.
-	var table:=Vector3(4.25,FLOOR_Y,3.85)
+	var table:=Vector3(4.55,FLOOR_Y,3.85)
 	art.piece(table+Vector3(0,.92,0),Vector3(2.0,.13,.90),WOOD)
 	prop(table+Vector3(0,.92,0),Vector3(2.0,.13,.90),false,true)
 	for x in [-.86,.86]:
@@ -151,19 +151,19 @@ func build(quality:int)->void:
 	# and two walking aisles remain free. Every substantial object has matching
 	# collision/rodent navigation; small tools are attached to occupied surfaces.
 	shelf(Vector3(1.10,FLOOR_Y,-3.65),1.92)
-	shelf(Vector3(6.55,FLOOR_Y,-4.0),1.2)
-	crate(Vector3(3.15,FLOOR_Y,-5.6),Vector3(.98,.57,.85))
-	crate(Vector3(3.40,FLOOR_Y,-4.74),Vector3(.80,.44,.70))
-	crate(Vector3(5.50,FLOOR_Y,-5.60),Vector3(1.05,.78,.85))
-	crate(Vector3(5.62,FLOOR_Y,-5.57)+Vector3(0,.78,0),Vector3(.72,.52,.72),false)
-	barrel(Vector3(6.85,FLOOR_Y,-1.35),.65,.95,Color(.28,.42,.40))
-	barrel(Vector3(7.55,FLOOR_Y,-1.45),.54,.69,Color(.42,.33,.24))
-	barrel(Vector3(1.30,FLOOR_Y,3.0),.72,.78,Color(.33,.45,.48))
-	barrel(Vector3(1.43,FLOOR_Y,3.78),.55,.58,Color(.45,.38,.25))
-	crate(Vector3(6.32,FLOOR_Y,2.43),Vector3(.92,.53,.77))
-	crate(Vector3(6.53,FLOOR_Y,2.45)+Vector3(0,.53,0),Vector3(.64,.47,.58),false)
+	shelf(Vector3(8.50,FLOOR_Y,-3.0),1.45)
+	crate(Vector3(2.50,FLOOR_Y,-5.8),Vector3(.98,.57,.85))
+	crate(Vector3(2.55,FLOOR_Y,-4.74),Vector3(.80,.44,.70))
+	crate(Vector3(4.90,FLOOR_Y,-5.45),Vector3(1.05,.78,.85))
+	crate(Vector3(5.02,FLOOR_Y,-5.42)+Vector3(0,.78,0),Vector3(.72,.52,.72),false)
+	barrel(Vector3(8.02,FLOOR_Y,1.16),.65,.95,Color(.28,.42,.40))
+	barrel(Vector3(8.86,FLOOR_Y,1.19),.54,.69,Color(.42,.33,.24))
+	barrel(Vector3(1.30,FLOOR_Y,3.25),.72,.78,Color(.33,.45,.48))
+	barrel(Vector3(1.43,FLOOR_Y,4.20),.55,.58,Color(.45,.38,.25))
+	crate(Vector3(7.75,FLOOR_Y,2.50),Vector3(.92,.53,.77))
+	crate(Vector3(7.89,FLOOR_Y,2.52)+Vector3(0,.53,0),Vector3(.64,.47,.58),false)
 	# A low bench with open underside gives another genuine refuge.
-	var bench:=Vector3(3.52,FLOOR_Y,.1)
+	var bench:=Vector3(3.25,FLOOR_Y,.1)
 	art.piece(bench+Vector3(0,.72,0),Vector3(1.50,.11,.62),WOOD)
 	prop(bench+Vector3(0,.72,0),Vector3(1.50,.11,.62),false,true)
 	for x in [-.64,.64]:
@@ -175,7 +175,7 @@ func build(quality:int)->void:
 	for x in [-.45,.15,.48]:
 		art.piece(bench+Vector3(x,.86,.07),Vector3(.18,.17,.16),Color(.54,.49,.34),"cylinder")
 	# Old tool chest, coiled hose, small tins, scattered papers and wall tools.
-	var chest:=Vector3(4.0,FLOOR_Y,5.0)
+	var chest:=Vector3(4.55,FLOOR_Y,5.0)
 	crate(chest,Vector3(.95,.45,.56))
 	for i in 3:
 		art.piece(chest+Vector3(0,.12+float(i)*.11,-.29),Vector3(.69,.018,.025),STEEL)
