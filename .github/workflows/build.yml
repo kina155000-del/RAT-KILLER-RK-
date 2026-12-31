@@ -39,6 +39,9 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/smoke.log; then exit 1; fi
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/atmosphere.tscn 2>&1 | tee logs/atmosphere.log
           grep -Fx 'RK atmosphere: 21/21 passed' logs/atmosphere.log
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/neighborhood.tscn 2>&1 | tee logs/neighborhood.log
+          grep -Fx 'RK NEIGHBORHOOD: 15/15' logs/neighborhood.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/neighborhood.log; then exit 1; fi
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/doors.tscn 2>&1 | tee logs/doors.log
           grep -Fx 'RK DOORS: 15/15' logs/doors.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/doors.log; then exit 1; fi

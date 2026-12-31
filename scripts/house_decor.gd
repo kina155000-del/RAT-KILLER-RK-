@@ -525,81 +525,8 @@ func street(stair_aperture: Rect2=Rect2()) -> void:
 			if not strip.has_area():continue
 			var center:Vector2=strip.get_center()
 			piece(Vector3(center.x,-.37,center.y),Vector3(strip.size.x,.55,strip.size.y),grass)
-	piece(Vector3(0,-0.035,21.0),Vector3(125,0.08,9.6),asphalt)
-	for z in [15.15,26.85]:
-		piece(Vector3(0,0.035,z),Vector3(125,0.13,2.1),concrete)
-		piece(Vector3(0,0.045,z+ (1.08 if z<20 else -1.08)),Vector3(125,0.17,0.18),Color(0.56,0.55,0.49))
-		if quality>0:
-			for i in range(-19,20):
-				piece(Vector3(i*3.1,0.105,z),Vector3(0.025,0.012,2.05),Color(0.24,0.29,0.29))
-	for i in range(-16,17):
-		piece(Vector3(i*3.7,0.018,21.0),Vector3(1.7,0.013,0.095),Color(0.76,0.66,0.38))
-	for x in [-20.0,20.0]:
-		for i in 7:
-			piece(Vector3(x,0.018,17.4+i*1.05),Vector3(2.0,0.012,0.44),Color(0.72,0.73,0.64))
-	# Side street with curb; visible from the lobby to either side.
-	for side in [-1,1]:
-		piece(Vector3(side*39.0,-0.036,-18),Vector3(8.5,0.08,69.0),asphalt)
-		for x in [side*34.0,side*44.0]:
-			piece(Vector3(x,0.035,-18),Vector3(1.55,0.13,69.0),concrete)
-		for i in 12:
-			piece(Vector3(side*39.0,0.017,-48+i*5.5),Vector3(0.10,0.012,2.3),Color(0.76,0.66,0.38))
-	# Street lamps are emissive and only nearby poles receive a real light.
-	for x in [-42.0,-21.0,-8.5,8.5,21.0,42.0]:
-		piece(Vector3(x,2.46,16.0),Vector3(0.13,4.9,0.13),DARK,"cylinder")
-		piece(Vector3(x,0.28,16.0),Vector3(0.32,0.56,0.32),STEEL,"cylinder")
-		piece(Vector3(x,4.89,16.52),Vector3(0.13,0.13,1.18),DARK)
-		piece(Vector3(x,4.88,17.16),Vector3(0.34,0.13,0.52),DARK)
-		piece(Vector3(x,4.79,17.16),Vector3(0.26,0.06,0.40),Color(1.0,0.79,0.46),"box",Vector3.ZERO,1.0)
-		if absf(x)<10.0:
-			var lamp := OmniLight3D.new()
-			lamp.name="Farola"
-			lamp.position=Vector3(x,4.62,17.16)
-			lamp.light_color=Color(1.0,0.76,0.46)
-			lamp.light_energy=1.05
-			lamp.omni_range=8.0
-			lamp.shadow_enabled=false
-			parent.add_child(lamp)
-	# Modest neighboring houses. Group left, right and opposite blocks separately.
-	for side in [-1,1]:
-		zone="Vecinos"+str(side)
-		for z in [-18.0,-1.0,35.0]:
-			neighbor(Vector3(side*25,0,z),z<25,Color(0.53,0.57,0.53) if z<0 else Color(0.64,0.57,0.47))
-		for z in [-11.0,11.0,29.0]:
-			tree(Vector3(side*18.3,0,z))
-	zone="VecinosFrente"
-	for x in [-12.3,3.0,15.0]:
-		neighbor(Vector3(x,0,35.0),false,Color(0.54,0.59,0.58) if x<0 else Color(0.65,0.61,0.52))
-	zone="Coches"
-	car(Vector3(-11.5,0,24.1),Color(0.25,0.39,0.43))
-	car(Vector3(15.6,0,18.0),Color(0.50,0.29,0.23))
-
-func neighbor(p: Vector3, front_positive: bool, color: Color) -> void:
-	var sign_z := 1.0 if front_positive else -1.0
-	piece(p+Vector3(0,1.60,0),Vector3(10.8,3.2,8.0),color)
-	for side in [-1,1]:
-		piece(p+Vector3(side*2.79,3.61,0),Vector3(6.0,0.22,8.65),Color(0.24,0.28,0.27),"box",Vector3(0,0,-side*0.18))
-		piece(p+Vector3(side*3.4,1.75,sign_z*4.03),Vector3(2.05,1.35,0.09),DARK)
-		piece(p+Vector3(side*3.4,1.75,sign_z*4.09),Vector3(1.84,1.15,0.06),Color(0.83,0.64,0.36),"box",Vector3.ZERO,0.18)
-		piece(p+Vector3(side*3.4,1.75,sign_z*4.13),Vector3(0.055,1.15,0.05),DARK)
-	piece(p+Vector3(0,1.14,sign_z*4.04),Vector3(1.28,2.28,0.10),WOOD)
-	piece(p+Vector3(0,0.03,sign_z*5.5),Vector3(2.0,0.10,3.0),Color(0.43,0.45,0.41))
-	piece(p+Vector3(2.8,3.9,-1.7),Vector3(0.65,1.4,0.6),Color(0.45,0.37,0.30))
-
-func tree(p: Vector3) -> void:
-	piece(p+Vector3(0,1.65,0),Vector3(0.38,3.3,0.38),WOOD,"cylinder")
-	piece(p+Vector3(0,3.6,0),Vector3(3.2,3.4,3.1),Color(0.23,0.37,0.30),"sphere")
-	if quality>0:
-		piece(p+Vector3(0.9,3.15,0.4),Vector3(2.0,2.0,2.1),Color(0.27,0.40,0.31),"sphere")
-
-func car(p: Vector3, color: Color) -> void:
-	piece(p+Vector3(0,0.56,0),Vector3(4.0,0.76,1.72),color)
-	piece(p+Vector3(-0.18,1.07,0),Vector3(2.24,0.61,1.52),DARK)
-	piece(p+Vector3(-0.18,1.40,0),Vector3(1.81,0.13,1.52),color)
-	for x in [-1.25,1.25]:
-		for z in [-0.82,0.82]:
-			piece(p+Vector3(x,0.34,z),Vector3(0.65,0.23,0.65),Color(0.09,0.12,0.12),"cylinder",Vector3(PI/2,0,0))
-			piece(p+Vector3(x,0.34,z*1.10),Vector3(0.36,0.055,0.36),STEEL,"cylinder",Vector3(PI/2,0,0))
-	for z in [-0.62,0.62]:
-		piece(p+Vector3(2.015,0.70,z),Vector3(0.04,0.16,0.33),IVORY)
-		piece(p+Vector3(-2.015,0.70,z),Vector3(0.04,0.16,0.33),Color(0.56,0.19,0.16))
+	# District is separated from the home art so future changes to the
+	# furniture, garden or basement cannot accidentally replace its layout.
+	var district:=RKNeighborhood.new()
+	parent.add_child(district)
+	district.build(quality)
