@@ -230,6 +230,11 @@ func _ready() -> void:
 	mode=OS.get_environment("RK_REVIEW_MODE") if OS.has_environment("RK_REVIEW_MODE") else "tour"
 	if mode=="rats":
 		shots.assign(shots.filter(func(item:Dictionary):return item.id in ["arch","mouse_arch","bed_refuge","sofa_refuge"]))
+	elif mode=="ambient":
+		# Short revision reel: bedroom lamp, details on real table surfaces,
+		# and every newly decorated room; the full tour remains unchanged.
+		shots.assign(shots.filter(func(item:Dictionary):return item.id.begins_with("overview_") or item.id in ["furniture_escritorio","furniture_mesilla_izq","furniture_mesilla_der","furniture_comoda","furniture_mesa_sala","furniture_aparador_sala","furniture_biblioteca","furniture_encimera","furniture_mesa_cocina","furniture_mesilla_invitados","furniture_lavabo","furniture_almacen_servicio","furniture_banco_acceso","furniture_mesa_patio"]))
+		expected_rat_actions=0
 	elif mode=="overview":
 		shots.assign(shots.filter(func(item:Dictionary):return item.id.begins_with("overview_") or item.id in ["neighborhood","facade","entry","hall","cross_hall","stair_top","stair_descent","cellar_wide","cellar_exit"]))
 		expected_rat_actions=0

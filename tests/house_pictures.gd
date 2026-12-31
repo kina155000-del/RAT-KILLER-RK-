@@ -58,7 +58,23 @@ func run()->void:
 	verify(used.size()==12,"all 12 distinct generated art PNGs are used")
 	verify(all_mounted,"all wall artwork actually mounts on solid wall")
 	verify(all_separate,"no intersecting frames on same wall surface")
-	verify(house.furniture_geometry.size()==58 and house.doors.size()==9 and house.rat_passages.size()==4,"approved geometry and gameplay layout unchanged")
+	verify(house.furniture_geometry.size()==63 and house.doors.size()==9 and house.rat_passages.size()==4,"approved geometry and gameplay layout unchanged")
+	# Actual evaluated Blender vertices must sit on each declared real tabletop.
+	var support_path:="res://assets/house/ambient_support.json"
+	var support_data:Variant=JSON.parse_string(FileAccess.get_file_as_string(support_path))
+	verify(support_data is Array and support_data.size()>=25,"ambient surface checks exported from evaluated meshes")
+	if support_data is Array:
+		for entry:Dictionary in support_data:
+			var lo:=RKHouseLayout.vec(entry.lo);var hi:=RKHouseLayout.vec(entry.hi)
+			var u:Array=entry.surface
+			var grounded:=absf(lo.y-float(u[1]))<.012
+			var fits:=lo.x>=float(u[0])-float(u[3])*.5-.002 and hi.x<=float(u[0])+float(u[3])*.5+.002 and lo.z>=float(u[2])-float(u[4])*.5-.002 and hi.z<=float(u[2])+float(u[4])*.5+.002
+			verify(grounded and fits,"evaluated ambient geometry supported "+entry.id)
+			if entry.id=="lampara_escritorio":
+				var c:Vector3=(lo+hi)*.5
+				var q:=PhysicsRayQueryParameters3D.create(Vector3(c.x,.80,c.z),Vector3(c.x,.68,c.z),1)
+				var hit:=world.intersect_ray(q)
+				verify(not hit.is_empty() and hit.collider.get_meta("furniture_id","")=="escritorio" and absf(hit.position.y-.76)<.01,"desk lamp rests directly on physical desktop, no floating")
 	var lower:=0
 	for item in house.picture_records:
 		if item.layer==2:lower+=1
