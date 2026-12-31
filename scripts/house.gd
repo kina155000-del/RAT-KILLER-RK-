@@ -283,10 +283,19 @@ func add_basement_fixture(fixture:Vector3)->void:
 	room_lights.sotano.fixtures.append(glow)
 	set_room_light("sotano",room_lights.sotano.on)
 
-func ground_support(point:Vector3,reference_y:float)->Vector3:
+func ground_support(point:Vector3,reference_y:float,reference_point:Vector3=Vector3.INF)->Vector3:
 	# Sample only the local floor/ramp, never another storey via a long ray.
-	var a:=Vector3(point.x,reference_y+.62,point.z)
-	var b:=Vector3(point.x,reference_y-1.2,point.z)
+	var high:=reference_y+.62
+	var low:=reference_y-1.2
+	# On the compact stair only, solve the target's known local support.
+	# Do not extend the ray to another floor when standing below the stair.
+	if is_instance_valid(basement) and reference_point.is_finite() and basement.on_stair_surface(reference_point) and basement.is_stair(point):
+		var surface:=basement.stair_surface(point.x)
+		if absf(surface-reference_y)<=1.25:
+			high=surface+.20
+			low=surface-.20
+	var a:=Vector3(point.x,high,point.z)
+	var b:=Vector3(point.x,low,point.z)
 	var query:=PhysicsRayQueryParameters3D.create(a,b,1)
 	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or (hit.normal as Vector3).y<.55:return Vector3(INF,INF,INF)
@@ -304,7 +313,11 @@ func clear_floor_item(point:Vector3,radius:float,allow_curb:bool=false)->bool:
 		shape.size=Vector3(radius*2.0,.26,radius*2.0)
 		var q:=PhysicsShapeQueryParameters3D.new()
 		q.shape=shape
-		q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.25,0))
+		# A level test volume must clear the uphill corner of the steeper tread.
+		var clearance:=.25
+		if basement.on_stair_surface(point):
+			clearance+=maxf(0.0,radius*RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)-.09)
+		q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,clearance,0))
 		q.collision_mask=1
 		return get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
 	return clear_at(point,radius) or (allow_curb and absf(point.x)<5.0 and point.z>=12.5 and point.z<18.0)

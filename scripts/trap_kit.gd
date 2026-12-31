@@ -50,7 +50,7 @@ func target_point() -> Vector3:
 		flat.y = 0.0
 		if flat.length() >= 0.7 and flat.length() <= 2.8:
 			point = floor_hit
-	return stage.ground_support(point,player.global_position.y)
+	return stage.ground_support(point,player.global_position.y,player.global_position)
 
 func can_place_at(point: Vector3) -> bool:
 	if not point.is_finite() or absf(point.y-player.global_position.y)>1.25 or not stage.clear_floor_item(point,.24):

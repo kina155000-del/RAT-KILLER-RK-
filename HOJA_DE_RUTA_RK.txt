@@ -1352,3 +1352,20 @@ REGISTRO - Pasos arqueados (31/12/2026)
   En arco estrecho, la navegación conserva una aproximación centrada antes
   del cruce y no permite atajos diagonales. 124 comprobaciones de casa
   (incluyendo 16 cruces desde lados desalineados) verifican ambas direcciones.
+
+REGISTRO - Escalera de rincón y bodega habitada (31/12/2026)
+  Tramo horizontal de escalera 3,95 m (antes 5,98), inclinación 39,5°;
+  integrado al lateral de lavandería, 17 escalones, barandillas físicas.
+  Se mantiene el paso arqueado de cocina/servicio libre. Estantes extra,
+  cajas apiladas, barriles, banco, herramientas y seis refugios inferiores
+  con colliders; no se cambia la densidad ni el pago.
+
+REGISTRO - IA vertical de roedores (31/12/2026)
+  Decisiones autónomas de cobertura y aproximación según entorno y especie;
+  saltos físicos con gravedad y barrido del cuerpo, sin teletransportar,
+  aterrizaje en superficies reales de muebles (cama, sofá, mesa, etc.),
+  bajada controlada. Los roedores grandes tienen menor capacidad de subida.
+  Trampas terrestres y ataques no atraviesan pisos. Ratas abatidas sobre un
+  mueble dejan restos sobre su soporte; se recoge en alcance y línea de visión.
+  Validación con 20 y 40 NPC durante 60 s simulados, sin atravesar paredes,
+  saltos de posición o quedar atrapados en las superficies elevadas.

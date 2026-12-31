@@ -69,6 +69,8 @@ func run()->void:
 			visual_aperture_clear=visual_aperture_clear and not footprint.intersects(RKBasement.APERTURE)
 			grass_instances+=1
 	check(visual_aperture_clear and grass_instances==4,"decorative street grass has a real render opening for stairs")
+	check(RKBasement.STAIR_X1-RKBasement.STAIR_X0<4.1 and rad_to_deg(atan(RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)))>38.0 and RKBasement.APERTURE.position.x>4.9,"compact corner stairs with steep walkable angle")
+	check(b.perches.size()>=19 and b.hideouts.size()>=5,"substantial clutter and genuine open hiding spaces")
 	var low:=0
 	var upper:=0
 	var floors_ok:=true
@@ -101,19 +103,19 @@ func run()->void:
 	# exact one-rodent accounting; actual population was asserted above.
 	game.mode=1
 	# Move from start at utility entrance using real walking, never change y.
-	p.global_position=Vector3(2.70,.10,RKBasement.STAIR_Z)
+	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,RKBasement.STAIR_Z)
 	p.pitch=0.0;p.pivot.rotation.x=0.0
 	await ticks(5)
 	check(p.is_on_floor() and p.global_position.y>-.15,"upper utility floor supports player")
-	await walk(-PI/2,65)
+	await walk(-PI/2,45)
 	print("MID_STAIR ",p.global_position)
 	check(p.global_position.y<-.8 and p.global_position.y>-2.6,"physically descends smooth stair mid-point")
-	await walk(-PI/2,65)
+	await walk(-PI/2,52)
 	print("BOTTOM_STAIR ",p.global_position)
 	check(p.global_position.y<-3.0 and p.global_position.y>-3.4,"actual lower landing supports player")
-	await walk(PI,27)
+	await walk(PI,35)
 	print("CELLAR ",p.global_position)
-	check(p.global_position.y<-3.0 and p.global_position.z>-1.55,"walks off landing into lower room")
+	check(p.global_position.y<-3.0 and p.global_position.z>-.15,"walks off landing into lower room")
 	check(game.stage.basement_blend>.80 and game.stage.lighting.light_energy<.05,"lower ambient darkens")
 	check(game.stage.room_lights.sotano.lights[0].light_cull_mask==2 and game.stage.room_lights.sala.lights[0].light_cull_mask==1,"light layers prevent cross-storey light leakage")
 	# Actual same-X/Z upper rodent cannot bite or be collected through floor.
@@ -157,7 +159,7 @@ func run()->void:
 	await ticks(9)
 	check(captive.dead and game.cleanup.records.has(captive_id) and game.cleanup.records[captive_id].position.y<-3.0,"native lower trap eliminates but pays only if collected")
 	# Check actual fixture switch with an unobstructed floor approach.
-	await walk(0,55)
+	await walk(0,65)
 	await walk(PI/2,13)
 	print("SWITCH_APPROACH ",p.global_position)
 	var sw:Dictionary=game.stage.switches.sotano
@@ -180,20 +182,27 @@ func run()->void:
 	check(fleeing.hiding and is_equal_approx(fleeing.position.y,RKBasement.FLOOR_Y),"actual lower rodent enters shelf and hides without floor change")
 	fleeing.set_physics_process(false)
 	await walk(-PI/2,13)
-	await walk(PI,29)
+	await walk(PI,28)
 	# Actual return to stairs with bag: walk back toward lower landing then up.
 	p.pitch=0;p.pivot.rotation.x=0
 	print("RETURN_LAND ",p.global_position)
-	await walk(PI/2,70)
-	check(p.global_position.y<-.8 and p.global_position.y>-2.7,"carrying bag on actual stair")
+	await walk(PI/2,43)
+	check(p.global_position.y<-.8 and p.global_position.y>-2.7 and b.on_stair_surface(p.global_position),"carrying bag on actual stair")
+	var stair_trap:Vector3=game.trap_kit.target_point()
+	check(stair_trap.is_finite() and b.on_stair_surface(stair_trap) and game.trap_kit.can_place_at(stair_trap),"trap query follows steep stair support uphill")
 	await tap(KEY_T)
 	check(game.cleanup.carried==0 and game.cleanup.bags[1].position.y<-.25 and game.cleanup.bags[1].position.y>-3.0,"bag can be set down on real sloped stair")
 	await tap(KEY_E)
 	check(game.cleanup.carried==1,"same bag picked up on ramp")
-	await walk(PI/2,95)
+	await walk(PI/2,94)
 	print("UPPER_RETURN ",p.global_position)
-	check(p.global_position.y>-.20 and p.global_position.x<3.25 and game.cleanup.carried==1,"walks upstairs carrying same bag")
+	check(p.global_position.y>-.20 and p.global_position.x<RKBasement.STAIR_X0+.05 and game.cleanup.carried==1,"walks upstairs carrying same bag")
 	check(game.earned==0,"no payout until actual delivery")
+	# Guard rail resists sideways approach from upper utility floor.
+	p.global_position=Vector3(7.0,.08,RKBasement.APERTURE.position.y-.52)
+	await ticks(5)
+	await walk(PI,28)
+	check(p.global_position.y>-.18 and p.global_position.z<RKBasement.APERTURE.position.y,"upper corner railing physically blocks lateral fall")
 	# Separate existing extraction route harness starts at the truck's reach.
 	p.global_position=game.vehicle.load_position()+Vector3(0,.1,0)
 	await ticks(3)

@@ -43,7 +43,7 @@ jobs:
           export XDG_DATA_HOME="$(mktemp -d)"
           timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/basement.avi" res://tests/basement_preview.tscn 2>&1 | tee captures/basement.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/basement.log; then exit 1; fi
-          grep -Fx 'RK BASEMENT MOVIE 7/7' captures/basement.log
+          grep -Fx 'RK BASEMENT MOVIE 8/8' captures/basement.log
           start=$(sed -nE 's/.*BASEMENT_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/basement.log | tail -1)
           end=$(sed -nE 's/.*BASEMENT_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/basement.log | tail -1)
           test -n "$start" && test -n "$end" && test "$end" -gt "$start"

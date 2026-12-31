@@ -4,12 +4,13 @@ extends Node3D
 ## lower rodents use their own floor and footprints, never the stairwell.
 const DEPTH:float=3.25
 const FLOOR_Y:float=-DEPTH
-const STAIR_X0:float=3.2
-const STAIR_X1:float=9.18
-const STAIR_Z:float=-2.575
-const APERTURE:=Rect2(Vector2(3.15,-3.50),Vector2(6.55,1.85))
+const STAIR_X0:float=5.05
+const STAIR_X1:float=9.0
+const STAIR_Z:float=-2.08
+const APERTURE:=Rect2(Vector2(5.0,-2.85),Vector2(4.58,1.54))
 const ROOM:=Rect2(Vector2(0.10,-8.55),Vector2(10.05,13.95))
 var obstacles:Array[Rect2]=[]
+var perches:Array[Dictionary]=[]
 var overheads:Array[Dictionary]=[]
 var hideouts:Array[Dictionary]=[]
 var rng:=RandomNumberGenerator.new()
@@ -24,6 +25,12 @@ const DARK:=Color(.14,.19,.20)
 
 func is_stair(point:Vector3,radius:float=0.0)->bool:
 	return APERTURE.grow(radius).has_point(Vector2(point.x,point.z))
+
+func stair_surface(x:float)->float:
+	return -DEPTH*clampf((x-STAIR_X0)/(STAIR_X1-STAIR_X0),0.0,1.0)
+
+func on_stair_surface(p:Vector3)->bool:
+	return is_stair(p) and absf(p.y-stair_surface(p.x))<.27
 
 func is_lower(point:Vector3)->bool:
 	return point.y < -1.60
@@ -50,10 +57,11 @@ func built_wall(pos:Vector3,size:Vector3)->void:
 	mesh(pos,size,WALL,"wall_plaster")
 	solid(pos,size)
 
-func prop(p:Vector3,dims:Vector3,blocking:bool=true)->void:
+func prop(p:Vector3,dims:Vector3,blocking:bool=true,climbable:bool=false)->void:
 	solid(p,dims)
-	if blocking:
-		obstacles.append(Rect2(Vector2(p.x-dims.x*.5,p.z-dims.z*.5),Vector2(dims.x,dims.z)))
+	var rect:=Rect2(Vector2(p.x-dims.x*.5,p.z-dims.z*.5),Vector2(dims.x,dims.z))
+	if blocking:obstacles.append(rect)
+	if climbable:perches.append({"rect":rect,"top":p.y+dims.y*.5,"bottom":p.y-dims.y*.5,"name":"sotano_prop_"+str(perches.size())})
 
 func build(quality:int)->void:
 	name="Sotano"
@@ -75,16 +83,25 @@ func build(quality:int)->void:
 	var slope:float=-atan(DEPTH/length)
 	var normal:=Vector3(-sin(slope),cos(slope),0)
 	var top_center:=Vector3((STAIR_X0+STAIR_X1)*.5,-DEPTH*.5,STAIR_Z)
-	var ramp_size:=Vector3(sqrt(length*length+DEPTH*DEPTH),.16,1.72)
+	var ramp_size:=Vector3(sqrt(length*length+DEPTH*DEPTH),.16,1.44)
 	solid(top_center-normal*.08,ramp_size,Vector3(0,0,slope))
-	var steps:=19
+	var steps:=17
 	for i in steps:
 		var x0:=STAIR_X0+float(i)*length/steps
 		var x1:=STAIR_X0+float(i+1)*length/steps
 		var y1:float=-float(i+1)*DEPTH/steps
 		var riser:=DEPTH/steps
-		mesh(Vector3((x0+x1)*.5,y1-riser*.5,STAIR_Z),Vector3(x1-x0+.018,riser,1.70),WOOD,"oak_floor")
-		art.piece(Vector3(x0+.035,y1+.005,STAIR_Z),Vector3(.035,.025,1.68),Color(.53,.52,.45))
+		mesh(Vector3((x0+x1)*.5,y1-riser*.5,STAIR_Z),Vector3(x1-x0+.018,riser,1.44),WOOD,"oak_floor")
+		art.piece(Vector3(x0+.035,y1+.005,STAIR_Z),Vector3(.035,.025,1.42),Color(.53,.52,.45))
+	# Stair stringers and descending hardwood handrail read as a real
+	# staircase rather than a bare slope. Posts do not obstruct the tread.
+	for side in [-1.0,1.0]:
+		var rail_z:float=STAIR_Z+side*.73
+		art.piece(top_center+Vector3(0,-.19,side*.72),Vector3(ramp_size.x,.22,.10),DARK,"box",Vector3(0,0,slope))
+		art.piece(top_center+Vector3(0,.76,side*.73),Vector3(ramp_size.x,.085,.085),WOOD,"box",Vector3(0,0,slope))
+		for i in 5:
+			var t:=float(i)/4.0
+			art.piece(Vector3(lerpf(STAIR_X0,STAIR_X1,t),-DEPTH*t+.35,rail_z),Vector3(.07,.80,.07),STEEL)
 	# Physical upper balustrade, open only at the top entrance. Guard rails
 	# prevent stepping sideways into the opening; lower landing is wide.
 	for z in [APERTURE.position.y-.045,APERTURE.end.y+.045]:
@@ -122,7 +139,7 @@ func build(quality:int)->void:
 	# Worn worktable, functional open rat refuge under its top.
 	var table:=Vector3(4.25,FLOOR_Y,3.85)
 	art.piece(table+Vector3(0,.92,0),Vector3(2.0,.13,.90),WOOD)
-	prop(table+Vector3(0,.92,0),Vector3(2.0,.13,.90),false)
+	prop(table+Vector3(0,.92,0),Vector3(2.0,.13,.90),false,true)
 	for x in [-.86,.86]:
 		for z in [-.34,.34]:
 			art.piece(table+Vector3(x,.43,z),Vector3(.10,.86,.10),STEEL)
@@ -130,7 +147,50 @@ func build(quality:int)->void:
 	for x in [-.82,.1,.64]:
 		art.piece(table+Vector3(x,1.06,.1),Vector3(.20,.20,.20),Color(.28,.39,.40),"cylinder")
 	hideouts.append({"id":"mesa_sotano","point":table,"height":.84})
-	# Horizontal pipes fixed to walls, readable cellar detail without clutter.
+	# Stored possessions fill irregular corners while a continuous landing
+	# and two walking aisles remain free. Every substantial object has matching
+	# collision/rodent navigation; small tools are attached to occupied surfaces.
+	shelf(Vector3(1.10,FLOOR_Y,-3.65),1.92)
+	shelf(Vector3(9.45,FLOOR_Y,-7.70),1.2)
+	crate(Vector3(3.15,FLOOR_Y,-5.6),Vector3(.98,.57,.85))
+	crate(Vector3(3.40,FLOOR_Y,-4.74),Vector3(.80,.44,.70))
+	crate(Vector3(5.50,FLOOR_Y,-5.60),Vector3(1.05,.78,.85))
+	crate(Vector3(5.62,FLOOR_Y,-5.57)+Vector3(0,.78,0),Vector3(.72,.52,.72),false)
+	barrel(Vector3(6.88,FLOOR_Y,-7.55),.65,.95,Color(.28,.42,.40))
+	barrel(Vector3(7.55,FLOOR_Y,-7.0),.54,.69,Color(.42,.33,.24))
+	barrel(Vector3(1.30,FLOOR_Y,3.0),.72,.78,Color(.33,.45,.48))
+	barrel(Vector3(1.43,FLOOR_Y,3.78),.55,.58,Color(.45,.38,.25))
+	crate(Vector3(6.32,FLOOR_Y,2.43),Vector3(.92,.53,.77))
+	crate(Vector3(6.53,FLOOR_Y,2.45)+Vector3(0,.53,0),Vector3(.64,.47,.58),false)
+	# A low bench with open underside gives another genuine refuge.
+	var bench:=Vector3(3.52,FLOOR_Y,.1)
+	art.piece(bench+Vector3(0,.72,0),Vector3(1.50,.11,.62),WOOD)
+	prop(bench+Vector3(0,.72,0),Vector3(1.50,.11,.62),false,true)
+	for x in [-.64,.64]:
+		for z in [-.24,.24]:
+			art.piece(bench+Vector3(x,.34,z),Vector3(.085,.68,.085),STEEL)
+			prop(bench+Vector3(x,.34,z),Vector3(.085,.68,.085))
+	overheads.append({"rect":Rect2(Vector2(bench.x-.75,bench.z-.31),Vector2(1.50,.62)),"height":.665})
+	hideouts.append({"id":"banco_sotano","point":bench,"height":.665})
+	for x in [-.45,.15,.48]:
+		art.piece(bench+Vector3(x,.86,.07),Vector3(.18,.17,.16),Color(.54,.49,.34),"cylinder")
+	# Old tool chest, coiled hose, small tins, scattered papers and wall tools.
+	var chest:=Vector3(4.0,FLOOR_Y,5.0)
+	crate(chest,Vector3(.95,.45,.56))
+	for i in 3:
+		art.piece(chest+Vector3(0,.12+float(i)*.11,-.29),Vector3(.69,.018,.025),STEEL)
+		art.piece(chest+Vector3(0,.15+float(i)*.11,-.31),Vector3(.26,.04,.05),DARK)
+	for i in 12:
+		var angle:=float(i)*TAU/12.0
+		art.piece(Vector3(2.1+cos(angle)*.35,FLOOR_Y+.045,4.6+sin(angle)*.35),Vector3(.16,.075,.075),DARK,"cylinder",Vector3(0,angle,PI/2))
+	for i in 5:
+		var q:=Vector3(4.95+float(i%3)*.27,FLOOR_Y+.012,4.85+float(i/3)*.22)
+		art.piece(q,Vector3(.26,.012,.18),Color(.66,.64,.53),"box",Vector3(0,float(i)*.37,0))
+	for i in 4:
+		var tool:=Vector3(4.1+float(i)*.35,FLOOR_Y+1.58,5.20)
+		art.piece(tool,Vector3(.06,.62,.06),WOOD,"cylinder",Vector3(0,0,.1*float(i-2)))
+		art.piece(tool+Vector3(0,.31,0),Vector3(.24,.12,.075),STEEL)
+	# Horizontal pipes fixed to walls.
 	for yy in [2.05,2.36]:
 		art.piece(Vector3(.30,FLOOR_Y+yy,center.y),Vector3(.10,ROOM.size.y,.10),STEEL,"cylinder",Vector3(PI/2,0,0))
 		for z in [-6.6,-2.0,2.5]:
@@ -159,14 +219,37 @@ func shelf(base:Vector3,length:float)->void:
 		art.piece(base+Vector3(0,yy,0),Vector3(.82,.10,length),WOOD)
 		prop(base+Vector3(0,yy,0),Vector3(.82,.10,length),false)
 		if yy==.62:overheads.append({"rect":Rect2(Vector2(base.x-.41,base.z-length*.5),Vector2(.82,length)),"height":.57})
-		for z in [-.84,0,.84]:
-			art.piece(base+Vector3(0,yy+.20,z),Vector3(.48,.30,.50),Color(.47,.39,.27))
-			art.piece(base+Vector3(0,yy+.25,z+.26),Vector3(.21,.11,.015),Color(.80,.76,.64))
+		# Cardboard cartons, paint cans and jars: varied silhouette by shelf,
+		# with lids, taped seams and worn paper labels rather than identical cubes.
+		for j in 3:
+			var z:float=length*.32*float(j-1)
+			if j==1:
+				var h:=.25 if yy<1.0 else .32
+				var color:=Color(.44,.51,.43) if yy<1.0 else Color(.32,.39,.44)
+				art.piece(base+Vector3(-.04,yy+.05+h*.5,z),Vector3(.33,h,.33),color,"cylinder")
+				art.piece(base+Vector3(-.04,yy+.06+h,z),Vector3(.36,.045,.36),STEEL,"cylinder")
+				art.piece(base+Vector3(.132,yy+.13,z),Vector3(.012,.10,.17),Color(.80,.76,.64))
+			else:
+				var width:=minf(.49,length*.26)
+				var height:=.27+float(j)*.035
+				var q:=base+Vector3(.015*float(j-1),yy+.05+height*.5,z)
+				art.piece(q,Vector3(.48,height,width),Color(.47,.39,.27) if j==0 else Color(.55,.48,.35),"box",Vector3(0,.08*float(j-1),0))
+				art.piece(q+Vector3(0,height*.5+.008,0),Vector3(.105,.018,width*.98),Color(.72,.64,.44))
+				art.piece(q+Vector3(.247,.04,0),Vector3(.013,.10,width*.52),Color(.80,.76,.64))
 	for x in [-.38,.38]:
 		for z in [-length*.46,length*.46]:
 			art.piece(base+Vector3(x,1.05,z),Vector3(.085,2.1,.085),STEEL)
 			prop(base+Vector3(x,1.05,z),Vector3(.085,2.1,.085))
 	hideouts.append({"id":"estante_"+str(hideouts.size()),"point":base+Vector3(.08,0,0),"height":.57})
+
+func barrel(base:Vector3,d:float,h:float,color:Color)->void:
+	var p:=base+Vector3(0,h*.5,0)
+	art.piece(p,Vector3(d,h,d),color,"cylinder")
+	for yy in [.09,h*.40,h*.78,h-.05]:
+		art.piece(base+Vector3(0,yy,0),Vector3(d*1.035,.055,d*1.035),STEEL,"cylinder")
+	art.piece(base+Vector3(0,h+.016,0),Vector3(d*.87,.035,d*.87),DARK,"cylinder")
+	art.piece(base+Vector3(d*.14,h+.04,0),Vector3(.13,.045,.13),STEEL,"cylinder")
+	prop(p,Vector3(d,h,d),true,true)
 
 func crate(base:Vector3,dims:Vector3,blocking:bool=true)->void:
 	var p:=base+Vector3(0,dims.y*.5,0)
@@ -178,7 +261,7 @@ func crate(base:Vector3,dims:Vector3,blocking:bool=true)->void:
 		art.piece(p+Vector3(0,dims.y*.37,z),Vector3(dims.x+.035,.06,.04),Color(.31,.22,.12))
 		art.piece(p+Vector3(0,-dims.y*.36,z),Vector3(dims.x+.035,.06,.04),Color(.31,.22,.12))
 	art.piece(p+Vector3(0,.05,dims.z*.52),Vector3(.22,.09,.018),Color(.84,.79,.65))
-	prop(p,dims,blocking)
+	prop(p,dims,blocking,true)
 
 func clear_at(p:Vector3,radius:float=.42,exclude_stair:bool=true,body_height:float=0.0)->bool:
 	var xy:=Vector2(p.x,p.z)

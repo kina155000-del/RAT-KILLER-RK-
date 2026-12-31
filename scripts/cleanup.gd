@@ -74,11 +74,17 @@ func reduce_floor_detail() -> void:
 func visible_reachable(point: Vector3) -> bool:
 	if not is_instance_valid(player) or not player.enabled:return false
 	var offset:=point-player.global_position
-	if offset.length()>REACH or absf(offset.y)>1.25:return false
+	if offset.length()>REACH or absf(offset.y)>1.45:return false
 	var origin:=player.global_position+Vector3(0,0.65,0)
 	var dest:=point+Vector3(0,0.25,0)
 	var q:=PhysicsRayQueryParameters3D.create(origin,dest,1,[player.get_rid()])
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():return true
+	# Elevated furniture remains collectible from a regular standing viewpoint.
+	# Still require same-storey reach and actual clear sight to the corpse.
+	if offset.y>.42 and is_instance_valid(player.camera):
+		q.from=player.camera.global_position
+		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return false
 
 func nearby_corpse() -> int:
 	var best:=REACH+0.2
@@ -149,7 +155,7 @@ func collect(id: int) -> bool:
 func drop() -> bool:
 	if carried==0 or not player.enabled:return false
 	var point:=player.global_position+(-player.global_basis.z)*0.9
-	point=stage.ground_support(point,player.global_position.y)
+	point=stage.ground_support(point,player.global_position.y,player.global_position)
 	if not stage.clear_floor_item(point,.28,true) or not visible_reachable(point):
 		notice.emit("No hay espacio para dejar la bolsa aquí.")
 		return false

@@ -34,6 +34,9 @@ var hide_time:=0.0
 var hide_cooldown:=0.0
 var route_clock:=0.0
 var rng := RandomNumberGenerator.new()
+const Vertical=preload("res://scripts/rat_vertical.gd")
+var vertical:Vertical
+var ground_probe_clock:=0.0
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	species = id
@@ -42,8 +45,11 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	house = stage
 	basement_level=basement_level or position.y<-1.60
 	player = target
+	vertical=Vertical.new(self)
 	speed_factor = factor
 	rng.randomize()
+	vertical.cooldown=rng.randf_range(2.0,4.0)
+	ground_probe_clock=rng.randf_range(0,.4)
 	phase = rng.randf_range(0,TAU)
 	direction = Vector3(sin(phase),0,cos(phase))
 	collision_layer = 4
@@ -84,6 +90,11 @@ func _physics_process(delta: float) -> void:
 	lure_time = maxf(0.0, lure_time - delta)
 	hide_cooldown=maxf(0.0,hide_cooldown-delta)
 	route_clock=maxf(0.0,route_clock-delta)
+	var flat_threat:=Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
+	var visible_level:=absf(player.global_position.y-global_position.y)<1.5
+	if vertical!=null and vertical.tick(delta,player.global_position,flat_threat if visible_level else INF,held_time>0):
+		if held_time>0:held_time=maxf(0,held_time-delta)
+		return
 	if held_time > 0.0:
 		# Stuck or stunned: cannot move or bite, only struggles.
 		held_time -= delta
@@ -97,6 +108,16 @@ func _physics_process(delta: float) -> void:
 	toward.y = 0
 	var nearby_level:=absf(player.global_position.y-global_position.y)<1.25
 	var distance := toward.length() if nearby_level else INF
+	# A stationary/turning rat must not stay embedded in a narrow furniture
+	# leg. Stagger inexpensive physical recovery checks, independent of
+	# navigation grid tolerance and with no change to its hitbox or scale.
+	ground_probe_clock-=delta
+	if ground_probe_clock<=0:
+		ground_probe_clock=.35+rng.randf_range(0,.20)
+		if test_move(global_transform,Vector3.ZERO,null,.001,true):
+			move_and_collide(Vector3.ZERO,false,.001,true)
+			if hiding:leave_refuge(.9)
+			recalc=0.0
 	if hiding:
 		hide_time-=delta
 		if hide_time<=0 or lure_time>0 or distance>9.0:
@@ -107,6 +128,14 @@ func _physics_process(delta: float) -> void:
 			phase+=delta*2
 			if is_instance_valid(head):head.rotation.x=sin(phase)*0.025
 			return
+	if vertical!=null and vertical.cooldown<=0 and not hiding and lure_time<=0 and distance<5.2 and route_clock<=0 and refuge_path.is_empty():
+		# Nearby cover remains useful; climb when a nearby furniture escape
+		# presents itself rather than always seeking a ground hideout.
+		vertical.cooldown=2.0+rng.randf_range(0,1.2)
+		if rng.randf()<.62:
+			if vertical.reserve_plan():
+				if vertical.choose(player.global_position):return
+			else:vertical.cooldown=.12+rng.randf_range(0,.08)
 	if data.damage==0 and lure_time<=0 and distance<8.0 and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
 		route_clock=1.1+rng.randf_range(0.0,0.8)
 		seek_refuge()
@@ -183,7 +212,14 @@ func _physics_process(delta: float) -> void:
 			leave_refuge(0.7)
 		direction = direction.rotated(Vector3.UP,1.5)
 	position.y = RKBasement.FLOOR_Y if basement_level else 0.0
-	rotation.y = lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
+	var turned:=lerp_angle(rotation.y,atan2(-direction.x,-direction.z),minf(1.0,delta*10))
+	if absf(angle_difference(rotation.y,turned))>.025:
+		var proposed:=Transform3D(Basis(Vector3.UP,turned),global_position)
+		if not test_move(proposed,Vector3.ZERO,null,.001,true):rotation.y=turned
+	else:rotation.y=turned
+	animate_gait(delta,pace)
+
+func animate_gait(delta:float,pace:float)->void:
 	phase += delta * maxf(pace, 0.2) * 7.5
 	var amplitude := minf(pace / 2.0, 1.0)
 	for i in legs.size():
@@ -246,6 +282,7 @@ func hit(amount: int) -> void:
 	if hiding or not refuge_path.is_empty():leave_refuge()
 	if hp <= 0:
 		dead = true
+		if vertical!=null:global_position=vertical.corpse_support()
 		set_physics_process(false)
 		velocity=Vector3.ZERO
 		set_deferred("collision_layer",0)

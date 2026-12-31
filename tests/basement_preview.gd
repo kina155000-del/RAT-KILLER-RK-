@@ -45,7 +45,7 @@ func run()->void:
 	var p:RKPlayer=game.player
 	var stage:RKHouse=game.stage
 	# Set opening shot before the clip start. From here, no position changes.
-	p.global_position=Vector3(2.70,.10,RKBasement.STAIR_Z)
+	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,RKBasement.STAIR_Z)
 	await turn(-PI/2,-.36,1)
 	await frames(8)
 	print("BASEMENT_CLIP_START process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())
@@ -54,11 +54,19 @@ func run()->void:
 		if r.basement_level:lower+=1
 	check(lower==22 and game.active_rats==40,"real lower population 22/40")
 	await frames(25)
-	await walk(-PI/2,130,-.28)
+	await walk(-PI/2,97,-.36)
 	check(p.global_position.y<-3.0 and p.global_position.y>-3.5,"walk down actual ramp")
 	await frames(16)
 	# Walk along landing to original seventh physical circuit.
-	await walk(0,26,-.05)
+	await walk(PI,35,-.05)
+	await turn(PI/2,-.12,35)
+	await frames(35)
+	await walk(PI/2,29,-.14)
+	await turn(PI/2,-.10,25)
+	await frames(45)
+	check(p.global_position.y<-3.0 and p.global_position.x<8.4,"walks into cluttered lower aisle")
+	await walk(-PI/2,29,-.08)
+	await walk(0,65,-.05)
 	await walk(PI/2,13,-.06)
 	var sw:Dictionary=stage.switches.sotano
 	await look_at(sw.pos+sw.normal*.08,20)
@@ -74,13 +82,12 @@ func run()->void:
 	await frames(18)
 	check(stage.room_lights.sotano.on,"actual cellar switch restores fixtures")
 	await walk(-PI/2,13,-.05)
-	await walk(PI,90,-.14)
-	# Pan across actual shelves, boiler, crates and free-moving rats.
-	await turn(PI/2,-.18,42)
-	await frames(50)
+	await walk(PI,28,-.08)
+	# Actual short steep stairs back to upper corner.
+	await turn(PI/2,-.10,30)
+	await frames(20)
 	check(p.global_position.y<-3.0 and p.enabled,"explores real lower room")
-	await walk(0,62,-.08)
-	await walk(PI/2,166,-.08)
+	await walk(PI/2,139,-.08)
 	await frames(25)
 	check(p.global_position.y>-.20,"walks back upstairs without teleport")
 	print("BASEMENT_CLIP_END process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())

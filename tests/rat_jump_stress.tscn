@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/rat_jump_stress.gd" id="1"]
+[node name="RatJumpStress" type="Node"]
+script = ExtResource("1")
