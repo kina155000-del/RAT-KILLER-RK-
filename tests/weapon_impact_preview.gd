@@ -183,6 +183,13 @@ func weapon_demo(id:String,index:int)->void:
 	var stain:MeshInstance3D=record.stain
 	if is_instance_valid(stain):
 		check(stain.global_position.y>.037,"visible impact mark above actual path "+id)
+		check(stain.material_override==game.cleanup.effects.full_mark_material,"full contrast decal active "+id)
+	var expected_abstract:=int(game.cleanup.effects.style(id).parts)+1 if int(game.cleanup.effects.style(id).parts)>0 else 0
+	if expected_abstract>0:
+		var actual_abstract:=0
+		for entry in game.cleanup.effects.fragments:
+			if entry.owner==rat.get_instance_id() and is_instance_valid(entry.node) and entry.node.get_meta("rk_abstract_piece",false):actual_abstract+=1
+		check(actual_abstract==expected_abstract,"bounded geometric arcade debris "+id)
 	# Follow-up detail from the real player's crouched camera. Do not replace
 	# the defeated mesh or touch the original effect. The normal camera
 	# reframes the ground slightly away from the collection prompt.

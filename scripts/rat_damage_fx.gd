@@ -8,7 +8,10 @@ var particles:Array[Dictionary]=[]
 var tumbles:Array[Tween]=[]
 var rng:=RandomNumberGenerator.new()
 var mark_material:StandardMaterial3D
+var full_mark_material:StandardMaterial3D
 var drop_mesh:SphereMesh
+var arcade_piece_mesh:PrismMesh
+var arcade_piece_material:StandardMaterial3D
 # Render-only floor finishes sit above the gameplay collision plane. Cache
 # measured horizontal receivers once per mission, not once per particle.
 var visual_receivers:Array[Dictionary]=[]
@@ -55,6 +58,19 @@ func _ready()->void:
 	mark_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mark_material.roughness=.68
 	mark_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	# Full mode deliberately reads as a clear stylized game decal, even in
+	# the dim cellar. Reduced keeps exactly the preceding material.
+	full_mark_material=mark_material.duplicate() as StandardMaterial3D
+	full_mark_material.albedo_color=Color(1,.78,.78,1)
+	full_mark_material.emission_enabled=true
+	full_mark_material.emission_texture=MARK_TEXTURE
+	full_mark_material.emission=Color(.55,.1,.09)
+	full_mark_material.emission_energy_multiplier=.36
+	# Supplement the existing intact mesh pieces with a simple angular
+	# arcade debris asset, not anatomy or modeled internal organs.
+	arcade_piece_mesh=PrismMesh.new()
+	arcade_piece_mesh.size=Vector3.ONE
+	arcade_piece_material=RKVisuals.material(Color(.49,.095,.084),.85,.055)
 	drop_mesh=SphereMesh.new()
 	drop_mesh.radius=.024
 	drop_mesh.height=.048
@@ -122,7 +138,7 @@ func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(radius*2,radius*2)
 	mark.mesh=plane
-	mark.material_override=mark_material
+	mark.material_override=full_mark_material if Profile.violence==2 else mark_material
 	mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mark)
 	var q:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.20,p-Vector3.UP*.28,1)
@@ -135,6 +151,22 @@ func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	if not hit.is_empty() and hit.normal.y>.45:
 		normal=hit.normal
 		support=hit.position
+	# Full-size patches on elevated furniture may not overhang the supported
+	# top. Clip the radial extent against nearby same-height collision.
+	var physical_y:=support.y
+	var floor_y:=RKBasement.FLOOR_Y if physical_y < -1.6 else 0.0
+	if Profile.violence==2 and physical_y-floor_y>.20:
+		var space:=get_world_3d().direct_space_state
+		var clipped:=radius
+		for attempt in 4:
+			var fits:=true
+			for axis in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+				var edge:Vector3=support+axis*clipped
+				var edge_hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(edge+Vector3.UP*.10,edge-Vector3.UP*.12,1))
+				if edge_hit.is_empty() or absf(edge_hit.position.y-physical_y)>.045:fits=false;break
+			if fits:break
+			clipped*=.60
+		plane.size=Vector2.ONE*clipped*2.0
 	if normal.y>.995:support.y=receiver_y(support,support.y)
 	mark.global_position=support+normal*MARK_CLEARANCE
 	mark.set_meta("rk_support_y",support.y)
@@ -154,35 +186,36 @@ func scatter_marks(owner:int,p:Vector3,direction:Vector3,radius:float,count:int)
 	if support.is_empty() or support.normal.y<.45:return
 	var heading:=Vector3(direction.x,0,direction.z).normalized()
 	if heading.length_squared()<.01:heading=Vector3.FORWARD
-	var number:=mini(count,3 if Profile.quality==0 else 5)
+	var number:=mini(count,5 if Profile.quality==0 else (8 if Profile.quality==1 else 9))
 	for i in number:
 		var angle:=TAU*float(i)/float(number)+rng.randf_range(-.25,.25)
-		var proposed:=p+heading.rotated(Vector3.UP,angle)*radius*rng.randf_range(1.45,2.45)
+		var proposed:=p+heading.rotated(Vector3.UP,angle)*radius*rng.randf_range(1.10,2.0)
 		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(proposed+Vector3.UP*.20,proposed-Vector3.UP*.28,1))
 		if hit.is_empty() or hit.normal.y<.45 or absf(hit.position.y-support.position.y)>.055:continue
 		# Reject crossing walls or solid objects on the way to a receiving surface.
 		var lift:=Vector3.UP*.11
 		var line:=space.intersect_ray(PhysicsRayQueryParameters3D.create(support.position+lift,hit.position+lift,1))
 		if not line.is_empty():continue
-		var decal:=make_mark(owner,proposed,clampf(radius*rng.randf_range(.24,.44),.045,.16))
+		var decal:=make_mark(owner,proposed,clampf(radius*rng.randf_range(.22,.40),.065,.23))
 		decal.set_meta("rk_splash_mark",true)
 
-func spray(owner:int,p:Vector3,direction:Vector3,size:float,count:int)->void:
+func spray(owner:int,p:Vector3,direction:Vector3,size:float,count:int,full_death:bool=false)->void:
 	if count<=0:return
 	limit(particles,budget("particles"))
 	var burst:=CPUParticles3D.new()
 	burst.emitting=false
 	burst.one_shot=true
-	burst.amount=mini(count,5) if Profile.quality==0 else count
-	burst.lifetime=.52
+	burst.amount=mini(count*2,10 if Profile.quality==0 else (26 if Profile.quality==1 else 30)) if full_death else (mini(count,5) if Profile.quality==0 else count)
+	burst.lifetime=.74 if full_death else .52
 	burst.explosiveness=1.0
 	burst.direction=(direction+Vector3.UP*.65).normalized()
-	burst.spread=48
-	burst.initial_velocity_min=.45
-	burst.initial_velocity_max=2.2
+	burst.spread=68.0 if full_death else 48.0
+	burst.initial_velocity_min=.70 if full_death else .45
+	burst.initial_velocity_max=2.55 if full_death else 2.2
 	burst.gravity=Vector3(0,-8,0)
-	burst.scale_amount_min=.60*size
-	burst.scale_amount_max=1.0*size
+	burst.scale_amount_min=(.82 if full_death else .60)*size
+	burst.scale_amount_max=(1.45 if full_death else 1.0)*size
+	burst.set_meta("rk_full_death_burst",full_death)
 	burst.mesh=drop_mesh
 	burst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(burst)
@@ -249,6 +282,43 @@ func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
 
+func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float)->void:
+	if Profile.violence!=2 or count<=0:return
+	var heading:=Vector3(direction.x,0,direction.z).normalized()
+	if heading.length_squared()<.01:heading=Vector3.FORWARD
+	var number:=mini(count,4)
+	for i in number:
+		limit(fragments,budget("parts"))
+		var radial:=heading.rotated(Vector3.UP,(TAU*float(i)/float(number))+.52)
+		var body:=RigidBody3D.new()
+		body.name="ArcadeDebris"
+		body.collision_layer=0
+		body.collision_mask=1
+		body.mass=.06
+		body.linear_damp=1.15
+		body.angular_damp=2.0
+		body.continuous_cd=true
+		var collider:=CollisionShape3D.new()
+		var ball:=SphereShape3D.new()
+		ball.radius=.10*size+.045
+		collider.shape=ball
+		body.add_child(collider)
+		var piece:=MeshInstance3D.new()
+		piece.mesh=arcade_piece_mesh
+		piece.material_override=arcade_piece_material
+		piece.scale=Vector3(.15,.11,.14)*size*rng.randf_range(.87,1.16)
+		piece.rotation=Vector3(.2,float(i)*.85,.1)
+		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(piece)
+		add_child(body)
+		body.global_position=p+Vector3.UP*.23*size+radial*.05
+		body.linear_velocity=radial*(1.3+force*1.4)+Vector3.UP*(1.25+force*.65)
+		body.angular_velocity=Vector3(3.7,-float(i+1),-2.4)
+		body.set_meta("rk_piece_origin",body.global_position)
+		body.set_meta("rk_abstract_piece",true)
+		floor_layer(body)
+		fragments.append({"owner":owner,"node":body,"age":0.0})
+
 func live_impact(rat:RKRat,impact:Dictionary)->void:
 	if Profile.violence==0:return
 	var info:=style(impact.source)
@@ -266,6 +336,7 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	# Preserve the supported pickup root, even for a rat killed in a jump.
 	if Profile.violence==2 and int(info.parts)>0:
 		detach(rat,owner,point,direction,int(info.parts),force)
+		arcade_debris(owner,position_at,direction,size,int(info.parts)+1,force)
 	var roll:=PI*.5*(-1.0 if rat.global_basis.x.dot(direction)<0 else 1.0)
 	for leg in rat.legs:
 		if is_instance_valid(leg) and rat.model.is_ancestor_of(leg):leg.rotation.x=rng.randf_range(-.7,.7)
@@ -286,10 +357,13 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 		rat.model.position=rest
 	if Profile.violence==0:return null
 	var count:=int(info.drops)
-	if count>0:spray(owner,position_at+Vector3.UP*.20*size,direction,size,count if Profile.violence==2 else mini(3,count))
-	var radius:=float(info.radius)*size*(.65 if Profile.violence==1 else 1.0)
+	if count>0:spray(owner,position_at+Vector3.UP*.20*size,direction,size,count if Profile.violence==2 else mini(3,count),Profile.violence==2)
+	# Stronger full-mode splash footprint only. Melee/starter equipment
+	# remain subtle and reduced/off retain the previous effect sizes.
+	var factor:=.65 if Profile.violence==1 else (1.65 if count>0 else 1.0)
+	var radius:=float(info.radius)*size*factor
 	if Profile.violence==2 and radius>0.0 and count>0:
-		scatter_marks(owner,position_at,direction,radius,clampi(int(ceil(count/3.0)),1,5))
+		scatter_marks(owner,position_at,direction,radius,clampi(int(ceil(float(count)*.72)),2,9))
 	return make_mark(owner,mark_anchor(position_at,point,direction,radius),radius) if radius>0.0 else null
 
 func _physics_process(delta:float)->void:
@@ -300,7 +374,8 @@ func _physics_process(delta:float)->void:
 				entries.remove_at(i)
 				continue
 			item.age+=delta
-			if item.age>(10.0 if item.node is RigidBody3D else .80) or item.node.global_position.y < -9:
+			var lifetime:=10.0 if item.node is RigidBody3D else (1.02 if item.node.get_meta("rk_full_death_burst",false) else .80)
+			if item.age>lifetime or item.node.global_position.y < -9:
 				item.node.queue_free()
 				entries.remove_at(i)
 			elif item.node is RigidBody3D:

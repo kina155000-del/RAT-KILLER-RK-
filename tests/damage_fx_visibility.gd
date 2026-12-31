@@ -58,7 +58,7 @@ func run()->void:
 	var parts:Array[RigidBody3D]=[]
 	for entry in fx.fragments:
 		if entry.owner==id:parts.append(entry.node)
-	check(parts.size()==3,"original configured piece count")
+	check(parts.size()==7,"full configured mesh and abstract piece count")
 	var model:RKRat=game.cleanup.records[id].rat
 	for part in parts:
 		check(part.collision_layer==0 and part.collision_mask==1 and not part.is_in_group("rats") and part.find_children("*","MeshInstance3D",true,false).size()>0,"existing visual piece, world-only")
@@ -66,8 +66,14 @@ func run()->void:
 	var separated:=0
 	for part in parts:
 		if is_instance_valid(part) and part.global_position.distance_to(part.get_meta("rk_piece_origin"))>.28:separated+=1
-	check(separated==3,"all pieces separate readably from original pivots")
+	check(separated==7,"all pieces separate readably from original pivots")
 	check(game.cleanup.records[id].rat==model and game.cleanup.records[id].reward==1.0 and game.earned==0.0,"effect does not alter pickup or payout")
 	check(fx.mark_material.albedo_color.r>.92 and fx.mark_material.albedo_color.a>.9,"existing texture no longer double darkened")
+	var abstracts:=0
+	for part in parts:
+		if part.get_meta("rk_abstract_piece",false):abstracts+=1
+	check(abstracts==4,"abstract arcade pieces stay distinct from original mesh")
+	var full_stain:MeshInstance3D=game.cleanup.records[id].stain
+	check(full_stain.material_override==fx.full_mark_material and absf((full_stain.mesh as PlaneMesh).size.x-2.0*.50*.72*1.65)<.002,"full mark visibly larger on receiving surface")
 	print("RK DAMAGE VISIBILITY ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)
