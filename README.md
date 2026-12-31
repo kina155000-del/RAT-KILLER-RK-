@@ -89,6 +89,12 @@ El ratón ocupa media unidad, común/veloz/dorada una, mutante/radiactiva dos, t
 - **Exterminio total**: elimina toda la población; sin reapariciones.
 - Doradas, cantidades, daño, precios, tiempos y probabilidades (salvo recompensas base acordadas) constituyen balance provisional.
 
+## Inicio rápido y carga del escenario
+
+El ejecutable abre una pantalla RK ligera que utiliza la carga en segundo plano del modelo de exterminador y su arma equipada. El lobby conserva al exterminador con el arma equipada y una representación exterior 3D de La Casa; no construye el mapa completo ni sus colisiones, muebles, luces interactivas, navegación o sótano hasta iniciar un contrato. La vista previa usa las proporciones y materiales de la fachada y deberá mantenerse coherente si cambia su diseño. En el menú no se generan mapas de sombras; las misiones conservan la calidad gráfica elegida. El modelo de la camioneta se carga únicamente al entrar en partida. La preparación de misión muestra una breve pantalla de carga antes de construir el mundo, sin alterar la economía ni la población.
+
+La prueba `tests/startup.tscn` comprueba que el arranque no carga recursos de habitaciones o NPC, que se mantiene el equipo visible y que una misión real conserva la geometría, física y dificultad. Una medición local headless con Godot 4.8 comparó 1.382 frente a 131 nodos de fondo y 375 frente a 90 ms de construcción del lobby. No equivale a una medición de FPS ni tiempos de APK en hardware real; los tiempos dependen del dispositivo.
+
 ## Controles
 
 | Acción | PC | Mando | Táctil |

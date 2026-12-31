@@ -1,5 +1,6 @@
 extends Node3D
 
+const LOBBY_BACKDROP=preload("res://scripts/lobby_backdrop.gd")
 const GOLD = Color(0.96,0.76,0.28)
 const INK = Color(0.055,0.085,0.095,0.96)
 const MUTED = Color(0.68,0.76,0.76)
@@ -78,11 +79,13 @@ func _ready() -> void:
 	add_child(layer)
 	build_lobby()
 	show_lobby()
+	if get_tree().root.has_meta("rk_boot_art"):get_tree().root.remove_meta("rk_boot_art")
+	print("RK LOBBY READY")
 
 func apply_quality() -> void:
 	get_viewport().scaling_3d_scale = [0.70,0.88,1.0][Profile.quality]
 	if is_instance_valid(stage) and is_instance_valid(stage.lighting):
-		stage.lighting.shadow_enabled = Profile.quality > 0
+		stage.lighting.shadow_enabled = Profile.quality > 0 and not stage.is_lobby
 
 func create_theme() -> Theme:
 	var t := Theme.new()
@@ -127,7 +130,7 @@ func reset_world() -> void:
 
 func build_lobby() -> void:
 	reset_world()
-	stage = RKHouse.new()
+	stage = LOBBY_BACKDROP.new()
 	world.add_child(stage)
 	stage.build(true,Profile.quality)
 	lobby_avatar = RKVisuals.exterminator(world,Profile.equipped_suit,Profile.equipped_weapon)
@@ -344,7 +347,7 @@ func show_match_setup() -> void:
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Bolsa: %s unidades  ·  %d trampas activas  ·  +%d reservas por tipo" % [RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),int(Profile.equipment_value("trap_stock"))],16,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
-	button(list,"INICIAR MISIÓN",start_match,true)
+	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
 
 func refresh_avatar() -> void:
@@ -468,11 +471,28 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja bolsa · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 deja bolsa · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja bolsa · V lanza bolsa · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 corto deja bolsa / mantener lanza · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
+
+# Paint a real loading state before constructing the heavy playable scene.
+# The existing synchronous mission API remains deterministic for tests/tools.
+func request_match() -> void:
+	if state not in ["lobby","menu","result"] or (state=="result" and not settled):return
+	state="loading"
+	var r:=new_screen()
+	var cover:=ColorRect.new()
+	cover.color=INK
+	r.add_child(cover)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=panel(r,Vector4(.27,.36,.73,.64),Vector4.ZERO)
+	label(center,"CARGANDO LA CASA",27,GOLD)
+	label(center,"Preparando escenario y equipo…",17,MUTED)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if state=="loading":start_match()
 
 func start_match() -> void:
 	if state in ["arrival","playing","driver","departure","paused"] or (state=="result" and not settled):
@@ -754,7 +774,7 @@ func finish_match(success: bool, reason: String) -> void:
 	if settled:
 		coin_label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
 		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
-		button(p,"REPETIR MISIÓN",start_match)
+		button(p,"REPETIR MISIÓN",request_match)
 	else:
 		coin_label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()

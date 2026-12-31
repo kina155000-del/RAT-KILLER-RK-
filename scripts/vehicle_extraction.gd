@@ -5,7 +5,8 @@ signal arrived
 signal departed
 signal driver_ready
 
-const MODEL: PackedScene=preload("res://assets/vehicles/rk_extraction_pickup.glb")
+const MODEL_PATH: String="res://assets/vehicles/rk_extraction_pickup.glb"
+static var model_cache: PackedScene
 const PARK:=Vector3(0,0.075,18.5)
 const ENTRY:=Vector3(-24,0.075,18.5)
 const EXIT:=Vector3(27,0.075,18.5)
@@ -50,7 +51,8 @@ func configure(stage: RKHouse,p: RKPlayer) -> void:
 	truck.name="RKPickup"
 	add_child(truck)
 	truck.rotation.y=YAW
-	model=MODEL.instantiate() as Node3D
+	if model_cache==null:model_cache=ResourceLoader.load(MODEL_PATH,"PackedScene") as PackedScene
+	model=model_cache.instantiate() as Node3D
 	model.name="PickupModel"
 	truck.add_child(model)
 	for part in ["Wheel_FL","Wheel_FR","Wheel_BL","Wheel_BR"]:

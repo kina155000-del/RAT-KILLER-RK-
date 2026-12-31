@@ -1389,3 +1389,16 @@ REGISTRO - Progresión de suministros y recolección dirigida (31/12/2026)
   ambos botones. Trayectoria física, rebotes, recogida y caja de camioneta
   con registro único de carga. Pagos solo tras extracción; dorada sin cambios.
   Prueba automatizada dedicada tests/progression.tscn en GitHub Actions.
+
+
+REGISTRO - Arranque ligero y carga bajo demanda (31/12/2026)
+  startup.tscn muestra RK y progreso de ResourceLoader para avatar/arma al abrir; no espera
+  artificialmente. Lobby 3D de presentación con fachada, jardín, entorno
+  simplificado y avatar/arma reales. No instancia el interior, sótano,
+  colisiones, navegación, roedores ni camioneta. La escena real se carga
+  al pulsar iniciar misión; estado visual de carga, protección ante doble
+  pulsación. Calidad de partida, población, IA y economía se conservan.
+  Comparación headless local: 1382 -> 131 nodos y 375 -> 90 ms para el
+  fondo/lobby (una medición serial en Godot 4.8, no benchmark de APK).
+  Se añade prueba startup de 14 comprobaciones a CI. Mantener la vista
+  de presentación alineada con futuros rediseños de la fachada.

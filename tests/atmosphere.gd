@@ -56,9 +56,9 @@ func run() -> void:
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await physics_ticks()
-	check(game.stage.room_lights.size()==7 and game.stage.light_prompt==null,"lobby seven circuits without gameplay prompt")
+	check(game.stage.get_meta("rk_lightweight_preview",false) and game.stage.room_lights.is_empty() and game.stage.light_prompt==null,"lobby has no gameplay light circuits or prompt")
 	check(game.stage.environment_node.environment.fog_enabled and game.stage.environment_node.environment.fog_density>0.025,"lobby twilight distance fog")
-	check(game.stage.find_child("DecoracionEstatica",false,false)!=null,"street and furniture static batches")
+	check(game.stage.windows.size()==2 and game.stage.find_children("*","CollisionObject3D",true,false).is_empty(),"visible facade without gameplay collision bodies")
 	game.mode=0
 	game.start_match()
 	await Mission.arrival(game)

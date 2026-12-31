@@ -53,7 +53,13 @@ func run() -> void:
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
-	verify(game.stage,1)
+	# Medium-detail art is validated on the actual map, not the fast menu facade.
+	var medium:=RKHouse.new()
+	add_child(medium)
+	medium.build(false,1)
+	verify(medium,1)
+	medium.queue_free()
+	await get_tree().process_frame
 	Profile.quality=0
 	game.start_match()
 	await Mission.arrival(game)
