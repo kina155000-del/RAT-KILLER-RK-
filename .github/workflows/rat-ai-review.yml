@@ -8,6 +8,7 @@ on:
       - 'scripts/rat.gd'
       - 'scripts/rat_explore.gd'
       - 'tests/rat_explore.gd'
+      - 'tests/house_tour.gd'
 permissions:
   contents: read
 concurrency:
