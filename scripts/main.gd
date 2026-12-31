@@ -239,6 +239,7 @@ func header(parent: Control) -> void:
 	label(names,"División de exterminio · v0.1",14,MUTED)
 	var wallet := vbox(row,0)
 	var c := coin_label(wallet,"%s MONEDAS" % RKRules.money(Profile.coins),23,GOLD)
+	c.name="WalletAmount"
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stat := label(wallet,"%s bajas totales" % Profile.total_kills,14,MUTED)
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -476,11 +477,89 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
+	button(list,"CÓDIGOS SECRETOS  →",show_secret_codes)
 	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja una bolsa · V lanza una bolsa · G coloca o retira trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 corto deja una bolsa / mantener lanza una · LB coloca o retira trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
+
+
+# Keep code entry in its own lobby-only menu: no player input is routed here.
+# The on-screen alphabet works with directional focus, including TV remotes.
+func show_secret_codes() -> void:
+	var list:=page("CÓDIGOS SECRETOS","Introduce un código especial para canjear sus beneficios.")
+	var entry:=LineEdit.new()
+	entry.name="SecretCodeEntry"
+	entry.placeholder_text="Introduce tu código"
+	entry.max_length=24
+	entry.custom_minimum_size.y=54
+	entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	entry.add_theme_font_size_override("font_size",24)
+	entry.add_theme_stylebox_override("normal",style(Color(0.09,0.14,0.15),Color(0.25,0.34,0.34),1,6))
+	entry.add_theme_stylebox_override("focus",style(Color(0.09,0.14,0.15),GOLD,2,6))
+	entry.virtual_keyboard_enabled=not tv_mode
+	list.add_child(entry)
+	var grid:=GridContainer.new()
+	grid.columns=12
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
+	list.add_child(grid)
+	var keys:Array[Button]=[]
+	for character in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
+		var key:=button(grid,character,func():
+			if entry.text.length()<entry.max_length:
+				entry.text+=character
+				entry.caret_column=entry.text.length()
+		)
+		key.name="SecretKey"+character
+		key.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		keys.append(key)
+	var action_row:=HBoxContainer.new()
+	list.add_child(action_row)
+	var backspace:=button(action_row,"BORRAR ÚLTIMO",func():
+		if not entry.text.is_empty():
+			entry.text=entry.text.left(entry.text.length()-1)
+			entry.caret_column=entry.text.length()
+	)
+	var clear:=button(action_row,"LIMPIAR",func():entry.clear())
+	var submit:=func():
+		var feedback:=list.get_node("SecretFeedback") as Label
+		_submit_secret_code(entry,feedback)
+	var redeem:=button(action_row,"CANJEAR",submit,true)
+	redeem.name="SecretRedeem"
+	for control in [backspace,clear,redeem]:
+		control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var result:=label(list,"Puedes escribir con el teclado o usar los botones.",18,MUTED)
+	result.name="SecretFeedback"
+	result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	result.custom_minimum_size.y=36
+	entry.text_submitted.connect(func(_text: String):_submit_secret_code(entry,result))
+	button(list,"VOLVER A CONFIGURACIÓN",show_settings)
+	# Explicit vertical focus connections keep pad/remote navigation reliable.
+	entry.focus_neighbor_bottom=entry.get_path_to(keys[0])
+	for i in keys.size():
+		if i<12:keys[i].focus_neighbor_top=keys[i].get_path_to(entry)
+		else:keys[i].focus_neighbor_top=keys[i].get_path_to(keys[i-12])
+		if i<keys.size()-12:keys[i].focus_neighbor_bottom=keys[i].get_path_to(keys[i+12])
+		else:keys[i].focus_neighbor_bottom=keys[i].get_path_to(backspace if i%12<4 else (clear if i%12<8 else redeem))
+	if tv_mode or not Input.get_connected_joypads().is_empty():
+		keys[0].grab_focus()
+	else:
+		entry.grab_focus()
+
+func _submit_secret_code(entry: LineEdit,result: Label) -> void:
+	# Clear before processing so a duplicate queued activation is harmless.
+	var attempt:=entry.text.strip_edges()
+	if attempt.is_empty():return
+	entry.clear()
+	var reply:Dictionary=Profile.redeem_secret_code(attempt)
+	result.text=str(reply.message)
+	result.add_theme_color_override("font_color",GOLD if reply.ok else Color(1.0,0.61,0.44))
+	if not reply.ok:return
+	var wallet:=screen.find_child("WalletAmount",true,false) as Label
+	if is_instance_valid(wallet):
+		wallet.text="%s MONEDAS" % RKRules.money(Profile.coins)
 
 # Paint a real loading state before constructing the heavy playable scene.
 # The existing synchronous mission API remains deterministic for tests/tools.
