@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks := 0
 var failures := 0
@@ -60,12 +61,13 @@ func run() -> void:
 	check(game.stage.find_child("DecoracionEstatica",false,false)!=null,"street and furniture static batches")
 	game.mode=0
 	game.start_match()
+	await Mission.arrival(game)
 	await physics_ticks()
 	var stage: RKHouse=game.stage
 	var player: RKPlayer=game.player
 	for rat in get_tree().get_nodes_in_group("rats"):
 		rat.set_physics_process(false)
-	check(stage.blocked.size()==34 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-7.5,0,4.6)) and not stage.clear_at(Vector3(0,0,14)),"updated house footprints and playable boundary")
+	check(stage.blocked.size()==33 and stage.clear_at(Vector3(0,0,8.7)) and not stage.clear_at(Vector3(-7.5,0,4.6)) and not stage.clear_at(Vector3(0,0,14)),"house footprints and rat nav boundary preserved; curb access separately tested")
 	var all_on:=true
 	for id in stage.room_lights:
 		all_on=all_on and stage.room_lights[id].on and stage.room_lights[id].lights[0].visible
@@ -101,11 +103,12 @@ func run() -> void:
 	await aim_at_switch("porche")
 	await get_tree().create_timer(0.7).timeout
 	check(stage.current_switch=="porche" and stage.environment_node.environment.fog_density>0.025,"porch accessible and outside fog returns")
-	game.finish_match(false,"Atmosphere test")
+	await Mission.depart(game)
 	game.build_lobby()
 	game.show_lobby()
 	Profile.touch=true
 	game.start_match()
+	await Mission.arrival(game)
 	await physics_ticks()
 	stage=game.stage
 	player=game.player
@@ -125,6 +128,6 @@ func run() -> void:
 	get_viewport().push_input(ev,true)
 	await physics_ticks()
 	check(not game.button_touches.has(3),"touch release clears button ownership")
-	game.finish_match(false,"Atmosphere test")
+	await Mission.depart(game)
 	print("RK atmosphere: %d/%d passed" % [checks-failures,checks])
 	get_tree().quit(1 if failures else 0)

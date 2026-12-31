@@ -23,6 +23,7 @@ var lure_time := 0.0
 var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
+var retained := false
 var rng := RandomNumberGenerator.new()
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
@@ -143,9 +144,14 @@ func hit(amount: int) -> void:
 	hp -= amount
 	if hp <= 0:
 		dead = true
-		visible = false
 		set_physics_process(false)
+		velocity=Vector3.ZERO
+		set_deferred("collision_layer",0)
+		set_deferred("collision_mask",0)
+		remove_from_group("rats")
 		eliminated.emit(self)
-		queue_free()
+		if not retained:
+			hide()
+			queue_free()
 	else:
 		recalc = 0.0

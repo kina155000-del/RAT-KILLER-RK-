@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 func _ready() -> void:
 	call_deferred("run")
@@ -22,18 +23,36 @@ func run() -> void:
 	await get_tree().process_frame
 	game.mode=0
 	game.start_match()
+	await Mission.arrival(game)
 	var rat:=RKRat.new()
 	game.world.add_child(rat)
+	rat.position=Vector3(0,0,8.0)
 	rat.setup("mouse",game.stage,game.player,1.0)
 	rat.set_physics_process(false)
 	game.active_rats+=1
 	rat.eliminated.connect(game.on_rat_eliminated)
 	rat.hit(9999)
+	assert(game.earned==0 and not game.settled)
+	await Mission.collect_all(game)
 	assert(game.earned==0.5 and not game.settled)
+	if args[0]=="crash":
+		# A second uncollected rodent must not be recovered as money.
+		var uncollected:=RKRat.new()
+		game.world.add_child(uncollected)
+		uncollected.position=Vector3(0,0,8.0)
+		uncollected.setup("gold",game.stage,game.player,1.0)
+		game.active_rats+=1
+		uncollected.eliminated.connect(game.on_rat_eliminated)
+		uncollected.hit(99999)
+		assert(game.earned==0.5 and Profile.cargo_reward==0.5)
+		# Simulated abrupt process exit: no close notification, only disk journal.
+		print("CARGO JOURNAL EXIT WITHOUT CLOSE: crash")
+		get_tree().quit(0)
+		return
 	if args[0]=="paused":
 		game.pause_match()
 	elif args[0]=="result":
-		game.finish_match(false,"Done")
+		await Mission.depart(game)
 		assert(game.settled and Profile.coins==0.5)
 	# Exercise precisely the close-request notification, even on headless CI.
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)

@@ -48,6 +48,7 @@ var pending_attack := 0.0
 var fire_input_armed := false
 var attack_anim := 0.0
 var gait := 0.0
+var combat_enabled:=true
 var rng := RandomNumberGenerator.new()
 
 static func add_binding(action: StringName, event: InputEvent) -> void:
@@ -85,7 +86,7 @@ static func bind_inputs() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = pair[1]
 		add_binding(pair[0],e)
-	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
+	for pair in [["rk_trap",JOY_BUTTON_LEFT_SHOULDER],["rk_trap_next",JOY_BUTTON_BACK],["rk_drop_bag",JOY_BUTTON_LEFT_STICK],["rk_reload",JOY_BUTTON_X],["rk_pause",JOY_BUTTON_START],["rk_pause",JOY_BUTTON_B],["rk_attack_pad_rb",JOY_BUTTON_RIGHT_SHOULDER],["rk_attack_pad_a",JOY_BUTTON_A],["rk_forward",JOY_BUTTON_DPAD_UP],["rk_back",JOY_BUTTON_DPAD_DOWN],["rk_left",JOY_BUTTON_DPAD_LEFT],["rk_right",JOY_BUTTON_DPAD_RIGHT],["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pair[1]
 		add_binding(pair[0],e)
@@ -179,7 +180,7 @@ func add_gloved_arm(grip: Vector3, elbow: Vector3, label: String) -> void:
 	sleeve.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func queue_attack() -> void:
-	if enabled and fire_input_armed and reloading <= 0.0:
+	if enabled and combat_enabled and fire_input_armed and reloading <= 0.0:
 		pending_attack = 0.10
 
 func _input(event: InputEvent) -> void:
@@ -297,12 +298,12 @@ func _physics_process(delta: float) -> void:
 	weapon_model.rotation = weapon_model.rotation.lerp(pose,smoothing)
 
 func reload_weapon() -> void:
-	if enabled and stats.mag > 0 and ammo < stats.mag and reloading <= 0.0:
+	if enabled and combat_enabled and stats.mag > 0 and ammo < stats.mag and reloading <= 0.0:
 		reloading = stats.reload
 		weapon_changed.emit()
 
 func damage(amount: int) -> void:
-	if not enabled:
+	if not enabled or not combat_enabled:
 		return
 	hp = maxi(0,hp-amount)
 	health_changed.emit()
@@ -314,6 +315,7 @@ func ray(start: Vector3,end: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 func attack() -> void:
+	if not enabled or not combat_enabled:return
 	if not enabled or cooldown>0.0 or reloading>0.0:
 		return
 	if stats.mag > 0:

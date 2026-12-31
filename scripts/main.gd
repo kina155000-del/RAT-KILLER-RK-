@@ -9,6 +9,14 @@ var lobby_avatar: Node3D
 var lobby_camera: Camera3D
 var player: RKPlayer
 var trap_kit: RKTrapKit
+var cleanup: RKCleanup
+var vehicle: RKExtractionVehicle
+var cleanup_mode:=false
+var mission_defeat:=false
+var departure_confirmed:=false
+var paused_state:="playing"
+var interact_control: Button
+var drop_control: Button
 var hud_trap: Label
 var trap_control: Button
 var trap_next_control: Button
@@ -141,6 +149,8 @@ func reset_touch_controls() -> void:
 	pause_control = null
 	trap_control = null
 	trap_next_control = null
+	interact_control=null
+	drop_control=null
 	if is_instance_valid(player):
 		player.clear_touch()
 
@@ -430,14 +440,14 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interruptores · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interruptores · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interruptor cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · T deja bolsa · G coloca trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · L3 deja bolsa · LB coloca trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
 
 func start_match() -> void:
-	if state in ["playing","paused"] or (state=="result" and not settled):
+	if state in ["arrival","playing","driver","departure","paused"] or (state=="result" and not settled):
 		return
 	var new_id: int = Profile.begin_mission()
 	if new_id==0:
@@ -446,17 +456,21 @@ func start_match() -> void:
 	mission_id=new_id
 	credited_rats.clear()
 	pending_success=false
+	cleanup_mode=false
+	mission_defeat=false
+	departure_confirmed=false
 	reset_world()
 	stage = RKHouse.new()
 	world.add_child(stage)
 	stage.build(false,Profile.quality)
+	stage.set_meta("mission_interaction_managed",true)
 	player = RKPlayer.new()
 	world.add_child(player)
 	player.position = Vector3(0,0.12,8.7)
 	player.setup()
 	player.touch_enabled=touch_controls_enabled()
-	player.resume_inputs()
-	player.defeated.connect(func(): finish_match(false,"El exterminador ha caído"))
+	player.suspend()
+	player.defeated.connect(func(): mission_defeat=true; enter_cleanup(false,"Has caído. Regresa al vehículo con la carga."))
 	player.health_changed.connect(update_hud)
 	player.weapon_changed.connect(update_hud)
 	trap_kit = RKTrapKit.new()
@@ -464,8 +478,10 @@ func start_match() -> void:
 	trap_kit.setup(stage,player,Profile.traps,Profile.equipped_trap)
 	trap_kit.changed.connect(update_hud)
 	trap_kit.notice.connect(func(text: String): status_line=text; status_time=2.0; update_hud())
-	player.trap_requested.connect(trap_kit.place)
-	player.trap_cycle_requested.connect(trap_kit.cycle)
+	player.trap_requested.connect(func():
+		if not cleanup_mode:trap_kit.place())
+	player.trap_cycle_requested.connect(func():
+		if not cleanup_mode:trap_kit.cycle())
 	settled=false
 	kills=0
 	earned=0.0
@@ -474,13 +490,108 @@ func start_match() -> void:
 	respawn_queue=0
 	spawn_cooldown=0
 	remaining_time=float(duration)
-	status_line="MISIÓN ACTIVA"
-	status_time=3
+	status_line=""
+	status_time=0
+	cleanup=RKCleanup.new()
+	world.add_child(cleanup)
+	cleanup.configure(player,stage,mission_id)
+	cleanup.changed.connect(update_hud)
+	cleanup.notice.connect(func(_message: String): update_hud())
+	vehicle=RKExtractionVehicle.new()
+	world.add_child(vehicle)
+	vehicle.configure(stage,player)
+	cleanup.vehicle=vehicle
+	vehicle.arrived.connect(_on_arrived)
+	vehicle.departed.connect(_on_departed)
+	state="arrival"
+	build_hud()
+	vehicle.begin_arrival()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _on_arrived() -> void:
+	if state!="arrival":return
 	state="playing"
+	player.resume_inputs()
 	for i in int(RKRules.DIFFICULTIES[difficulty].population):
 		spawn_rat()
-	build_hud()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
+	status_line=""
+	status_time=0
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
+	update_hud()
+
+func enter_cleanup(success: bool, reason: String) -> void:
+	if state!="playing" or cleanup_mode:return
+	cleanup_mode=true
+	pending_success=success
+	result_reason=reason
+	respawn_queue=0
+	player.combat_enabled=false
+	player.clear_touch()
+	trap_kit.process_mode=Node.PROCESS_MODE_DISABLED
+	# End scoring immediately, but retain every registered corpse and bag.
+	for rat in get_tree().get_nodes_in_group("rats"):
+		if rat.get_parent()==world and not rat.dead:
+			rat.set_physics_process(false)
+			rat.queue_free()
+	active_rats=0
+	status_line=""
+	status_time=0
+	update_hud()
+
+func interaction_action() -> Dictionary:
+	if state=="driver":
+		return {"kind":"depart","label":"PARTIR"}
+	if state!="playing" or not is_instance_valid(cleanup):return {}
+	var point:=player.global_position
+	if cleanup.carried!=0 and vehicle.can_load(point):
+		return {"kind":"deposit","label":"CARGAR"}
+	if cleanup.carried==0 and vehicle.can_board(point):
+		return {"kind":"board","label":"SUBIR"}
+	if stage.nearby_interactable(player.camera)!="":
+		return {} # The house maintains its native targeted door/light prompt.
+	var bag_id:=cleanup.nearby_bag()
+	if cleanup.carried==0 and bag_id!=0:
+		return {"kind":"pickup","id":bag_id,"label":"BOLSA"}
+	var corpse:=cleanup.nearby_corpse()
+	if corpse!=0 and cleanup.load_units()+int(cleanup.records[corpse].volume)<=RKCleanup.BAG_MAX:
+		return {"kind":"collect","id":corpse,"label":"RECOGER"}
+	if cleanup.carried!=0:
+		return {"kind":"drop","label":"DEJAR"}
+	return {}
+
+func interact() -> void:
+	var action:=interaction_action()
+	match action.get("kind",""):
+		"deposit":
+			if cleanup.deposit():
+				earned=cleanup.delivered_reward
+				vehicle.add_cargo(1)
+		"board":
+			if vehicle.board(player):
+				player.suspend()
+				state="driver"
+				status_line=""
+				status_time=0
+		"depart":
+			if vehicle.begin_departure():
+				state="departure"
+		"collect":cleanup.collect(int(action.id))
+		"pickup":cleanup.pickup(int(action.id))
+		"drop":cleanup.drop()
+		_:
+			if state=="playing":stage.request_light_toggle()
+	update_hud()
+
+func _on_departed() -> void:
+	if state!="departure" or departure_confirmed:return
+	departure_confirmed=true
+	finish_match(pending_success and not mission_defeat,result_reason if pending_success else "Misión finalizada")
+
+func _physics_process(_delta: float) -> void:
+	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION):
+		interact()
+	if state=="playing" and Input.is_action_just_pressed("rk_drop_bag"):
+		cleanup.drop()
 
 func spawn_rat() -> RKRat:
 	var id := RKRules.roll_species(difficulty,rng)
@@ -495,7 +606,7 @@ func spawn_rat() -> RKRat:
 	return rat
 
 func on_rat_eliminated(rat: RKRat) -> void:
-	if state!="playing" or not is_instance_valid(rat) or not rat.dead or rat.get_parent()!=world:
+	if state!="playing" or cleanup_mode or not is_instance_valid(rat) or not rat.dead or rat.get_parent()!=world:
 		return
 	var instance_id:=rat.get_instance_id()
 	if credited_rats.has(instance_id):
@@ -504,21 +615,21 @@ func on_rat_eliminated(rat: RKRat) -> void:
 	active_rats=maxi(0,active_rats-1)
 	kills+=1
 	var reward := RKRules.reward_for(rat.species,gold_time>0)
-	earned+=reward
-	status_line="+%s  ·  %s" % [RKRules.money(reward),rat.data.name]
-	status_time=1.8
+	cleanup.register_death(rat,reward)
+	status_line=""
+	status_time=0
 	if rat.species=="gold":
 		gold_time=RKRules.GOLD_DURATION
-		status_line="¡RATA DORADA! +500 · MONEDAS ×2"
-		status_time=4.0
+		status_line=""
+		status_time=0
 	if mode==0:
 		respawn_queue+=1
 	elif mode==1 and kills>=RKRules.target(difficulty,mode):
 		pending_success=true
-		call_deferred("finish_if_current",mission_id,"Contrato completado")
+		enter_cleanup(true,"Contrato completado")
 	elif mode==2 and active_rats==0:
 		pending_success=true
-		call_deferred("finish_if_current",mission_id,"Exterminio total completado")
+		enter_cleanup(true,"Exterminio total completado")
 	update_hud()
 
 func build_hud() -> void:
@@ -541,6 +652,8 @@ func build_hud() -> void:
 	trap_control=hud_ui.place
 	trap_next_control=hud_ui.cycle
 	pause_control=hud_ui.pause
+	interact_control=hud_ui.cargo_action
+	drop_control=hud_ui.drop_action
 	update_hud()
 
 func update_hud() -> void:
@@ -548,8 +661,9 @@ func update_hud() -> void:
 		hud_ui.refresh()
 
 func pause_match() -> void:
-	if state!="playing":
+	if state not in ["playing","driver"]:
 		return
+	paused_state=state
 	state="paused"
 	player.suspend()
 	world.process_mode=Node.PROCESS_MODE_DISABLED
@@ -558,42 +672,40 @@ func pause_match() -> void:
 	var p := panel(r,Vector4(0.28,0.25,0.72,0.75),Vector4(0,0,0,0))
 	label(p,"MISIÓN EN PAUSA",30,GOLD)
 	button(p,"CONTINUAR",resume_match,true).grab_focus()
-	RKCoin.mark_button(button(p,"FINALIZAR Y CONSERVAR MONEDAS",func(): finish_match(false,"Misión abandonada")),true)
+	label(p,"Para terminar, vuelve al vehículo y confirma la salida.",18).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 func resume_match() -> void:
 	if state!="paused":
 		return
-	state="playing"
+	state=paused_state
 	world.process_mode=Node.PROCESS_MODE_INHERIT
 	build_hud()
-	player.resume_inputs()
+	if state=="playing":player.resume_inputs()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if touch_controls_enabled() else Input.MOUSE_MODE_CAPTURED
 
 func finish_if_current(session_id: int, reason: String) -> void:
 	if session_id==mission_id:
-		finish_match(true,reason)
+		enter_cleanup(true,reason)
 
 func finish_match(success: bool, reason: String) -> void:
-	if settled or state not in ["playing","paused","result"]:
+	if settled or state not in ["departure","result"] or not departure_confirmed:
 		return
 	if state=="result":
 		success=result_success
 		reason=result_reason
-	elif pending_success and not success:
-		success=true
-		reason="Objetivo completado"
 	result_success=success
 	result_reason=reason
 	state="result"
 	player.suspend()
 	world.process_mode=Node.PROCESS_MODE_DISABLED
+	earned=cleanup.delivered_reward
 	settled=Profile.settle(earned,kills,success,mission_id)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var r := new_screen()
 	header(r)
 	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
 	label(p,reason,30,GOLD)
-	label(p,"Roedores eliminados: %d" % kills,23)
+	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
 	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if settled:
 		coin_label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
@@ -607,13 +719,13 @@ func _process(delta: float) -> void:
 	clock+=delta
 	if is_instance_valid(lobby_avatar):
 		RKVisuals.animate_exterminator(lobby_avatar,clock)
-	if state=="playing":
+	if state in ["playing","driver"]:
 		gold_time=maxf(0.0,gold_time-delta)
 		status_time=maxf(0.0,status_time-delta)
-		if mode==0:
+		if state=="playing" and not cleanup_mode and mode==0:
 			remaining_time=maxf(0.0,remaining_time-delta)
 			if remaining_time<=0:
-				finish_match(true,"Tiempo agotado")
+				enter_cleanup(true,"Tiempo agotado")
 				return
 			spawn_cooldown-=delta
 			if respawn_queue>0 and spawn_cooldown<=0:
@@ -627,14 +739,20 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Route genuine multitouch independently of the mouse emulation used by menus.
-	if state != "playing" or not is_instance_valid(player) or not touch_controls_enabled():
+	if state not in ["playing","driver"] or not is_instance_valid(player) or not touch_controls_enabled():
 		return
 	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch:
 		get_viewport().set_input_as_handled()
 		if event.pressed and not event.canceled:
-			if is_instance_valid(attack_control) and attack_control.get_global_rect().has_point(event.position):
+			if is_instance_valid(interact_control) and interact_control.visible and interact_control.get_global_rect().has_point(event.position):
+				button_touches[event.index]=interact_control
+				interact()
+			elif is_instance_valid(drop_control) and drop_control.visible and drop_control.get_global_rect().has_point(event.position):
+				button_touches[event.index]=drop_control
+				cleanup.drop()
+			elif state=="playing" and not cleanup_mode and is_instance_valid(attack_control) and attack_control.visible and attack_control.get_global_rect().has_point(event.position):
 				if attack_touch == -1:
 					attack_touch = event.index
 					player.touch_fire = true
@@ -643,13 +761,13 @@ func _input(event: InputEvent) -> void:
 			elif is_instance_valid(reload_control) and reload_control.visible and reload_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = reload_control
 				player.reload_weapon()
-			elif is_instance_valid(trap_control) and trap_control.get_global_rect().has_point(event.position):
+			elif state=="playing" and not cleanup_mode and is_instance_valid(trap_control) and trap_control.visible and trap_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = trap_control
 				trap_kit.place()
-			elif is_instance_valid(trap_next_control) and trap_next_control.get_global_rect().has_point(event.position):
+			elif state=="playing" and not cleanup_mode and is_instance_valid(trap_next_control) and trap_next_control.visible and trap_next_control.get_global_rect().has_point(event.position):
 				button_touches[event.index] = trap_next_control
 				trap_kit.cycle()
-			elif is_instance_valid(pause_control) and pause_control.get_global_rect().has_point(event.position):
+			elif is_instance_valid(pause_control) and pause_control.visible and pause_control.get_global_rect().has_point(event.position):
 				pause_match()
 			elif is_instance_valid(stage) and stage.accepts_light_touch(event.position):
 				button_touches[event.index] = stage.light_prompt
@@ -674,7 +792,7 @@ func _input(event: InputEvent) -> void:
 
 func handle_back() -> void:
 	match state:
-		"playing": pause_match()
+		"playing","driver": pause_match()
 		"paused": resume_match()
 		"menu": show_lobby()
 		"result":
@@ -692,17 +810,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			handle_back()
 
 func _joy_connection_changed(_device: int, connected: bool) -> void:
-	if not connected and state == "playing":
+	if not connected and state in ["playing","driver"]:
 		pause_match()
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and state=="playing":
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and state in ["playing","driver"]:
 		pause_match()
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		handle_back()
 	elif what==NOTIFICATION_WM_CLOSE_REQUEST:
-		if state in ["playing","paused","result"] and not settled:
-			finish_match(pending_success,"Misión cerrada")
-			if not settled:
-				return
+		if state in ["arrival","playing","driver","departure","paused","result"] and not settled:
+			# OS-close is not an in-game exit; persist delivered cargo once.
+			settled=Profile.settle(cleanup.delivered_reward,kills,false,mission_id)
+			if not settled:return
 		get_tree().quit()

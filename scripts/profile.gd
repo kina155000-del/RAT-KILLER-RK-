@@ -1,7 +1,7 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
@@ -18,6 +18,9 @@ var quality: int = 1
 var touch: bool = false
 var last_settled_session: int = 0
 var active_session: int = 0
+var cargo_session: int = 0
+var cargo_reward: float = 0.0
+var cargo_delivered: int = 0
 var profile_warning := ""
 var save_error := ""
 var write_blocked := false
@@ -30,7 +33,7 @@ func _defaults() -> Dictionary:
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap",
 		"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
-		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0}
+		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
 func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUNTER) -> int:
 	if not (value is float or value is int) or not is_finite(float(value)):
@@ -47,7 +50,7 @@ func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,
-		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session}
+		"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
 	coins=data.coins
@@ -64,6 +67,9 @@ func _apply(data: Dictionary) -> void:
 	quality=data.quality
 	touch=data.touch
 	last_settled_session=data.last_settled_session
+	cargo_session=data.cargo_session
+	cargo_reward=data.cargo_reward
+	cargo_delivered=data.cargo_delivered
 
 # Reject unreadable/future profiles without overwriting their bytes. V1 was the
 # original unversioned format; normalize fields independently and retain valid data.
@@ -122,6 +128,12 @@ func _read_candidate(path: String) -> Dictionary:
 	var tactile: Variant=raw.get("touch",data.touch)
 	data.touch=tactile if tactile is bool else data.touch
 	data.last_settled_session=_whole(raw.get("last_settled_session",0),0)
+	if version>=5:
+		var cs:=_whole(raw.get("cargo_session",0),0)
+		if cs==data.last_settled_session+1:
+			data.cargo_session=cs
+			data.cargo_reward=_half(float(raw.get("cargo_reward",0.0))) if raw.get("cargo_reward",0.0) is float or raw.get("cargo_reward",0.0) is int else 0.0
+			data.cargo_delivered=_whole(raw.get("cargo_delivered",0),0)
 	return {"status":"valid","data":data}
 
 func load_profile() -> bool:
@@ -152,6 +164,14 @@ func load_profile() -> bool:
 		_apply(selected.data)
 	else:
 		_apply(_defaults())
+	# A commit-protected cargo journal survives an app kill. Recovery never pays
+	# uncollected rodents, and clears the journal in the same settlement write.
+	if cargo_session>last_settled_session:
+		active_session=cargo_session
+		if not settle(cargo_reward,cargo_delivered,false,active_session):
+			write_blocked=true
+			profile_warning="Carga recuperada pendiente: vuelve a abrir tras liberar almacenamiento."
+			return false
 	if not profile_warning.is_empty():
 		push_warning(profile_warning)
 	return true
@@ -301,6 +321,15 @@ func begin_mission() -> int:
 	active_session=last_settled_session+1
 	return active_session
 
+func checkpoint_cargo(session_id: int, reward: float, delivered: int) -> bool:
+	if session_id!=active_session or session_id<=last_settled_session or reward<cargo_reward or delivered<cargo_delivered:
+		return false
+	var before:=_snapshot()
+	cargo_session=session_id
+	cargo_reward=_half(reward)
+	cargo_delivered=delivered
+	return _commit(before)
+
 func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
 		return false
@@ -310,6 +339,9 @@ func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 	matches=mini(MAX_COUNTER,matches+1)
 	wins=mini(matches,wins+int(success))
 	last_settled_session=session_id
+	cargo_session=0
+	cargo_reward=0.0
+	cargo_delivered=0
 	if not _commit(before):
 		return false
 	active_session=0

@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks:=0
 var failures:=0
@@ -77,12 +78,13 @@ func clear_rats() -> void:
 
 func prepare(id: String) -> void:
 	if game.state in ["playing","paused"]:
-		game.finish_match(false,"Prueba")
+		await Mission.depart(game)
 	# Persist the exact bought item but exercise the usual mission entry.
 	Profile.equip_weapon(id)
 	game.mode=0
 	game.difficulty=0
 	game.start_match()
+	await Mission.arrival(game)
 	player=game.player
 	await clear_rats()
 	player.position=Vector3(0,0.03,9.7)
@@ -266,9 +268,9 @@ func run() -> void:
 	await get_tree().physics_frame
 	aim_at(lethal[0])
 	await attack_once()
-	check(game.kills==4 and is_equal_approx(float(game.earned),4.0*float(RKRules.reward_for("common",false))) and game.gold_time==0,"four actual pulse kills pay base once only")
+	check(game.kills==4 and game.earned==0 and is_equal_approx(Mission.pending_reward(game),4.0*float(RKRules.reward_for("common",false))) and game.gold_time==0,"four actual pulse kills register base once, no payout before delivery")
 	await wait_for(0.40)
-	game.finish_match(false,"Prueba")
+	await Mission.depart(game)
 	check(game.settled,"actual mission settles")
 	game.build_lobby()
 	game.show_lobby()

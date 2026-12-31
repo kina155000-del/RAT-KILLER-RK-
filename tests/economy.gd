@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks:=0
 var failures:=0
@@ -28,6 +29,7 @@ func _ready() -> void:
 func rat(game: Node,id: String) -> RKRat:
 	var r:=RKRat.new()
 	game.world.add_child(r)
+	r.position=Vector3(0,0,8.0)
 	r.setup(id,game.stage,game.player,1.0)
 	r.add_to_group("rats")
 	r.set_physics_process(false)
@@ -68,7 +70,7 @@ func run() -> void:
 	check(Profile.load_profile() and Profile.coins==12000 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
 	check(Profile.weapons=={"broom":2,"pistol":4} and Profile.suits==["basic","reinforced"],"owned inventory normalized, unknowns rejected")
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
-	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==4,"migration writes schema 4")
+	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==5,"migration writes schema 5")
 	check(FileAccess.file_exists(PATH+".bak"),"previous valid copy retained")
 	check(not Profile.buy_weapon("pistol") and not Profile.buy_suit("reinforced") and not Profile.buy_weapon("fake"),"existing and unknown purchases rejected")
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")
@@ -132,6 +134,7 @@ func run() -> void:
 	game.mode=0
 	game.difficulty=0
 	game.start_match()
+	await Mission.arrival(game)
 	check(game.state=="playing","mission starts through actual entry")
 	var current: int=game.mission_id
 	game.start_match()
@@ -140,30 +143,32 @@ func run() -> void:
 	ordinary.hit(9999)
 	ordinary.hit(9999)
 	ordinary.eliminated.emit(ordinary)
-	check(game.kills==1 and game.earned==1 and game.gold_time==0,"duplicate hit and signal count once; no non-gold bonus")
+	check(game.kills==1 and game.earned==0 and Mission.pending_reward(game)==1 and game.gold_time==0,"duplicate hit and signal count once; no non-gold bonus")
 	var gold:=rat(game,"gold")
 	gold.hit(9999)
-	check(game.earned==501 and game.gold_time==RKRules.GOLD_DURATION,"gold gives exactly 500 and activates")
+	check(game.earned==0 and Mission.pending_reward(game)==501 and game.gold_time==RKRules.GOLD_DURATION,"gold gives exactly 500 and activates")
 	rat(game,"fast").hit(9999)
-	check(game.earned==505,"fast base 2 doubled only by active gold")
+	check(game.earned==0 and Mission.pending_reward(game)==505,"fast base 2 doubled only by active gold")
 	game.gold_time=5
 	rat(game,"gold").hit(9999)
 	rat(game,"tank").hit(9999)
-	check(game.earned==1045 and game.gold_time==RKRules.GOLD_DURATION,"second gold pays 500, resets not stacks")
+	check(game.earned==0 and Mission.pending_reward(game)==1045 and game.gold_time==RKRules.GOLD_DURATION,"second gold pays 500, resets not stacks")
 	game.gold_time=0.01
 	game._process(0.02)
 	rat(game,"radio").hit(9999)
-	check(game.earned==1055 and game.gold_time==0,"bonus expiry, base 10")
+	check(game.earned==0 and Mission.pending_reward(game)==1055 and game.gold_time==0,"bonus expiry, base 10")
 	rat(game,"mouse").hit(9999)
-	check(game.earned==1055.5,"mouse earns exactly half a coin")
+	check(game.earned==0 and Mission.pending_reward(game)==1055.5,"mouse earns exactly half a coin")
+	await Mission.collect_all(game)
+	check(game.earned==1055.5,"entire delivered ledger registers exact reward")
 	var mission_earned: float=game.earned
 	var mission_kills: int=game.kills
 	before=Profile.coins
 	var matches_before: int=Profile.matches
 	game.pause_match()
 	check(DirAccess.make_dir_absolute(tmp_path)==OK,"inject failure during actual paused abandonment")
-	game.finish_match(false,"Misión abandonada")
-	check(not game.settled and game.state=="result" and Profile.coins==before and game.earned==mission_earned,"failed mission result holds earnings for retry")
+	await Mission.depart(game)
+	check(not game.settled and game.state=="result" and Profile.coins==before and game.earned==mission_earned,"failed departure result holds delivered earnings for retry")
 	game.start_match()
 	check(game.mission_id==current and game.state=="result","cannot overwrite failed result with new mission")
 	# Integration regression: Back cannot bypass the pending-result retry gate.
@@ -182,26 +187,28 @@ func run() -> void:
 	check(game.state=="result" and not game.settled and game.earned==mission_earned,"Android Back cannot discard failed settlement")
 	check(DirAccess.remove_absolute(tmp_path)==OK,"allow actual result retry")
 	game.finish_match(false,"Misión abandonada")
-	check(game.settled and game.state=="result" and Profile.coins==before+mission_earned and Profile.matches==matches_before+1,"paused abandonment settles earned once")
+	check(game.settled and game.state=="result" and Profile.coins==before+mission_earned and Profile.matches==matches_before+1,"retry after departure settles delivered earned once")
 	check(game.kills==mission_kills,"result retains earned kills")
 	game.finish_match(true,"duplicate")
 	check(Profile.coins==before+mission_earned and Profile.matches==matches_before+1,"duplicate finish no payment")
 	game.start_match()
+	await Mission.arrival(game)
 	check(game.mission_id==current+1 and game.earned==0 and game.gold_time==0,"next mission starts with fresh reward and bonus")
 	game.finish_if_current(current,"stale deferred callback")
 	check(game.state=="playing" and not game.settled,"stale deferred callback cannot finish next mission")
 	# Exact bases at all five difficulties independent of generation probabilities.
+	await Mission.depart(game)
 	for difficulty in 5:
-		game.finish_match(false,"test")
 		game.difficulty=difficulty
 		game.mode=0
 		game.start_match()
+		await Mission.arrival(game)
 		var expected: float=0.0
 		for id in ["mouse","common","fast","mutant","radio","tank","gold"]:
 			rat(game,id).hit(9999)
 			expected+=float(RKRules.SPECIES[id].reward)
-			check(game.earned==expected,"difficulty "+str(difficulty)+": base "+id)
-		game.finish_match(false,"test")
+			check(game.earned==0 and Mission.pending_reward(game)==expected,"difficulty "+str(difficulty)+": base "+id)
+		await Mission.depart(game)
 	# Actual WM close (playing and paused variants are exercised in separate
 	# processes by the shell harness below, because quit is the real action).
 	print("RK ECONOMY CHECKS ",checks-failures,"/",checks)

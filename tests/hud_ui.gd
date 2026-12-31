@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 var game: Node
 var checks:=0
 var fails:=0
@@ -27,7 +28,7 @@ func drag(id: int,point: Vector2,delta: Vector2) -> void:
 	await ticks()
 
 func start(tactile: bool,tv: bool) -> void:
-	if game.state=="playing" or game.state=="paused":game.finish_match(false,"HUD QA")
+	if game.state=="playing" or game.state=="paused":await Mission.depart(game)
 	Profile.touch=tactile
 	game.tv_mode=tv
 	Profile.weapons["pistol"]=1
@@ -37,6 +38,7 @@ func start(tactile: bool,tv: bool) -> void:
 	game.mode=0
 	game.difficulty=0
 	game.start_match()
+	await Mission.arrival(game)
 	await ticks()
 	for rat in get_tree().get_nodes_in_group("rats"):
 		rat.set_physics_process(false)
@@ -125,7 +127,7 @@ func run() -> void:
 	check(new_hud.weapon_rect.position.y<screen.size.y*.34 and new_hud.attack.get_global_rect().position.y>screen.size.y*.72,"mobile ammo above, attack under thumb")
 	check(not new_hud.weapon_rect.intersects(new_hud.trap_rect) and not new_hud.weapon_rect.intersects(new_hud.attack.get_global_rect()),"redistributed ammo and trap never obstruct action buttons")
 	check(is_instance_valid(RKCoin.TEXTURE) and RKCoin.TEXTURE.get_size()==Vector2(80,80),"one rat coin source texture")
-	game.finish_match(false,"HUD QA")
+	await Mission.depart(game)
 	await ticks()
 	check(game.screen.find_children("RatCoin","TextureRect",true,false).size()>=3,"result reward, saved wallet and header coins")
 	game.build_lobby();game.show_lobby();await ticks()

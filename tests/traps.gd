@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks := 0
 var failures := 0
@@ -36,12 +37,13 @@ func clear_rats() -> void:
 
 func start() -> void:
 	if game.state in ["playing","paused"]:
-		game.finish_match(false, "siguiente")
+		await Mission.depart(game)
 	game.build_lobby()
 	game.show_lobby()
 	game.mode = 0
 	game.difficulty = 0
 	game.start_match()
+	await Mission.arrival(game)
 	await ticks()
 	clear_rats()
 	# Outdoor path, open ground, facing the house.
@@ -102,7 +104,7 @@ func run() -> void:
 	var r := rat("common", Vector3(t.position.x, 0, t.position.z))
 	await ticks()
 	check(r == null or not is_instance_valid(r) or r.dead, "snap kills common rat")
-	check(game.kills == 1 and game.earned == 1, "one kill, base reward")
+	check(game.kills == 1 and game.earned == 0 and Mission.pending_reward(game)==1, "one kill, base reward registered not paid")
 
 	await start()
 	t = place("snap")
@@ -127,14 +129,14 @@ func run() -> void:
 	var first := rat("radio", t.position)
 	var second := rat("common", t.position)
 	await ticks()
-	check(game.kills == 1 and t.spent and (is_instance_valid(first) != is_instance_valid(second)), "cage takes exactly one rat")
+	check(game.kills == 1 and t.spent and (first.dead != second.dead), "cage takes exactly one rat")
 
 	await start()
 	t = place("shock")
 	for i in 3:
 		rat("common", t.position + Vector3(i * 0.2 - 0.2, 0, 0))
 	await ticks()
-	check(game.kills == 3 and game.earned == 3 and t.uses == 5, "shock hits the group, pays once each")
+	check(game.kills == 3 and game.earned == 0 and Mission.pending_reward(game)==3 and t.uses == 5, "shock hits the group, pays once each")
 	var mut := rat("mutant", t.position)
 	await ticks()
 	check(mut.hp == 110 and t.cooldown > 0.0, "shock waits for cooldown")
@@ -147,7 +149,7 @@ func run() -> void:
 	snap.setup("snap")
 	rat("common", glue.position)
 	await ticks()
-	check(game.kills == 1 and game.earned == 1, "two traps on one rat pay once")
+	check(game.kills == 1 and game.earned == 0 and Mission.pending_reward(game)==1, "two traps on one rat pay once")
 
 	await start()
 	var through := place("shock")

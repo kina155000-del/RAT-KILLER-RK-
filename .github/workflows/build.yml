@@ -57,7 +57,7 @@ jobs:
           XDG_DATA_HOME="$qa/move-fire" timeout -k 10s 180s godot --headless --path . res://tests/move_fire.tscn 2>&1 | tee logs/move-fire.log
           grep -Fx 'RK MOVE FIRE: 21/21' logs/move-fire.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
-          grep -Fx 'RK HUD CHECKS 28/28' logs/hud-ui.log
+          grep -Fx 'RK HUD CHECKS 46/46' logs/hud-ui.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
           grep -Fx 'RK CATALOG CHECKS 52/52' logs/shop-catalog.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
@@ -65,14 +65,22 @@ jobs:
           XDG_DATA_HOME="$qa/arsenal-visuals" timeout -k 10s 90s godot --headless --path . res://tests/arsenal_visuals.tscn 2>&1 | tee logs/arsenal-visuals.log
           grep -Fx 'RK ARSENAL VISUALS 65/65' logs/arsenal-visuals.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/economy" timeout -k 10s 180s godot --headless --path . res://tests/economy.tscn 2>&1 | tee logs/economy.log
-          grep -Fx 'RK ECONOMY CHECKS 106/106' logs/economy.log
-          for mode in playing paused result; do
+          grep -Fx 'RK ECONOMY CHECKS 107/107' logs/economy.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_cleanup_qa" timeout -k 10s 180s godot --headless --path . res://tests/cleanup.tscn 2>&1 | tee logs/cleanup.log
+          grep -Fx 'RK CLEANUP 30/30' logs/cleanup.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
+          grep -Fx 'RK VEHICLE CHECKS 28/28' logs/vehicle.log
+          for mode in playing paused result crash; do
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- "$mode" 2>&1 | tee "logs/close-$mode.log"
-            grep -Fx "CLOSE NOTIFICATION EXACT SETTLEMENT: $mode" "logs/close-$mode.log"
+            if [ "$mode" = crash ]; then
+              grep -Fx 'CARGO JOURNAL EXIT WITHOUT CLOSE: crash' "logs/close-$mode.log"
+            else
+              grep -Fx "CLOSE NOTIFICATION EXACT SETTLEMENT: $mode" "logs/close-$mode.log"
+            fi
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,vehicle,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

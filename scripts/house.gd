@@ -65,10 +65,21 @@ func build(lobby: bool, quality: int) -> void:
 	for x in [-13.8,13.8]:
 		box(Vector3(x,0.58,0),Vector3(0.18,1.2,26.5),wood,true)
 	box(Vector3(0,0.58,-13.1),Vector3(27.8,1.2,0.18),wood,true)
-	# The street is scenery; the closed entrance gate retains the old boundary.
-	collider(Vector3(0,0.58,13.1),Vector3(27.8,1.2,0.18))
+	# Extraction access: only the already visible gate opening is passable.
+	# The curb bay is a bounded player path; rat navigation/spawn bounds remain unchanged.
 	for side in [-1,1]:
-		box(Vector3(side*7.665,0.58,13.1),Vector3(12.47,1.2,0.18),wood,false,false)
+		box(Vector3(side*7.665,0.58,13.1),Vector3(12.47,1.2,0.18),wood,not lobby,false)
+	if lobby:
+		collider(Vector3(0,0.58,13.1),Vector3(27.8,1.2,0.18))
+	else:
+		# Overlap the existing ground, continue under the visible sidewalk and road.
+		collider(Vector3(0,-0.20,16.95),Vector3(12.5,0.35,8.50),false)
+		for side in [-1,1]:
+			collider(Vector3(side*6.15,0.60,17.1),Vector3(0.20,1.20,8.2),false)
+		collider(Vector3(0,0.60,21.15),Vector3(12.5,1.2,0.20),false)
+		# Prevent stepping sideways off the playable extension by the existing fence.
+		for side in [-1,1]:
+			collider(Vector3(side*3.80,0.60,13.25),Vector3(4.80,1.20,0.20),false)
 	# Front entry plus back exit. Clear door openings are 2.0 m wide.
 	window_wall(-9,-1,-5.6,wall); window_wall(1,9,5.6,wall)
 	wall_x(-9,5,-6,wall); wall_x(7,9,-6,wall)
@@ -388,7 +399,7 @@ func _physics_process(delta: float) -> void:
 		update_light_prompt("")
 		return
 	update_light_prompt(nearby_interactable(p.camera))
-	if pending_light_toggle or Input.is_action_just_pressed(LIGHT_ACTION):
+	if pending_light_toggle or (not has_meta("mission_interaction_managed") and Input.is_action_just_pressed(LIGHT_ACTION)):
 		pending_light_toggle=false
 		toggle_nearby_light()
 

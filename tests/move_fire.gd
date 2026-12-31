@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks := 0
 var failures := 0
@@ -63,13 +64,14 @@ func drag(index: int, at: Vector2, rel: Vector2) -> void:
 
 func prepare(test_touch: bool) -> void:
 	if game.state=="playing":
-		game.finish_match(false,"Fin prueba")
+		await Mission.depart(game)
 	Profile.touch=test_touch
 	Profile.weapons["pistol"]=1
 	Profile.equipped_weapon="pistol"
 	game.mode=0
 	game.difficulty=0
 	game.start_match()
+	await Mission.arrival(game)
 	player=game.player
 	for rat in get_tree().get_nodes_in_group("rats"):
 		rat.set_physics_process(false)

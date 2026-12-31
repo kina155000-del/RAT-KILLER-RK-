@@ -1,4 +1,5 @@
 extends Node
+const Mission=preload("res://tests/mission_helper.gd")
 
 var checks:=0
 var failures:=0
@@ -49,6 +50,7 @@ func run() -> void:
 	add_child(game)
 	await ticks()
 	game.start_match()
+	await Mission.arrival(game)
 	await ticks()
 	var stage: RKHouse=game.stage
 	var p: RKPlayer=game.player
@@ -108,6 +110,6 @@ func run() -> void:
 	p.position=Vector3(0,0,8.8)
 	await ticks(32)
 	check(is_zero_approx(front.angle) and not game.button_touches.has(5),"touch release and complete closure")
-	game.finish_match(false,"door QA")
+	await Mission.depart(game)
 	print("RK DOORS: %d/%d" % [checks-failures,checks])
 	get_tree().quit(1 if failures else 0)

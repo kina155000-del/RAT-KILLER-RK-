@@ -28,7 +28,11 @@ var reload: RKHudAction
 var place: RKHudAction
 var cycle: RKHudAction
 var pause: RKHudAction
+var reticle_container: CenterContainer
 var interaction: Button
+var cargo_action: Button
+var drop_action: Button
+var cargo_label: Label
 var pressed_interaction:=false
 var objective_rect:=Rect2()
 var coins_rect:=Rect2()
@@ -50,9 +54,10 @@ func open(owner: Node, is_touch: bool) -> void:
 	info=make_label("ObjectiveValue",32,PAPER)
 	kill_label=make_label("KillCount",17,GOLD)
 	coin_tag=make_label("MoneyLabel",13,MUTED)
-	coin_tag.text="MONEDAS DE MISIÓN"
+	coin_tag.text="CARGA REGISTRADA"
 	coins=make_label("MissionCoins",30,GOLD)
 	gold=make_label("GoldBonus",16,GOLD)
+	cargo_label=make_label("CargoStatus",15,GOLD)
 	health_tag=make_label("HealthTag",14,MUTED);health_tag.text="SALUD"
 	health_label=make_label("HealthValue",23,PAPER)
 	health=RKHudHealth.new();health.name="HealthSegments";add_child(health)
@@ -63,6 +68,7 @@ func open(owner: Node, is_touch: bool) -> void:
 	notice=make_label("MissionNotice",18,GOLD)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var center:=CenterContainer.new()
+	reticle_container=center
 	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,6 +97,17 @@ func open(owner: Node, is_touch: bool) -> void:
 		place.pressed.connect(func():game.trap_kit.place())
 		cycle.pressed.connect(func():game.trap_kit.cycle())
 		pause.pressed.connect(game.pause_match)
+	cargo_action=Button.new()
+	cargo_action.name="CargoInteract"
+	add_child(cargo_action)
+	cargo_action.focus_mode=Control.FOCUS_NONE
+	cargo_action.pressed.connect(game.interact)
+	drop_action=Button.new()
+	drop_action.name="DropBag"
+	drop_action.focus_mode=Control.FOCUS_NONE
+	drop_action.text="DEJAR"
+	add_child(drop_action)
+	drop_action.pressed.connect(func():game.cleanup.drop())
 	interaction=game.stage.light_prompt if is_instance_valid(game.stage) and is_instance_valid(game.stage.light_prompt) else null
 	if interaction!=null:
 		style_interaction(false)
@@ -152,6 +169,9 @@ func _layout() -> void:
 	place_rect(coins,_rect(w-178,49,144,39))
 	coins.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	place_rect(gold,_rect(55,125,176,30))
+	place_rect(cargo_label,_rect(w-266,103 if not touch else 197,244,38))
+	place_rect(cargo_action,_rect(w-350,h-321,328,54) if touch else _rect(w*.5-216,h*.57,432,48))
+	place_rect(drop_action,_rect(w-240,h-382,218,48) if touch else _rect(w*.5-155,h*.57+54,310,40))
 	place_rect(health_tag,_rect(51,h-88,83,24))
 	place_rect(health_label,_rect(140,h-90,118,29))
 	health_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -200,6 +220,10 @@ func style_interaction(active: bool) -> void:
 func refresh() -> void:
 	if game==null or not is_instance_valid(game.player):return
 	var p: RKPlayer=game.player
+	visible=game.state not in ["arrival","departure"]
+	var in_driver:bool=game.state=="driver"
+	for node in [objective_tag,info,kill_label,health_tag,health_label,health,weapon,ammo,ammo_tag,trap,gold,notice,reticle_container]:
+		node.visible=not in_driver
 	objective_tag.text=RKRules.DIFFICULTIES[game.difficulty].name.to_upper()+"  /  "+RKRules.MODES[game.mode].to_upper()
 	match game.mode:
 		0:
@@ -213,6 +237,21 @@ func refresh() -> void:
 			info.text=str(game.active_rats)
 			kill_label.text="FALTAN"
 	coins.text=RKRules.money(game.earned)
+	if is_instance_valid(game.cleanup):
+		var units:float=float(game.cleanup.load_units())*0.5
+		cargo_label.text="BOLSA %s/6  ·  CARGA %d" % [RKRules.money(units),game.cleanup.delivered]
+		var action: Dictionary=game.interaction_action()
+		cargo_action.visible=not action.is_empty()
+		cargo_action.text=("%s · " % ("Toca" if touch else "E / Y"))+str(action.get("label",""))
+		cargo_action.mouse_filter=Control.MOUSE_FILTER_STOP if touch else Control.MOUSE_FILTER_IGNORE
+		drop_action.visible=touch and game.state=="playing" and game.cleanup.carried!=0 and action.get("kind","")!="drop"
+		if game.cleanup_mode:
+			objective_tag.text="RECOGIDA"
+		if touch:
+			attack.visible=game.state=="playing" and not game.cleanup_mode
+			place.visible=attack.visible
+			cycle.visible=attack.visible
+			pause.visible=game.state in ["playing","driver"]
 	gold.text="BONO ×2  ·  %ds" % ceili(game.gold_time) if game.gold_time>0 else ""
 	health.max_value=p.max_hp
 	health.value=p.hp
@@ -226,7 +265,7 @@ func refresh() -> void:
 		ammo.add_theme_font_size_override("font_size",roundi(29*scale_ui))
 	reload_progress=1.0-clampf(p.reloading/maxf(float(p.stats.reload),0.001),0.0,1.0) if p.reloading>0 else 0.0
 	if touch and is_instance_valid(reload):
-		reload.visible=p.stats.mag>0
+		reload.visible=p.stats.mag>0 and game.state=="playing" and not game.cleanup_mode
 	if is_instance_valid(game.trap_kit):
 		trap.text=game.trap_kit.summary()
 	notice.text=game.status_line if game.status_time>0 else ""
@@ -245,6 +284,10 @@ func panel_poly(r: Rect2,accent: Color=GOLD) -> void:
 
 func _draw() -> void:
 	if objective_rect.size.x<=0:return
+	if game.state=="driver":
+		panel_poly(coins_rect)
+		draw_texture_rect(RKCoin.TEXTURE,Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
+		return
 	panel_poly(objective_rect)
 	panel_poly(coins_rect)
 	panel_poly(health_rect,Color(0.40,0.77,0.64))

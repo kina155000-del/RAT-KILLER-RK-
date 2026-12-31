@@ -1274,3 +1274,13 @@ ACTUALIZACIÓN DE BALANCE Y CASA (30/12/2026)
 - Seis puertas interactivas con colisión y giro; E/Y/botón táctil compartido con luces.
 - Vestíbulo con pared transversal y dos caminos laterales. Puerta principal cerrada al inicio.
 - Las puertas se detienen ante un roedor o el jugador y reanudan al despejarse.
+
+REGISTRO - Circuito de llegada, recogida y extracción
+  Llegada automática en camioneta; fase activa tras estacionar. Los roedores
+  eliminados permanecen como restos estilizados recogibles (sin daño gráfico).
+  Bolsa 6 unidades: ratón 0,5; común/veloz/dorada 1; mutante/radiactiva 2; tanque 3.
+  E/Y/táctil recoge o carga; T/L3/táctil deja bolsa. Solo carga entregada al
+  vehículo cuenta como moneda y queda registrada en diario local (perfil v5);
+  cobrar al salir; cierre inesperado recupera solo carga entregada una vez.
+  Objetivo o tiempo agotado inicia recogida sin resultados automáticos.
+  Subir al vehículo y confirmar PARTIR activa cinemática y resultados al final.
