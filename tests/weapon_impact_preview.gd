@@ -217,7 +217,8 @@ func trap_demo(id:String,index:int)->void:
 	check(list.size()==1 and list[0].kind==id,"real place input "+id)
 	if list.size()!=1:return
 	var trap:RKTrap=list[0]
-	var start:=trap.global_position+Vector3(0,0,1.3)
+	var is_arcade:=id in RKTrap.ARCADE_ITEMS
+	var start:=trap.global_position+Vector3(0,0,1.8 if is_arcade else 1.3)
 	start.y=0
 	var rat:=create_rat(start)
 	rat.rotation.y=0
@@ -229,8 +230,13 @@ func trap_demo(id:String,index:int)->void:
 	print_frame("START",id)
 	await tick(15)
 	begin_moving(rat,(trap.global_position-rat.global_position)*Vector3(1,0,1))
-	for i in 25:
+	var saw_status:=false
+	for i in (115 if is_arcade else 25):
+		if is_arcade and not rat.dead:aim(rat)
 		await tick()
+		if not rat.dead and not rat.arcade_statuses.is_empty():
+			saw_status=true
+			result.text="Estado arcade activo · efecto temporal"
 		if rat.dead or rat.held_time>.1:break
 	if id=="glue":
 		check(not rat.dead and rat.held_time>.1 and game.kills==0,"actual nonlethal restraint "+id)
@@ -242,9 +248,22 @@ func trap_demo(id:String,index:int)->void:
 		print("RK_TRAP_OUTCOME id=",id," captured=",trap.spent," kills=",game.kills)
 	else:
 		check(actual_outcome(rat,id) and game.kills==1,"actual trap elimination "+id)
-		result.text="Baja registrada · efecto del juego"
+		if id in ["toxic_bait","toxic_cloud"]:
+			check(saw_status and rat.arcade_statuses.is_empty(),"temporary status and one elimination "+id)
+		if id=="arcade_bomb":
+			check(rat.get_meta("rk_total_burst",false) and not rat.model.visible and rat.has_node("ArcadeRemnant"),"visible total arcade burst and pickup token")
+			var pieces:=0
+			for entry in game.cleanup.effects.fragments:
+				if entry.owner==rat.get_instance_id() and is_instance_valid(entry.node) and entry.node.get_meta("rk_total_burst",false):pieces+=1
+			check(pieces==10,"bounded visible full-mode debris")
+			result.text="Fragmentación arcade completa · recogida conservada"
+		if id!="arcade_bomb":result.text="Baja registrada · efecto del juego"
 		print("RK_TRAP_OUTCOME id=",id," kills=",game.kills)
-	await tick(45)
+	if is_arcade and rat.dead:
+		await tick(12)
+		game.hud_ui.cargo_action.modulate.a=0.0
+		Mission.aim(game,rat.global_position+Vector3.UP*.05)
+	await tick(65 if is_arcade else 45)
 	print_frame("END",id)
 	recorded.append(id)
 

@@ -53,7 +53,7 @@ func register_death(rat: RKRat, reward: float) -> bool:
 	position_at.y+=0.045
 	rat.global_position=position_at
 	var stain:=effects.death(rat,id,position_at)
-	records[id]={"species":rat.species,"reward":reward,"volume":VOLUME[rat.species],"state":"floor","rat":rat,"stain":stain,"position":position_at,"source":rat.last_impact.get("source","generic")}
+	records[id]={"species":rat.species,"reward":reward,"volume":VOLUME[rat.species],"state":"floor","rat":rat,"stain":stain,"position":position_at,"source":rat.last_impact.get("source","generic"),"total_burst":rat.get_meta("rk_total_burst",false)}
 	reduce_floor_detail()
 	changed.emit()
 	return true
@@ -73,10 +73,13 @@ func reduce_floor_detail() -> void:
 			proxy.rotation.y=rec.rat.rotation.y
 			var data:Dictionary=RKRules.SPECIES[rec.species]
 			var scale_body:=float(data.size)
-			RKVisuals.shape(proxy,"sphere",Vector3(0,0.09,0)*scale_body,Vector3(0.42,0.20,0.70)*scale_body,data.color)
-			RKVisuals.shape(proxy,"sphere",Vector3(0.025,.08,-.36)*scale_body,Vector3(.22,.15,.34)*scale_body,data.color.darkened(.15))
-			var tail:=RKVisuals.shape(proxy,"cylinder",Vector3(.04,.04,.48)*scale_body,Vector3(.052,.44,.052)*scale_body,Color(.34,.24,.21),Vector3(PI/2,0,-.24))
-			tail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if rec.get("total_burst",false):
+				RKVisuals.shape(proxy,"box",Vector3(0,.06,0)*scale_body,Vector3(.32,.13,.32)*scale_body,Color(.38,.11,.12),Vector3(0,.4,0))
+			else:
+				RKVisuals.shape(proxy,"sphere",Vector3(0,0.09,0)*scale_body,Vector3(0.42,0.20,0.70)*scale_body,data.color)
+				RKVisuals.shape(proxy,"sphere",Vector3(0.025,.08,-.36)*scale_body,Vector3(.22,.15,.34)*scale_body,data.color.darkened(.15))
+				var tail:=RKVisuals.shape(proxy,"cylinder",Vector3(.04,.04,.48)*scale_body,Vector3(.052,.44,.052)*scale_body,Color(.34,.24,.21),Vector3(PI/2,0,-.24))
+				tail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			effects.remove_owner(id)
 			rec.stain=null
 			for node in proxy.find_children("*","VisualInstance3D",true,false):node.layers=2 if rec.position.y < -1.60 else 1

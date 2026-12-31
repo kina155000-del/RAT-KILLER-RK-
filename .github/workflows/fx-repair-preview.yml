@@ -9,6 +9,8 @@ on:
       - 'tests/weapon_impact_preview.tscn'
       - 'scripts/rat_damage_fx.gd'
       - 'tests/damage_fx_visibility.gd'
+      - 'tests/arcade_items.gd'
+      - 'scripts/trap.gd'
 permissions:
   contents: read
 concurrency:
@@ -42,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in damage_fx_visibility damage_fx cleanup house_remaster rat_escape_density rat_explore; do
+          for test in damage_fx_visibility damage_fx cleanup house_remaster rat_escape_density rat_explore traps arsenal shop_catalog arcade_items; do
             label="$test"
             if [ "$test" = house_remaster ]; then label=house; fi
             qa="$(mktemp -d)/rk_${label}_qa"
@@ -64,7 +66,7 @@ jobs:
           log=Path('captures/impact.log').read_text()
           m=re.search(r'^RK IMPACT MOVIE (\d+)/(\d+)$',log,re.M)
           assert m and m[1]==m[2], 'Native checks failed'
-          expected=['broom','bat','pistol','hammer','shotgun','precision','carbine','pulse_launcher','snap','glue','cage','shock']
+          expected=['broom','bat','pistol','hammer','shotgun','precision','carbine','pulse_launcher','snap','glue','cage','shock','arcade_bomb','toxic_bait','toxic_cloud']
           pairs={}
           for marker,ident,frame in re.findall(r'RK_IMPACT_(START|END) id=(\w+) .*?rendered_frame=(\d+)',log):
               pairs.setdefault(ident,{})[marker]=int(frame)
@@ -74,7 +76,7 @@ jobs:
           audio=bool(json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','a','-show_entries','stream=index','-of','json','captures/impact.avi']))['streams'])
           for i,(ident,frames) in enumerate(pairs.items()):
               a,b=frames['START'],frames['END']
-              assert 10<b-a<200
+              assert 10<b-a<270
               sections.append({'id':ident,'frames':b-a,'duration':(b-a)/30})
               filters.append(f'[0:v]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[v{i}]')
               if audio: filters.append(f'[0:a]atrim=start={a/30:.9f}:end={b/30:.9f},asetpts=PTS-STARTPTS[a{i}]')

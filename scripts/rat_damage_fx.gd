@@ -86,6 +86,8 @@ func style(source:String)->Dictionary:
 		"pistol","carbine":return {"radius":.31,"parts":1,"drops":8,"force":.54}
 		"shotgun","precision":return {"radius":.41,"parts":2,"drops":12,"force":.75}
 		"pulse_launcher","blast":return {"radius":.50,"parts":3,"drops":14,"force":1.0}
+		"arcade_bomb":return {"radius":.76,"parts":0,"drops":22,"force":1.25}
+		"toxic_bait","toxic_cloud":return {"radius":0.0,"parts":0,"drops":0,"force":.10}
 		_:return {"radius":.12,"parts":0,"drops":0,"force":.18}
 
 func budget(kind:String)->int:
@@ -282,11 +284,11 @@ func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
 
-func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float)->void:
+func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float,burst_only:bool=false)->void:
 	if Profile.violence!=2 or count<=0:return
 	var heading:=Vector3(direction.x,0,direction.z).normalized()
 	if heading.length_squared()<.01:heading=Vector3.FORWARD
-	var number:=mini(count,4)
+	var number:=mini(count,(7 if Profile.quality==0 else (10 if Profile.quality==1 else 12)) if burst_only else 4)
 	for i in number:
 		limit(fragments,budget("parts"))
 		var radial:=heading.rotated(Vector3.UP,(TAU*float(i)/float(number))+.52)
@@ -306,7 +308,7 @@ func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,fo
 		var piece:=MeshInstance3D.new()
 		piece.mesh=arcade_piece_mesh
 		piece.material_override=arcade_piece_material
-		piece.scale=Vector3(.15,.11,.14)*size*rng.randf_range(.87,1.16)
+		piece.scale=(Vector3(.30,.17,.24) if burst_only else Vector3(.15,.11,.14))*size*rng.randf_range(.87,1.16)
 		piece.rotation=Vector3(.2,float(i)*.85,.1)
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(piece)
@@ -316,6 +318,7 @@ func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,fo
 		body.angular_velocity=Vector3(3.7,-float(i+1),-2.4)
 		body.set_meta("rk_piece_origin",body.global_position)
 		body.set_meta("rk_abstract_piece",true)
+		body.set_meta("rk_total_burst",burst_only)
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
 
@@ -334,7 +337,21 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	var size:=float(rat.data.size)
 	var force:=float(info.force)
 	# Preserve the supported pickup root, even for a rat killed in a jump.
-	if Profile.violence==2 and int(info.parts)>0:
+	var total_burst:=Profile.violence==2 and source=="arcade_bomb"
+	if total_burst:
+		# Replace the visual silhouette with arcade debris and a persistent
+		# collectable remnant. The original reward record remains the only target.
+		rat.model.hide()
+		rat.set_meta("rk_total_burst",true)
+		arcade_debris(owner,position_at,direction,size,12,force,true)
+		var remnant:=Node3D.new()
+		remnant.name="ArcadeRemnant"
+		rat.add_child(remnant)
+		for i in 4:
+			var piece:=RKVisuals.shape(remnant,"box",Vector3((float(i%2)-.5)*.15,.05,float(floori(float(i)*.5))*.15-.12)*size,Vector3(.19,.12,.20)*size,Color(.38,.11,.12),Vector3(.2,float(i)*.73,.12))
+			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		floor_layer(remnant)
+	elif Profile.violence==2 and int(info.parts)>0:
 		detach(rat,owner,point,direction,int(info.parts),force)
 		arcade_debris(owner,position_at,direction,size,int(info.parts)+1,force)
 	var roll:=PI*.5*(-1.0 if rat.global_basis.x.dot(direction)<0 else 1.0)
@@ -358,10 +375,15 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	if Profile.violence==0:return null
 	var count:=int(info.drops)
 	if count>0:spray(owner,position_at+Vector3.UP*.20*size,direction,size,count if Profile.violence==2 else mini(3,count),Profile.violence==2)
+	if total_burst:
+		# A second opposing arcade burst makes the effect readable from
+		# either side of the prop, within the existing particle ceiling.
+		spray(owner,position_at+Vector3.UP*.20*size,-direction,size,count,true)
 	# Stronger full-mode splash footprint only. Melee/starter equipment
 	# remain subtle and reduced/off retain the previous effect sizes.
 	var factor:=.65 if Profile.violence==1 else (1.65 if count>0 else 1.0)
 	var radius:=float(info.radius)*size*factor
+	if source=="arcade_bomb" and Profile.violence==1:radius=.20*size
 	if Profile.violence==2 and radius>0.0 and count>0:
 		scatter_marks(owner,position_at,direction,radius,clampi(int(ceil(float(count)*.72)),2,9))
 	return make_mark(owner,mark_anchor(position_at,point,direction,radius),radius) if radius>0.0 else null
