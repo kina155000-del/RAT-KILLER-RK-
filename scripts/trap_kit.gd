@@ -92,6 +92,8 @@ func use() -> bool:
 	return pick_up(trap) if trap != null else place()
 
 func pick_up(trap: RKTrap) -> bool:
+	if trap.cloud_remaining>0:
+		return false
 	remove_child(trap)
 	trap.queue_free()
 	notice.emit("%s retirada" % RKRules.TRAPS[trap.kind].name)

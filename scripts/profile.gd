@@ -421,3 +421,30 @@ func settle(earned: float, kills: int, success: bool, session_id: int) -> bool:
 		return false
 	active_session=0
 	return true
+
+# Offline, owner-requested secret rewards. Use the same atomic transaction as
+# purchases; these do not change career statistics or multiply mission payouts.
+func redeem_secret_code(raw_code: String) -> Dictionary:
+	var code:=raw_code.strip_edges().to_upper()
+	if code not in ["RKMAX","RK10000"]:
+		return {"ok":false,"message":"Código no reconocido."}
+	if active_session!=0:
+		return {"ok":false,"message":"Termina tu misión antes de canjear."}
+	if write_blocked:
+		return {"ok":false,"message":profile_warning if not profile_warning.is_empty() else "El perfil no se puede guardar."}
+	var before:=_snapshot()
+	if code=="RK10000":
+		# Never silently award fewer coins than promised at the profile limit.
+		if coins>float(MAX_COUNTER)-10000.0:
+			return {"ok":false,"message":"No hay espacio para otras 10.000 monedas."}
+		coins+=10000.0
+	else:
+		for id in RKRules.WEAPON_ORDER:
+			weapons[id]=RKRules.MAX_WEAPON_LEVEL
+		suits=RKRules.SUIT_ORDER.duplicate()
+		traps=RKRules.TRAP_ORDER.duplicate()
+		for id in RKRules.EQUIPMENT_UPGRADES:
+			equipment[id]=RKRules.EQUIPMENT_UPGRADES[id].values.size()
+	if not _commit(before):
+		return {"ok":false,"message":save_error if not save_error.is_empty() else "No se pudo guardar el canje."}
+	return {"ok":true,"message":"+10.000 monedas añadidas." if code=="RK10000" else "¡Armería, trajes, trampas y equipo al máximo!"}

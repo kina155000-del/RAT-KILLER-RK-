@@ -27,7 +27,10 @@ jobs:
           persist-credentials: false
       - name: Preparar Godot y plantillas
         shell: bash
-        run: bash tools/setup_godot_ci.sh
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
+          bash tools/setup_godot_ci.sh
       - name: Importar proyecto y probar
         shell: bash
         run: |
@@ -69,7 +72,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
           grep -Fx 'RK HUD CHECKS 47/47' logs/hud-ui.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
-          grep -Fx 'RK CATALOG CHECKS 52/52' logs/shop-catalog.log
+          grep -Fx 'RK CATALOG CHECKS 65/65' logs/shop-catalog.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
           grep -Fx 'RK ARSENAL CHECKS 134/134' logs/arsenal.log
           XDG_DATA_HOME="$qa/arsenal-visuals" timeout -k 10s 90s godot --headless --path . res://tests/arsenal_visuals.tscn 2>&1 | tee logs/arsenal-visuals.log
@@ -109,7 +112,15 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_explore_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_explore.tscn 2>&1 | tee logs/rat-explore.log
           grep -Fx 'RK RAT EXPLORE 10/10' logs/rat-explore.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_damage_fx_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx.tscn 2>&1 | tee logs/damage-fx.log
-          grep -Fx 'RK DAMAGE FX 14/14' logs/damage-fx.log
+          grep -Fx 'RK DAMAGE FX 24/24' logs/damage-fx.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_fx_visibility_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx_visibility.tscn 2>&1 | tee logs/damage-visibility.log
+          grep -Fx 'RK DAMAGE VISIBILITY 25/25' logs/damage-visibility.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arcade_items_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/arcade_items.tscn 2>&1 | tee logs/arcade-items.log
+          grep -E '^RK ARCADE ITEMS ([0-9]+)/\1$' logs/arcade-items.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_size_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_size.tscn 2>&1 | tee logs/rat-size.log
+          grep -E '^RK RAT SIZE ([0-9]+)/\1$' logs/rat-size.log
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret-codes.log
+          grep -Fx 'RK SECRET CODES 37/37' logs/secret-codes.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
           grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do
@@ -126,7 +137,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

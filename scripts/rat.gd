@@ -23,6 +23,46 @@ var lure_time := 0.0
 var lure_point := Vector3.ZERO
 var phase := 0.0
 var dead := false
+var arcade_statuses:Dictionary={}
+var status_badge:MeshInstance3D
+
+func apply_arcade_status(kind:String,total:int)->void:
+	if dead or total<=0 or arcade_statuses.has(kind) or kind not in ["toxic_bait","toxic_cloud"]:return
+	arcade_statuses[kind]={"steps":4,"left":total,"clock":.40}
+	if not is_instance_valid(status_badge):
+		status_badge=MeshInstance3D.new()
+		var diamond:=PrismMesh.new()
+		diamond.size=Vector3(.13,.19,.09)*RKRules.RODENT_SCALE_RATIO
+		status_badge.mesh=diamond
+		status_badge.position=Vector3.UP*.54*float(data.size)
+		status_badge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		status_badge.layers=2 if basement_level else 1
+		add_child(status_badge)
+	var tint:=StandardMaterial3D.new()
+	tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	tint.albedo_color=Color(.25,.95,.58) if kind=="toxic_bait" else Color(.63,.24,.92)
+	status_badge.material_override=tint
+
+func advance_arcade_status(delta:float)->void:
+	for kind in arcade_statuses.keys():
+		var state:Dictionary=arcade_statuses[kind]
+		state.clock-=delta
+		while state.clock<=0 and int(state.steps)>0 and not dead:
+			var amount:=ceili(float(state.left)/float(state.steps))
+			state.left-=amount
+			state.steps-=1
+			state.clock+=.42
+			hit(amount,kind,global_position+Vector3.UP*.15,Vector3.ZERO)
+		if int(state.steps)<=0 or dead:
+			arcade_statuses.erase(kind)
+		if dead:break
+	if is_instance_valid(status_badge):
+		status_badge.rotation.y+=delta*3.0
+		if arcade_statuses.is_empty() or dead:
+			status_badge.hide()
+			status_badge.queue_free()
+			status_badge=null
+
 var retained := false
 var last_impact:Dictionary={}
 var impact_fx:Node
@@ -96,6 +136,8 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 func _physics_process(delta: float) -> void:
 	if dead or not is_instance_valid(player):
 		return
+	advance_arcade_status(delta)
+	if dead:return
 	model.rotation.z=move_toward(model.rotation.z,0.0,delta*2.5)
 	recalc -= delta
 	bite_timer -= delta
@@ -360,6 +402,11 @@ func hit(amount: int, source:String="generic", point:Vector3=Vector3.INF, impuls
 	if escape!=null:escape.alert_from_hit()
 	if hp <= 0:
 		dead = true
+		arcade_statuses.clear()
+		if is_instance_valid(status_badge):
+			status_badge.hide()
+			status_badge.queue_free()
+			status_badge=null
 		if vertical!=null:global_position=vertical.corpse_support()
 		set_physics_process(false)
 		velocity=Vector3.ZERO

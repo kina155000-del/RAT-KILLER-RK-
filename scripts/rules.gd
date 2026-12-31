@@ -9,14 +9,18 @@ const DIFFICULTIES = [
 	{"name":"Infestación", "population":200, "mutants":0.50, "speed":1.35}
 ]
 const MODES = ["Contrarreloj", "Contrato", "Exterminio total"]
+## Uniformly smaller world-space bodies; gameplay health, speed and rewards stay unchanged.
+const RODENT_SCALE_RATIO = 0.70
+# All adult variants share the same body scale; only the mouse is smaller.
+const ADULT_RODENT_SIZE = .72*RODENT_SCALE_RATIO
 const SPECIES = {
-	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37,"color":Color(0.64,0.59,0.54),"damage":0},
-	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":0.72,"color":Color(0.43,0.38,0.31),"damage":0},
-	"fast":{"name":"Veloz","reward":2,"hp":20,"speed":4.4,"size":0.60,"color":Color(0.19,0.20,0.25),"damage":0},
-	"mutant":{"name":"Mutante","reward":5,"hp":110,"speed":2.5,"size":1.16,"color":Color(0.46,0.23,0.37),"damage":9},
-	"radio":{"name":"Radiactiva","reward":10,"hp":95,"speed":2.8,"size":1.02,"color":Color(0.40,0.75,0.14),"damage":13},
-	"tank":{"name":"Tanque","reward":20,"hp":210,"speed":1.7,"size":1.52,"color":Color(0.22,0.32,0.36),"damage":18},
-	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":0.65,"color":Color(1.0,0.72,0.12),"damage":0}
+	"mouse":{"name":"Ratón","reward":0.5,"hp":12,"speed":3.3,"size":0.37*RODENT_SCALE_RATIO,"color":Color(0.64,0.59,0.54),"damage":0},
+	"common":{"name":"Común","reward":1,"hp":26,"speed":2.8,"size":ADULT_RODENT_SIZE,"color":Color(0.43,0.38,0.31),"damage":0},
+	"fast":{"name":"Veloz","reward":2,"hp":20,"speed":4.4,"size":ADULT_RODENT_SIZE,"color":Color(0.19,0.20,0.25),"damage":0},
+	"mutant":{"name":"Mutante","reward":5,"hp":110,"speed":2.5,"size":ADULT_RODENT_SIZE,"color":Color(0.46,0.23,0.37),"damage":9},
+	"radio":{"name":"Radiactiva","reward":10,"hp":95,"speed":2.8,"size":ADULT_RODENT_SIZE,"color":Color(0.40,0.75,0.14),"damage":13},
+	"tank":{"name":"Tanque","reward":20,"hp":210,"speed":1.7,"size":ADULT_RODENT_SIZE,"color":Color(0.22,0.32,0.36),"damage":18},
+	"gold":{"name":"Dorada","reward":500,"hp":30,"speed":4.5,"size":ADULT_RODENT_SIZE,"color":Color(1.0,0.72,0.12),"damage":0}
 }
 # Only gold can grant a multiplier. The gold kill itself always pays its base 500.
 const GOLD_CHANCE = 0.0005
@@ -49,9 +53,12 @@ const TRAPS = {
 	"snap":{"name":"Cepo de resorte","description":"Elimina un ratón o una rata común, veloz o dorada. A las grandes las hiere y frena.","price":0,"radius":0.34,"lure":3.2,"damage":60,"hold":1.2,"uses":1,"cooldown":0.0},
 	"glue":{"name":"Bandeja de pegamento","description":"Inmoviliza hasta 3 ratas durante 8 s para rematarlas. La tanque se libera antes.","price":90,"radius":0.44,"lure":3.8,"damage":0,"hold":8.0,"uses":3,"cooldown":0.0},
 	"cage":{"name":"Jaula de captura","description":"Captura y retira una rata de cualquier especie, salvo la tanque.","price":260,"radius":0.40,"lure":4.5,"damage":0,"hold":0.0,"uses":1,"cooldown":0.0},
-	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5}
+	"shock":{"name":"Placa eléctrica","description":"6 descargas a todas las ratas cercanas, con 2,5 s de recarga.","price":520,"radius":0.85,"lure":4.0,"damage":70,"hold":0.6,"uses":6,"cooldown":2.5},
+	"arcade_bomb":{"name":"Bomba de pulso RK","description":"Dispositivo ficticio de pulso arcade. Estallido luminoso de eliminación en grupo.","price":880,"radius":1.3,"lure":0.0,"damage":160,"hold":0.0,"uses":1,"cooldown":0.0},
+	"toxic_bait":{"name":"Cebo arcano RK","description":"Cebo virtual que atrae a las ratas y aplica un estado de desgaste temporal.","price":390,"radius":0.45,"lure":3.5,"damage":40,"hold":0.0,"uses":1,"cooldown":0.0},
+	"toxic_cloud":{"name":"Nube espectral RK","description":"Nube de fantasía con un estado temporal de desgaste en su área de juego.","price":740,"radius":1.4,"lure":0.0,"damage":65,"hold":0.0,"uses":1,"cooldown":0.0}
 }
-const TRAP_ORDER = ["snap", "glue", "cage", "shock"]
+const TRAP_ORDER = ["snap", "glue", "cage", "shock", "arcade_bomb", "toxic_bait", "toxic_cloud"]
 const MAX_ACTIVE_TRAPS = 3
 # One upgrade table for every permanent improvement; level 1 is free.
 const EQUIPMENT_UPGRADES = {
