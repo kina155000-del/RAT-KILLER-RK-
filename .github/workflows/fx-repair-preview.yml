@@ -1,0 +1,99 @@
+name: RK - Revisión de visibilidad FX
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview-rk-fx-repair]
+    paths:
+      - '.github/workflows/fx-repair-preview.yml'
+      - 'tests/weapon_impact_preview.gd'
+      - 'tests/weapon_impact_preview.tscn'
+      - 'scripts/rat_damage_fx.gd'
+      - 'tests/damage_fx_visibility.gd'
+permissions:
+  contents: read
+concurrency:
+  group: rk-fx-repair-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: "4.4.1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar renderizado
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg python3
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/import.log; then exit 1; fi
+      - name: Verificar receptores y regresiones
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in damage_fx_visibility damage_fx cleanup house_remaster rat_escape_density rat_explore; do
+            label="$test"
+            if [ "$test" = house_remaster ]; then label=house; fi
+            qa="$(mktemp -d)/rk_${label}_qa"
+            mkdir -p "$qa"
+            XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
+          done
+          grep -Fx 'RK DAMAGE VISIBILITY 17/17' captures/qa-damage_fx_visibility.log
+          grep -Fx 'RK DAMAGE FX 14/14' captures/qa-damage_fx.log
+      - name: Grabar resultados reales del juego
+        shell: bash
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 1500 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/impact.avi" res://tests/weapon_impact_preview.tscn 2>&1 | tee captures/impact.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/impact.log; then exit 1; fi
+          python3 - <<'PY'
+          import json,re,subprocess
+          from pathlib import Path
+          log=Path('captures/impact.log').read_text()
+          m=re.search(r'^RK IMPACT MOVIE (\d+)/(\d+)$',log,re.M)
+          assert m and m[1]==m[2], 'Native checks failed'
+          expected=['broom','bat','pistol','hammer','shotgun','precision','carbine','pulse_launcher','snap','glue','cage','shock']
+          pairs={}
+          for marker,ident,frame in re.findall(r'RK_IMPACT_(START|END) id=(\w+) .*?rendered_frame=(\d+)',log):
+              pairs.setdefault(ident,{})[marker]=int(frame)
+          assert list(pairs)==expected
+          sections=[]
+          filters=[]
+          audio=bool(json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','a','-show_entries','stream=index','-of','json','captures/impact.avi']))['streams'])
+          for i,(ident,frames) in enumerate(pairs.items()):
+              a,b=frames['START'],frames['END']
+              assert 10<b-a<200
+              sections.append({'id':ident,'frames':b-a,'duration':(b-a)/30})
+              filters.append(f'[0:v]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[v{i}]')
+              if audio: filters.append(f'[0:a]atrim=start={a/30:.9f}:end={b/30:.9f},asetpts=PTS-STARTPTS[a{i}]')
+          inputs=''.join(f'[v{i}]'+(f'[a{i}]' if audio else '') for i in range(len(sections)))
+          filters.append(f'{inputs}concat=n={len(sections)}:v=1:a={int(audio)}[v]'+('[a]' if audio else ''))
+          Path('captures/sections.json').write_text(json.dumps(sections,indent=2))
+          cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-i','captures/impact.avi','-filter_complex',';'.join(filters),'-map','[v]']
+          if audio:cmd+=['-map','[a]','-c:a','aac','-b:a','128k']
+          cmd+=['-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart','captures/RK_Efectos_Visibles.mp4']
+          subprocess.run(cmd,check=True)
+          PY
+          ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration,size -of json captures/RK_Efectos_Visibles.mp4 | tee captures/video.json
+          test -s captures/RK_Efectos_Visibles.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-fx-repair
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.log
+            captures/*.json

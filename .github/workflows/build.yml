@@ -106,6 +106,8 @@ jobs:
           grep -Fx 'RK RAT EXPLORE 10/10' logs/rat-explore.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_damage_fx_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx.tscn 2>&1 | tee logs/damage-fx.log
           grep -Fx 'RK DAMAGE FX 14/14' logs/damage-fx.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_fx_visibility_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx_visibility.tscn 2>&1 | tee logs/damage-visibility.log
+          grep -Fx 'RK DAMAGE VISIBILITY 17/17' logs/damage-visibility.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
           grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do
@@ -122,7 +124,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

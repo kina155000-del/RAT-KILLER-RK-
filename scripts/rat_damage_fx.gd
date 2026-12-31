@@ -9,21 +9,58 @@ var tumbles:Array[Tween]=[]
 var rng:=RandomNumberGenerator.new()
 var mark_material:StandardMaterial3D
 var drop_mesh:SphereMesh
+# Render-only floor finishes sit above the gameplay collision plane. Cache
+# measured horizontal receivers once per mission, not once per particle.
+var visual_receivers:Array[Dictionary]=[]
+const MARK_CLEARANCE:=.014
+const RECEIVER_MAX_STEP:=.12
+
+func prepare_receivers(stage:RKHouse)->void:
+	visual_receivers.clear()
+	var roots:Array[Node3D]=[stage]
+	if is_instance_valid(stage.basement):roots.append(stage.basement)
+	for root in roots:
+		for item in root.get_children():
+			if not item is MeshInstance3D or not item.mesh is BoxMesh:continue
+			var tx:Transform3D=item.global_transform
+			if absf(tx.basis.y.normalized().dot(Vector3.UP))<.999:continue
+			var bounds:AABB=tx*item.get_aabb()
+			if bounds.size.x<.12 or bounds.size.z<.12:continue
+			visual_receivers.append({"rect":Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z),"top":bounds.end.y})
+	# Low flat rugs have no physics body. The authored furniture bounds are
+	# already measured from Blender and used by the house audit.
+	for item in stage.furniture_geometry:
+		if not item.flat:continue
+		var lo:=RKHouseLayout.vec(item.lo)
+		var hi:=RKHouseLayout.vec(item.hi)
+		if hi.y-lo.y>.12 or hi.y>.14:continue
+		visual_receivers.append({"rect":Rect2(lo.x,lo.z,hi.x-lo.x,hi.z-lo.z),"top":hi.y})
+
+func receiver_y(p:Vector3,physical_y:float)->float:
+	var top:=physical_y
+	for entry in visual_receivers:
+		var height:float=entry.top
+		if height<physical_y-.012 or height>physical_y+RECEIVER_MAX_STEP:continue
+		if (entry.rect as Rect2).has_point(Vector2(p.x,p.z)):top=maxf(top,height)
+	return top
+
 
 func _ready()->void:
 	rng.randomize()
 	mark_material=StandardMaterial3D.new()
 	mark_material.albedo_texture=MARK_TEXTURE
-	mark_material.albedo_color=Color(.49,.22,.19,.90)
+	# Preserve the existing original texture hues rather than multiplying
+	# an already dark red image by a second very dark tint.
+	mark_material.albedo_color=Color(1.0,.9,.9,.96)
 	mark_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mark_material.roughness=.68
 	mark_material.cull_mode=BaseMaterial3D.CULL_DISABLED
 	drop_mesh=SphereMesh.new()
-	drop_mesh.radius=.018
-	drop_mesh.height=.036
+	drop_mesh.radius=.024
+	drop_mesh.height=.048
 	drop_mesh.radial_segments=5
 	drop_mesh.rings=3
-	drop_mesh.material=RKVisuals.material(Color(.32,.045,.034),.65,0)
+	drop_mesh.material=RKVisuals.material(Color(.50,.075,.065),.65,.08)
 
 func style(source:String)->Dictionary:
 	match source:
@@ -74,10 +111,16 @@ func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	var q:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.20,p-Vector3.UP*.28,1)
 	var hit:=get_world_3d().direct_space_state.intersect_ray(q)
 	var normal:=Vector3.UP
-	mark.global_position=p-Vector3.UP*.028
+	# On the same storey, lift the projection onto the actual upper visible
+	# finish. This fixes invisible marks beneath the concrete path, interior
+	# timber/tile overlays, and rugs, without changing colliders.
+	var support:=p-Vector3.UP*.045
 	if not hit.is_empty() and hit.normal.y>.45:
 		normal=hit.normal
-		mark.global_position=hit.position+normal*.012
+		support=hit.position
+	if normal.y>.995:support.y=receiver_y(support,support.y)
+	mark.global_position=support+normal*MARK_CLEARANCE
+	mark.set_meta("rk_support_y",support.y)
 	var tangent:=Vector3.RIGHT.slide(normal).normalized()
 	mark.global_basis=Basis(tangent,normal,tangent.cross(normal)).rotated(normal,rng.randf_range(0,TAU))
 	floor_layer(mark)
@@ -91,14 +134,14 @@ func spray(owner:int,p:Vector3,direction:Vector3,size:float,count:int)->void:
 	burst.emitting=false
 	burst.one_shot=true
 	burst.amount=mini(count,5) if Profile.quality==0 else count
-	burst.lifetime=.42
+	burst.lifetime=.52
 	burst.explosiveness=1.0
 	burst.direction=(direction+Vector3.UP*.65).normalized()
 	burst.spread=48
 	burst.initial_velocity_min=.45
 	burst.initial_velocity_max=2.2
 	burst.gravity=Vector3(0,-8,0)
-	burst.scale_amount_min=.45*size
+	burst.scale_amount_min=.60*size
 	burst.scale_amount_max=1.0*size
 	burst.mesh=drop_mesh
 	burst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -108,6 +151,19 @@ func spray(owner:int,p:Vector3,direction:Vector3,size:float,count:int)->void:
 	burst.emitting=true
 	particles.append({"owner":owner,"node":burst,"age":0.0})
 
+func part_bounds(part:Node3D)->AABB:
+	var bound:=AABB()
+	var first:=true
+	var meshes:Array[Node]=part.find_children("*","MeshInstance3D",true,false)
+	if part is MeshInstance3D:meshes.push_front(part)
+	for item in meshes:
+		var mesh:=item as MeshInstance3D
+		if mesh.mesh==null:continue
+		var local:AABB=mesh.global_transform*mesh.get_aabb()
+		bound=local if first else bound.merge(local)
+		first=false
+	return bound
+
 func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:float)->void:
 	var candidates:Array[Node3D]=[]
 	for part in [rat.head,rat.tail_base]+rat.legs:
@@ -116,22 +172,39 @@ func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:
 	for i in mini(count,candidates.size()):
 		limit(fragments,budget("parts"))
 		var part:=candidates[i]
+		# Mesh pivots are on the joint, not the visible center. A centered
+		# world-only collider keeps the original intact, stylized piece above
+		# the surface and prevents it from simply slipping beneath the corpse.
+		var bounds:=part_bounds(part)
+		var size:float=float(rat.data.size)
+		var center:Vector3=bounds.get_center() if bounds.size.length_squared()>.00001 else part.global_position
 		var body:=RigidBody3D.new()
 		body.name="RatFragment"
 		body.collision_layer=0
 		body.collision_mask=1
 		body.mass=.08
-		body.linear_damp=1.6
-		body.angular_damp=1.8
+		body.linear_damp=1.15
+		body.angular_damp=2.0
+		body.continuous_cd=true
 		var hitbox:=CollisionShape3D.new()
 		var ball:=SphereShape3D.new()
-		ball.radius=.08*float(rat.data.size)
+		# Radius encompasses the height of the rendered piece, including
+		# the small visual-floor offset. Cap it by species size.
+		ball.radius=clampf(bounds.size.y*.55+.055,.10*size,.26*size+.055)
 		hitbox.shape=ball
 		body.add_child(hitbox)
 		add_child(body)
-		body.global_position=part.global_position
+		body.global_position=center
 		part.reparent(body,true)
-		body.linear_velocity=(direction*1.65+Vector3.UP*rng.randf_range(.55,1.2)+Vector3(rng.randf_range(-.5,.5),0,rng.randf_range(-.5,.5)))*force
+		var travel:=Vector3(direction.x,0,direction.z).normalized()
+		if travel.length_squared()<.01:travel=-rat.global_basis.z
+		var side:=Vector3.UP.cross(travel).normalized()
+		var fan:=(-1.0 if i%2==0 else 1.0)*(.52+.20*i)
+		# A short, readable spread of existing mesh pieces. No extra
+		# fragments, hitboxes, damage, anatomy or reward events.
+		body.linear_velocity=travel*(1.2+force*1.55)+side*fan+Vector3.UP*(1.25+force*.65)
+		body.set_meta("rk_piece_origin",center)
+		body.set_meta("rk_piece_name",String(part.name))
 		body.angular_velocity=Vector3(rng.randf_range(-5,5),rng.randf_range(-5,5),rng.randf_range(-5,5))
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
@@ -185,7 +258,7 @@ func _physics_process(delta:float)->void:
 				entries.remove_at(i)
 				continue
 			item.age+=delta
-			if item.age>(10.0 if item.node is RigidBody3D else .68) or item.node.global_position.y < -9:
+			if item.age>(10.0 if item.node is RigidBody3D else .80) or item.node.global_position.y < -9:
 				item.node.queue_free()
 				entries.remove_at(i)
 			elif item.node is RigidBody3D:

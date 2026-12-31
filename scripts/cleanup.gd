@@ -43,6 +43,7 @@ func configure(who: RKPlayer, house: RKHouse, session: int) -> void:
 	player.cargo_speed_factor=1.0
 	effects=ImpactFX.new()
 	add_child(effects)
+	effects.prepare_receivers(stage)
 
 func register_death(rat: RKRat, reward: float) -> bool:
 	var id:=rat.get_instance_id()
