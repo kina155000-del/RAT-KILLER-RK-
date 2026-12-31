@@ -11,7 +11,16 @@ var capacity:=BAG_MAX
 var flying: Dictionary={}
 var records: Dictionary={}
 var bags: Dictionary={}
-var carried:=0
+# LIFO working bag, with a list of independent manifests. Existing callers
+# can still inspect carried (the active bag) without losing other bags.
+var hand:Array[int]=[]
+var carried:int:
+	get:return hand.back() if not hand.is_empty() else 0
+var carry_limit:=1
+var reach:=REACH
+var assistant:Node3D
+var assisted_bags:=0
+const Transporter=preload("res://scripts/logistics_assistant.gd")
 var next_bag:=1
 var delivered:=0
 var delivered_reward:=0.0
@@ -29,6 +38,9 @@ func configure(who: RKPlayer, house: RKHouse, session: int) -> void:
 	stage=house
 	mission_id=session
 	capacity=int(Profile.equipment_value("bag"))
+	carry_limit=clampi(int(Profile.equipment_value("carry")),1,5)
+	reach=float(Profile.equipment_value("reach"))
+	player.cargo_speed_factor=1.0
 	effects=ImpactFX.new()
 	add_child(effects)
 
@@ -74,7 +86,7 @@ func reduce_floor_detail() -> void:
 func visible_reachable(point: Vector3) -> bool:
 	if not is_instance_valid(player) or not player.enabled:return false
 	var offset:=point-player.global_position
-	if offset.length()>REACH or absf(offset.y)>1.45:return false
+	if offset.length()>reach or absf(offset.y)>1.45:return false
 	var origin:=player.global_position+Vector3(0,0.65,0)
 	var dest:=point+Vector3(0,0.25,0)
 	var q:=PhysicsRayQueryParameters3D.create(origin,dest,1,[player.get_rid()])
@@ -102,20 +114,20 @@ func aimed_item() -> Dictionary:
 	if not is_instance_valid(player) or not player.enabled:return {}
 	var origin:=player.camera.global_position
 	var direction:=-player.camera.global_basis.z
-	var ray:=PhysicsRayQueryParameters3D.create(origin,origin+direction*3.1,5,[player.get_rid()])
+	var ray:=PhysicsRayQueryParameters3D.create(origin,origin+direction*(reach+.6),5,[player.get_rid()])
 	var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
-	var best:=3.1 if hit.is_empty() else origin.distance_to(hit.position)+.02
+	var best:=reach+.6 if hit.is_empty() else origin.distance_to(hit.position)+.02
 	var selected: Dictionary={}
 	for id in bags:
 		var bag: Dictionary=bags[id]
-		if bag.state!="floor" or player.global_position.distance_to(bag.position)>REACH or absf(player.global_position.y-bag.position.y)>1.45:continue
+		if bag.state!="floor" or player.global_position.distance_to(bag.position)>reach or absf(player.global_position.y-bag.position.y)>1.45:continue
 		var t:=_ray_volume(origin,direction,bag.position+Vector3(0,.27,0),Vector3(.27,.30,.24))
 		if t<best:
 			best=t
 			selected={"kind":"pickup","id":id}
 	for id in records:
 		var rec: Dictionary=records[id]
-		if rec.state!="floor" or player.global_position.distance_to(rec.position)>REACH or absf(player.global_position.y-rec.position.y)>1.45:continue
+		if rec.state!="floor" or player.global_position.distance_to(rec.position)>reach or absf(player.global_position.y-rec.position.y)>1.45:continue
 		var size_body:=float(RKRules.SPECIES[rec.species].size)
 		var t:=_ray_volume(origin,direction,rec.position+Vector3(0,.13*size_body,0),Vector3(.30,.22,.55)*size_body)
 		if t<best:
@@ -138,33 +150,74 @@ func bag_mesh(parent: Node3D) -> Node3D:
 	RKVisuals.shape(bag,"sphere",Vector3(0,0.56,0),Vector3(0.14,0.12,0.14),Color(0.21,0.28,0.29))
 	return bag
 
+func start_assistant()->void:
+	var tier:=int(Profile.equipment_value("assistant"))
+	if tier<=0 or is_instance_valid(assistant):return
+	assistant=Transporter.new()
+	add_child(assistant)
+	assistant.setup(self,stage,vehicle,tier)
+
+func assistant_busy()->bool:
+	return is_instance_valid(assistant) and not assistant.cargo.is_empty()
+
+func can_pickup()->bool:
+	return hand.size()<carry_limit
+
+func can_collect(volume:int)->bool:
+	for id in hand:
+		if int(bags[id].units)+volume<=capacity:return true
+	return can_pickup() and volume<=capacity
+
+func _working_bag(volume:int)->int:
+	for i in range(hand.size()-1,-1,-1):
+		var id:=hand[i]
+		if int(bags[id].units)+volume<=capacity:
+			hand.remove_at(i)
+			hand.append(id)
+			return id
+	if not can_pickup() or volume>capacity:return 0
+	var id:=next_bag
+	next_bag+=1
+	bags[id]={"ids":[],"units":0,"state":"carried","object":null,"position":Vector3.ZERO}
+	hand.append(id)
+	return id
+
 func refresh_hand() -> void:
 	if is_instance_valid(carrying_visual):carrying_visual.queue_free()
 	carrying_visual=null
-	if carried!=0:
-		carrying_visual=bag_mesh(player.camera)
-		carrying_visual.position=Vector3(-0.45,-0.82,-0.78)
-		carrying_visual.scale=Vector3.ONE*0.7
-		for node in carrying_visual.find_children("*","VisualInstance3D",true,false):node.layers=player.visual_floor_layer
+	player.cargo_speed_factor=maxf(.65,1.0-maxi(0,hand.size()-1)*float(Profile.equipment_value("handling")))
+	if hand.is_empty():return
+	carrying_visual=Node3D.new()
+	player.camera.add_child(carrying_visual)
+	for i in hand.size():
+		var view:=bag_mesh(carrying_visual)
+		# Keep the reticle and weapon unobstructed; the lower-left cluster grows
+		# visibly with the number of independent bags.
+		view.position=Vector3(-.47-.10*float(i%3),-.86-.11*float(i/3),-.80-.14*float(i%2))
+		view.scale=Vector3.ONE*(.65 if i==0 else .48)
+	for node in carrying_visual.find_children("*","VisualInstance3D",true,false):node.layers=player.visual_floor_layer
 
 func load_units() -> int:
 	return int(bags[carried].units) if carried!=0 else 0
+
+func total_units()->int:
+	var units:=0
+	for id in hand:units+=int(bags[id].units)
+	return units
 
 func collect(id: int, require_aim: bool=false) -> bool:
 	if not records.has(id):return false
 	var rec: Dictionary=records[id]
 	if rec.state!="floor" or (nearby_corpse()!=id if require_aim else not visible_reachable(rec.position)):return false
-	if carried==0:
-		carried=next_bag
-		next_bag+=1
-		bags[carried]={"ids":[],"units":0,"state":"carried","object":null,"position":Vector3.ZERO}
-		refresh_hand()
-	if load_units()+int(rec.volume)>capacity:
-		notice.emit("Bolsa llena. Déjala en el suelo o cárgala al vehículo.")
+	var previous_count:=hand.size()
+	var id_bag:=_working_bag(int(rec.volume))
+	if id_bag==0:
+		notice.emit("Todas las bolsas están llenas. Déjalas o cárgalas.")
 		return false
+	if hand.size()!=previous_count:refresh_hand()
 	rec.state="bag"
-	bags[carried].ids.append(id)
-	bags[carried].units+=int(rec.volume)
+	bags[id_bag].ids.append(id)
+	bags[id_bag].units+=int(rec.volume)
 	if is_instance_valid(rec.rat):rec.rat.queue_free()
 	effects.remove_owner(id)
 	rec.rat=null
@@ -175,30 +228,70 @@ func collect(id: int, require_aim: bool=false) -> bool:
 
 func drop() -> bool:
 	if carried==0 or not player.enabled:return false
-	var point:=player.global_position+(-player.global_basis.z)*0.9
-	point=stage.ground_support(point,player.global_position.y,player.global_position)
-	if not stage.clear_floor_item(point,.28,true) or not visible_reachable(point):
+	# Spread bags across several nearby safe positions instead of stacking
+	# them at the same point or refusing an otherwise valid adjacent spot.
+	var origin:=player.global_position+(-player.global_basis.z)*0.9
+	var point:=Vector3.INF
+	var found:=false
+	for offset in [Vector3.ZERO,player.global_basis.x*.52,-player.global_basis.x*.52,-player.global_basis.z*.52,player.global_basis.z*.40]:
+		point=stage.ground_support(origin+offset,player.global_position.y,player.global_position)
+		if not stage.clear_floor_item(point,.28,true) or not visible_reachable(point) or not bag_space_clear(point):continue
+		found=true
+		break
+	if not found:
 		notice.emit("No hay espacio para dejar la bolsa aquí.")
 		return false
-	var bag: Dictionary=bags[carried]
+	var id:=carried
+	place_floor_bag(id,point)
+	hand.erase(id)
+	refresh_hand()
+	changed.emit()
+	return true
+
+func bag_space_clear(point:Vector3,ignore:int=0)->bool:
+	for id in bags:
+		if id!=ignore and bags[id].state=="floor" and point.distance_to(bags[id].position)<.48:return false
+	return true
+
+func place_floor_bag(id:int,point:Vector3)->void:
+	var bag:Dictionary=bags[id]
 	bag.state="floor"
 	bag.position=point
 	bag.object=bag_mesh(self)
 	bag.object.global_position=point
 	for node in bag.object.find_children("*","VisualInstance3D",true,false):node.layers=2 if point.y < -1.60 else 1
-	carried=0
-	refresh_hand()
+
+func assistant_pickup(id:int,who:Node3D)->bool:
+	if who!=assistant or not bags.has(id) or bags[id].state!="floor" or vehicle.state!="parked":return false
+	var bag:Dictionary=bags[id]
+	if who.global_position.distance_to(bag.position)>1.28 or absf(who.global_position.y-bag.position.y)>1.0:return false
+	var query:=PhysicsRayQueryParameters3D.create(who.global_position+Vector3.UP*.50,bag.position+Vector3.UP*.23,1)
+	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():return false
+	if is_instance_valid(bag.object):bag.object.queue_free()
+	bag.object=null
+	bag.state="assistant"
 	changed.emit()
 	return true
 
+func assistant_return(id:int,point:Vector3,who:Node3D)->bool:
+	if who!=assistant or not bags.has(id) or bags[id].state!="assistant":return false
+	if not stage.clear_floor_item(point,.26,true) or not bag_space_clear(point,id):return false
+	place_floor_bag(id,point)
+	changed.emit()
+	return true
+
+func assistant_deposit(ids:Array[int],who:Node3D)->bool:
+	if who!=assistant or not vehicle.can_load(who.global_position):return false
+	return _deposit_bags(ids,"assistant")
+
 func pickup(id: int, require_aim: bool=false) -> bool:
-	if carried!=0 or not bags.has(id):return false
+	if not can_pickup() or not bags.has(id):return false
 	var bag: Dictionary=bags[id]
 	if bag.state!="floor" or (nearby_bag()!=id if require_aim else not visible_reachable(bag.position)):return false
 	bag.state="carried"
 	if is_instance_valid(bag.object):bag.object.queue_free()
 	bag.object=null
-	carried=id
+	hand.append(id)
 	refresh_hand()
 	changed.emit()
 	return true
@@ -237,7 +330,7 @@ func throw_bag() -> bool:
 	bag.state="flying"
 	bag.object=body
 	flying[id]={"body":body,"age":0.0,"fallback":player.global_position}
-	carried=0
+	hand.erase(id)
 	refresh_hand()
 	changed.emit()
 	return true
@@ -269,11 +362,7 @@ func _land(id: int, point: Vector3) -> void:
 		if not grounded.is_finite():grounded=fallback
 	body.queue_free()
 	flying.erase(id)
-	bag.state="floor"
-	bag.position=grounded
-	bag.object=bag_mesh(self)
-	bag.object.global_position=grounded
-	for node in bag.object.find_children("*","VisualInstance3D",true,false):node.layers=2 if grounded.y < -1.60 else 1
+	place_floor_bag(id,grounded)
 	changed.emit()
 
 func _physics_process(delta: float) -> void:
@@ -302,32 +391,44 @@ func _physics_process(delta: float) -> void:
 			_land(id,flight.fallback)
 
 func deposit() -> bool:
-	if carried==0 or not is_instance_valid(vehicle) or not vehicle.can_load(player.global_position) or not player.enabled:return false
-	return _deposit_bag(carried)
+	if hand.is_empty() or not is_instance_valid(vehicle) or not vehicle.can_load(player.global_position) or not player.enabled:return false
+	return _deposit_bags(hand.duplicate(),"carried")
 
-func _deposit_bag(bag_id: int) -> bool:
-	if not bags.has(bag_id) or not is_instance_valid(vehicle) or vehicle.state!="parked":return false
-	var bag: Dictionary=bags[bag_id]
-	if bag.state not in ["carried","flying"]:return false
+func _deposit_bag(bag_id:int)->bool:
+	return _deposit_bags([bag_id],"flying")
+
+# One durable checkpoint for an entire delivered batch (player, assistant,
+# or thrown bag). No effect or new coin if the actual save fails.
+func _deposit_bags(ids:Array[int],source:String)->bool:
+	if ids.is_empty() or not is_instance_valid(vehicle) or vehicle.state!="parked":return false
 	var amount:=0.0
 	var count:=0
-	for id in bag.ids:
-		if records[id].state=="bag":
+	var manifest:Array[int]=[]
+	var unique:Array[int]=[]
+	for bag_id in ids:
+		if not bags.has(bag_id) or bag_id in unique:return false
+		var bag:Dictionary=bags[bag_id]
+		if bag.state!=source:return false
+		unique.append(bag_id)
+		for id in bag.ids:
+			if id in manifest or not records.has(id) or records[id].state!="bag":return false
+			manifest.append(id)
 			amount+=float(records[id].reward)
 			count+=1
 	if count==0:return false
 	if not Profile.checkpoint_cargo(mission_id,delivered_reward+amount,delivered+count):
 		notice.emit("No se pudo registrar la carga. Inténtalo otra vez.")
 		return false
-	for id in bag.ids:records[id].state="delivered"
-	bag.state="delivered"
-	bag.object=null
+	for id in manifest:records[id].state="delivered"
+	for bag_id in unique:
+		bags[bag_id].state="delivered"
+		bags[bag_id].object=null
+		hand.erase(bag_id)
 	delivered+=count
 	delivered_reward+=amount
-	if carried==bag_id:
-		carried=0
-		refresh_hand()
-	vehicle.add_cargo(1)
+	if source=="assistant":assisted_bags+=unique.size()
+	if source=="carried":refresh_hand()
+	vehicle.add_cargo(unique.size())
 	notice.emit("Carga registrada: "+RKRules.money(amount))
 	changed.emit()
 	return true

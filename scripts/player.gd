@@ -36,6 +36,7 @@ const VIEW_PROFILES = {
 	"precision":{"home":Vector3(0.24,-0.38,-0.50),"scale":0.54,"duration":0.53,"pitch":0.54,"yaw":0.025,"roll":0.02,"kick":0.16,"reload_drop":0.24,"support":Vector3(0,-0.03,-0.70)},
 	"pulse_launcher":{"home":Vector3(0.23,-0.41,-0.49),"scale":0.54,"duration":0.58,"pitch":0.23,"yaw":-0.04,"roll":0.08,"kick":0.12,"reload_drop":0.25,"support":Vector3(0,-0.05,-0.48)}
 }
+var cargo_speed_factor:=1.0
 var weapon_id: String
 var stats: Dictionary
 var hp := 100
@@ -302,7 +303,7 @@ func _physics_process(delta: float) -> void:
 		move = touch_move
 	update_posture(delta)
 	var pace := 2.15 if crouch_requested or is_crouching() else (5.0 if action_ready("rk_sprint") else 3.5)
-	pace*=float(Profile.equipment_value("mobility"))
+	pace*=float(Profile.equipment_value("mobility"))*cargo_speed_factor
 	var local := Vector3(move.x,0,move.y)
 	var world := transform.basis * local
 	velocity.x = world.x * pace

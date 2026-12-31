@@ -1059,9 +1059,10 @@ RK-015  P1           PARCIAL      Atardecer, niebla de distancia, avenida,
 RK-016  P1           HECHO        Guardado esquema 2, migración y recuperación;
                                   83/83 economía, cierre/reinicio 3/3.
                                   Sin prueba de corte físico de alimentación.
-RK-017  P1           PARCIAL      Balance de precios v0.2 más exigente;
-                                  faltan profesión/rangos y equipo ampliado
-                                  (detalles sujetos a aprobación).
+RK-017  P1           PARCIAL      Rangos, precios y mejoras permanentes.
+                                  Logística: 5 bolsas, 24 unidades/bolsa,
+                                  tres asistentes y equipo de apoyo.
+                                  Pendiente ajustar balance con jugadores.
 RK-018  P1           PENDIENTE    Optimización medida de hordas y efectos
                                   en PC/móvil/TV; pruebas prolongadas.
 RK-019  P2           PENDIENTE    Segundo mapa con lobby, dificultad y modos.
@@ -1420,3 +1421,26 @@ REGISTRO 2026-12-31 — RK-007 / RK-010 / RK-011
   al diario. Explosivos convencionales aún no implementados (pulso ficticio).
 - Prueba automática tests/damage_fx.tscn en CI. Pendiente revisión gráfica
   en hardware real, ragdoll integral y ajustes finos de apariencia.
+
+
+REGISTRO 2026-12-31 — RK-017: ampliación de logística y progresión
+- Capacidad por bolsa ya integrada: 6/8/10/13/16/20/24 unidades.
+  Ratón=.5, común/veloz/dorada=1, mutante/radiactiva=2, tanque=3.
+- Arnés de bolsas: 1/2/3/4/5 simultáneas, compras 75/180/450/950.
+  Capacidad máxima combinada 120 unidades; cada manifiesto es independiente.
+  Se llenan bolsas libres automáticamente; T/V deja/lanza solo una, E/Y
+  apunta a la camioneta y descarga todas en una transacción.
+- Asistente único: humano (1 bolsa, 2.65 m/s; 350), operario experto
+  (2 bolsas, 3.85 m/s; 1100), robot (5 bolsas, 5.75 m/s; 3200).
+  Los tres tienen modelo 3D y animación de marcha/carga. Sin ataques, sin
+  recoger cadáveres: recoge solo bolsas colocadas o aterrizadas.
+- El recorrido usa un grafo de soportes reales construido de forma incremental
+  al primer trabajo, colisión física, puertas y escalera. No se utiliza para
+  la navegación de ratas; no cambia el mapa de casa de Navi.
+- Soporte ergonómico y pinza telescópica: reduce la penalización por bolsas
+  adicionales y amplía alcance apuntado (2.5 a 3.5 m), respectivamente.
+- Un diario transaccional para carga manual, lanzada o asistida; la recompensa
+  no se duplica y solo se acredita al salir. Se conservan los perfiles.
+- CI: logística 32/32 y evoluciones 20/20, incluidas cinco bolsas por viaje
+  del robot, fallos de guardado, sótano y puertas. Falta verificar en hardware
+  real y ajustar precios/tasas con partidas de jugadores.

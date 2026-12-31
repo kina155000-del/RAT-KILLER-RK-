@@ -346,6 +346,7 @@ func show_match_setup() -> void:
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
+	label(list,"%d bolsas simultáneas · %s" % [int(Profile.equipment_value("carry")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name],15,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
@@ -383,18 +384,20 @@ func show_armory() -> void:
 	focus_menu(list)
 
 func show_equipment_upgrades() -> void:
-	var list:=page("MEJORAS DE EQUIPO","Compras permanentes: ganancias, trampas y equipo.")
+	var list:=page("MEJORAS DE EQUIPO","Compras permanentes: ganancias, logística, trampas y equipo.")
 	for id in RKRules.EQUIPMENT_UPGRADES:
 		var data: Dictionary=RKRules.EQUIPMENT_UPGRADES[id]
 		var level:=Profile.equipment_level(id)
 		var maximum: int=data.values.size()
 		var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
+		if id=="assistant":desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
 		var price: int=0
 		if level<maximum:
 			price=data.costs[level-1]
 			desc+=" → "+RKRules.equipment_description(id,level+1)
 		var row:=item_row(list,data.name,desc)
-		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "MEJORAR · %d" % price,func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
+		var verb:="CONTRATAR" if id=="assistant" and level==1 else ("EVOLUCIONAR" if id=="assistant" else "MEJORAR")
+		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
 		RKCoin.mark_button(upgrade,level<maximum)
 		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked
 	button(list,"VOLVER A ARMERÍA",show_armory)
@@ -473,8 +476,8 @@ func show_settings() -> void:
 		touch_toggle.text = "Controles táctiles (no disponibles en TV)"
 	touch_toggle.toggled.connect(func(value: bool): Profile.touch=value; Profile.save_profile())
 	list.add_child(touch_toggle)
-	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja bolsa · V lanza bolsa · G coloca o retira trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 corto deja bolsa / mantener lanza · LB coloca o retira trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"PC: WASD / flechas · ratón para mirar · clic / F / Enter para atacar · R para recargar · E para interactuar/recoger/cargar · C/Ctrl agacharse · T deja una bolsa · V lanza una bolsa · G coloca o retira trampa · Q cambia de trampa · Esc para pausa.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(list,"Mando: sticks para mover y mirar · RT, RB o A atacar · X recargar · Y interactuar/recoger/cargar · R3 agacharse · L3 corto deja una bolsa / mantener lanza una · LB coloca o retira trampa · Back/Select cambia de trampa · Start/B pausa. TV: para apuntar se necesita mando con stick derecho.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Táctil: arrastra izquierda para moverte, derecha para mirar; usa los botones de ataque, recarga, trampa, cambio de trampa e interacción contextual cuando aparezca.",16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(list,"GUARDAR Y VOLVER",show_lobby,true)
 	focus_menu(list)
@@ -564,6 +567,7 @@ func _on_arrived() -> void:
 	if state!="arrival":return
 	state="playing"
 	player.resume_inputs()
+	cleanup.start_assistant()
 	var population:int=int(RKRules.DIFFICULTIES[difficulty].population)
 	var downstairs:int=roundi(population*.55)
 	for i in population:
@@ -599,17 +603,17 @@ func interaction_action() -> Dictionary:
 	if state!="playing" or not is_instance_valid(cleanup):return {}
 	var item:=cleanup.aimed_item()
 	if not item.is_empty():
-		if item.kind=="pickup" and cleanup.carried==0:
+		if item.kind=="pickup" and cleanup.can_pickup():
 			return {"kind":"pickup","id":item.id,"label":"BOLSA"}
-		if item.kind=="collect" and cleanup.load_units()+int(cleanup.records[item.id].volume)<=cleanup.capacity:
+		if item.kind=="collect" and cleanup.can_collect(int(cleanup.records[item.id].volume)):
 			return {"kind":"collect","id":item.id,"label":"RECOGER"}
-		return {"kind":"blocked","label":"MANOS OCUPADAS" if item.kind=="pickup" else "BOLSA LLENA"}
+		return {"kind":"blocked","label":"MANOS OCUPADAS" if item.kind=="pickup" else "BOLSAS LLENAS"}
 	var zone:=vehicle.aimed_zone(player.camera)
 	var point:=player.global_position
 	if cleanup.carried!=0 and zone=="cargo" and vehicle.can_load(point):
-		return {"kind":"deposit","label":"CARGAR"}
+		return {"kind":"deposit","label":"CARGAR" if cleanup.hand.size()==1 else "CARGAR %d BOLSAS" % cleanup.hand.size()}
 	if cleanup.carried==0 and cleanup.flying.is_empty() and zone=="board" and vehicle.can_board(point):
-		return {"kind":"board","label":"SUBIR"}
+		return {"kind":"blocked","label":"ASISTENTE DESCARGANDO"} if cleanup.assistant_busy() else {"kind":"board","label":"SUBIR"}
 	return {}
 
 func interact() -> void:
@@ -776,6 +780,7 @@ func finish_match(success: bool, reason: String) -> void:
 	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
 	label(p,reason,30,GOLD)
 	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
+	if cleanup.assisted_bags>0:label(p,"Bolsas entregadas por asistente: %d" % cleanup.assisted_bags,17,MUTED)
 	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if contract>0:
 		coin_label(p,"Incluye pago por contrato: +%d" % contract,18,GOLD)

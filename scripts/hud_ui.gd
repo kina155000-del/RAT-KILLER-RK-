@@ -60,7 +60,7 @@ func open(owner: Node, is_touch: bool) -> void:
 	coin_tag.text="CARGA REGISTRADA"
 	coins=make_label("MissionCoins",30,GOLD)
 	gold=make_label("GoldBonus",16,GOLD)
-	cargo_label=make_label("CargoStatus",15,GOLD)
+	cargo_label=make_label("CargoStatus",13,GOLD)
 	health_tag=make_label("HealthTag",14,MUTED);health_tag.text="SALUD"
 	health_label=make_label("HealthValue",23,PAPER)
 	health=RKHudHealth.new();health.name="HealthSegments";add_child(health)
@@ -123,7 +123,7 @@ func open(owner: Node, is_touch: bool) -> void:
 	throw_action.pressed.connect(func():game.cleanup.throw_bag())
 	bag_hint=make_label("BagControls",15,GOLD)
 	bag_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	bag_hint.text="T · Dejar   V · Lanzar   L3 · Tocar / mantener"
+	bag_hint.text="T · Dejar una   V · Lanzar una   L3 · Tocar / mantener"
 	interaction=game.stage.light_prompt if is_instance_valid(game.stage) and is_instance_valid(game.stage.light_prompt) else null
 	if interaction!=null:
 		style_interaction(false)
@@ -185,7 +185,7 @@ func _layout() -> void:
 	place_rect(coins,_rect(w-178,49,144,39))
 	coins.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	place_rect(gold,_rect(55,125,176,30))
-	place_rect(cargo_label,_rect(w-266,103 if not touch else 197,244,38))
+	place_rect(cargo_label,_rect(w-292,103 if not touch else 197,270,42))
 	place_rect(cargo_action,_rect(w-350,h-321,328,54) if touch else _rect(w*.5-216,h*.57,432,48))
 	place_rect(drop_action,_rect(w-350,h-382,158,48))
 	place_rect(throw_action,_rect(w-184,h-382,162,48))
@@ -258,7 +258,8 @@ func refresh() -> void:
 	coins.text=RKRules.money(game.earned)
 	if is_instance_valid(game.cleanup):
 		var units:float=float(game.cleanup.load_units())*0.5
-		cargo_label.text="BOLSA %s/%s  ·  CARGA %d" % [RKRules.money(units),RKRules.money(float(game.cleanup.capacity)*.5),game.cleanup.delivered]
+		cargo_label.text="BOLSAS %d/%d · %s/%s u.\nENTREGADOS %d" % [game.cleanup.hand.size(),game.cleanup.carry_limit,RKRules.money(units),RKRules.money(float(game.cleanup.capacity)*.5),game.cleanup.delivered]
+		if is_instance_valid(game.cleanup.assistant):cargo_label.text+=" · ASIST. %d bolsas" % game.cleanup.assisted_bags
 		var action: Dictionary=game.interaction_action()
 		cargo_action.visible=not action.is_empty()
 		cargo_action.text=("%s · " % ("Toca" if touch else "E / Y"))+str(action.get("label",""))

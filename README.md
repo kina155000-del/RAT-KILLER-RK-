@@ -66,7 +66,11 @@ Disponibles en Armería → Mejoras de equipo (también desde el catálogo o ant
 
 | Mejora | Niveles disponibles | Precios sucesivos (monedas) |
 | --- | --- | --- |
-| Capacidad de bolsa | 6 / 8 / 10 / 13 / 16 / 20 / 24 unidades | 40 / 90 / 190 / 400 / 850 / 1700 |
+| Capacidad por bolsa | 6 / 8 / 10 / 13 / 16 / 20 / 24 unidades | 40 / 90 / 190 / 400 / 850 / 1700 |
+| Arnés de múltiples bolsas | 1 / 2 / 3 / 4 / 5 bolsas simultáneas | 75 / 180 / 450 / 950 |
+| Asistente logístico | Sin asistente / Humano / Experto / Robot | 350 / 1100 / 3200 |
+| Soporte ergonómico de carga | Penalización de velocidad por bolsa adicional: 7% / 5,5% / 4% / 2,5% / 1% | 100 / 250 / 550 / 1200 |
+| Pinza telescópica | 2,5 / 2,75 / 3 / 3,25 / 3,5 m de alcance apuntado | 85 / 210 / 480 / 1000 |
 | Trampas en la mochila | 3 a 10 | 5 / 10 / 10 / 10 / 15 / 20 / 25 |
 | Tarifa extra por rata | +0 / +0,5 / +1 / +1,5 / +2 / +3 | 100 / 250 / 500 / 900 / 1600 |
 | Prima al ganar (× dificultad 1–5) | 0 / 10 / 25 / 50 / 90 / 150 | 80 / 200 / 450 / 900 / 1700 |
@@ -74,9 +78,21 @@ Disponibles en Armería → Mejoras de equipo (también desde el catálogo o ant
 | Fuerza de lanzamiento | 100–150% inicial, 5 niveles | 60 / 140 / 320 / 750 |
 | Movilidad | 100–115% inicial, 5 niveles | 80 / 180 / 400 / 900 |
 
-El ratón ocupa media unidad, común/veloz/dorada una, mutante/radiactiva dos, tanque tres. E/Y o el botón contextual interactúa exclusivamente con el objeto apuntado y visible. Las bolsas se dejan con T o se lanzan en arco con V; un lanzamiento acertado a la caja de la camioneta registra la carga sin pagar hasta la extracción. Si la bolsa sale de la zona recuperable, reaparece cerca del lanzamiento para no perder su contenido. La escoba prioriza un objetivo, con hasta dos adicionales únicamente si están a 0,42 m o menos del primario y en alcance visible. No cambian las recompensas acordadas.
+El ratón ocupa media unidad, común/veloz/dorada una, mutante/radiactiva dos, tanque tres. E/Y o el botón contextual interactúa exclusivamente con el objeto apuntado y visible. Las bolsas se llenan automáticamente según espacio disponible, hasta el límite del arnés, y se dejan de una en una con T o se lanzan en arco de una en una con V. E/Y apuntando a la caja descarga todas las bolsas que lleva el jugador en una transacción; un lanzamiento acertado a la caja de la camioneta registra la carga sin pagar hasta la extracción. Si la bolsa sale de la zona recuperable, reaparece cerca del lanzamiento para no perder su contenido. La escoba prioriza un objetivo, con hasta dos adicionales únicamente si están a 0,42 m o menos del primario y en alcance visible. No cambian las recompensas acordadas.
 
 Rangos por bajas totales, cada uno paga una vez: Ayudante 50 (40), Exterminador 150 (100), Cazador experto 400 (250), Jefe de plagas 1000 (600), Leyenda RK 2500 (1500).
+
+### Asistente de logística y transporte múltiple
+
+El máximo combinado es 5 bolsas × 24 unidades = 120 unidades (cada bolsa respeta sus propios límites de volumen). El jugador lleva una bolsa inicialmente y desbloquea las restantes. El HUD muestra la cantidad y las unidades de la bolsa activa. El soporte ergonómico reduce la pérdida de movilidad al cargar varias, y la pinza amplía solamente la distancia de interacción apuntada: nunca recoge por detrás ni atraviesa paredes.
+
+| Asistente | Bolsas por viaje | Velocidad | Coste de contratar/evolucionar |
+| --- | --- | --- | --- |
+| Ayudante humano | 1 | 2,65 m/s | 350 |
+| Operario experto | 2 | 3,85 m/s | 1100 |
+| Robot logístico RK | 5 | 5,75 m/s | 3200 |
+
+Se contrata uno y se sustituye por su evolución. Aparece tras la llegada al contrato, recoge exclusivamente bolsas del suelo, busca rutas físicas por la casa, abre puertas cercanas y usa la escalera. No elimina ratas ni recoge cadáveres. La navegación se construye por lotes al aparecer la primera bolsa, sin cargar el grafo en el lobby. Las bolsas inaccesibles quedan recuperables; si se bloquea el transporte busca una salida o deja la carga en un lugar válido. Cuando lleva bolsas, no se permite iniciar la salida hasta que las entregue o suelte. El pago se registra en el mismo diario que la carga manual; la entrega simultánea es atómica y un fallo de guardado mantiene la carga. No cambia el precio de ninguna rata. Las mejoras se guardan en el esquema 7. Pruebas: `tests/logistics.tscn` (32), `tests/logistics_tiers.tscn` (20).
 
 ## La casa — balance de v0.1
 
@@ -112,8 +128,8 @@ La prueba `tests/startup.tscn` comprueba que el arranque no carga recursos de ha
 | Cambiar trampa | Q | Back/Select | Cambiar |
 | Pausa | Esc | Start/B | Pausa |
 | Interactuar con objeto apuntado (bolsa/rata/puerta/luz/camioneta) | E | Y | Botón contextual |
-| Dejar bolsa | T | Pulsar L3 | DEJAR |
-| Lanzar bolsa | V | Mantener L3 ≥ 0,35 s y soltar | LANZAR |
+| Dejar una bolsa | T | Pulsar L3 | DEJAR |
+| Lanzar una bolsa | V | Mantener L3 ≥ 0,35 s y soltar | LANZAR |
 
 La casa tiene seis puertas funcionales y un vestíbulo separado por una pared transversal: la entrada empieza cerrada y el resto abiertas. Mira una puerta a corta distancia y usa el control contextual para abrirla/cerrarla.
 

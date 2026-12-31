@@ -59,10 +59,22 @@ const EQUIPMENT_UPGRADES = {
 	"contract":{"name":"Prima de contrato","values":[0,10,25,50,90,150],"costs":[80,200,450,900,1700]},
 	"trap_slots":{"name":"Trampas en la mochila","values":[3,4,5,6,7,8,9,10],"costs":[5,10,10,10,15,20,25]},
 	"trap_power":{"name":"Calidad de trampas","values":[0,1,2,3],"costs":[120,300,700]},
-	"bag":{"name":"Capacidad de bolsas","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
+	"bag":{"name":"Capacidad por bolsa","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
+	"carry":{"name":"Arnés de múltiples bolsas","values":[1,2,3,4,5],"costs":[75,180,450,950]},
+	"assistant":{"name":"Asistente de logística","values":[0,1,2,3],"costs":[350,1100,3200]},
+	"handling":{"name":"Soporte ergonómico de carga","values":[0.07,0.055,0.04,0.025,0.01],"costs":[100,250,550,1200]},
+	"reach":{"name":"Pinza telescópica de recogida","values":[2.5,2.75,3.0,3.25,3.5],"costs":[85,210,480,1000]},
 	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
 	"mobility":{"name":"Movilidad del exterminador","values":[1.0,1.035,1.07,1.11,1.15],"costs":[80,180,400,900]}
 }
+
+# Transport staff tiers; one assistant is replaced by the next evolution.
+const ASSISTANTS=[
+	{"name":"Sin asistente","speed":0.0,"bags":0,"delay":0.0},
+	{"name":"Ayudante humano","speed":2.65,"bags":1,"delay":0.68},
+	{"name":"Operario experto","speed":3.85,"bags":2,"delay":0.38},
+	{"name":"Robot logístico RK","speed":5.75,"bags":5,"delay":0.17}
+]
 
 # Career ranks by total kills. Each one pays once, when the match that reaches it settles.
 const RANKS = [
@@ -101,7 +113,13 @@ static func equipment_description(id: String, level: int) -> String:
 		"contract":return "+%d monedas × dificultad al ganar" % int(value)
 		"trap_slots":return "%d trampas" % int(value)
 		"trap_power":return "+%d usos en pegamento y placa" % int(value)
-		"bag":return "%s unidades de capacidad" % money(value*.5)
+		"bag":return "%s unidades por bolsa" % money(value*.5)
+		"carry":return "%d bolsas simultáneas" % int(value)
+		"assistant":
+			var worker:Dictionary=ASSISTANTS[int(value)]
+			return worker.name if value==0 else "%s · %d bolsa(s)/viaje · %.2f m/s" % [worker.name,worker.bags,worker.speed]
+		"handling":return "-%s%% velocidad por bolsa adicional" % money(value*100)
+		"reach":return "%.2f m de alcance apuntado" % value
 		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)
 		"mobility":return "%d%% velocidad de movimiento" % roundi(value*100.0)
 	return ""
