@@ -49,10 +49,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in damage_fx_visibility damage_fx cleanup house_remaster house_realism basement smoke crouch rat_jump rat_escape rat_escape_density rat_explore traps arsenal shop_catalog arcade_items rat_size; do
+          for test in damage_fx_visibility damage_fx cleanup house_remaster house_realism basement smoke crouch rat_jump rat_escape rat_escape_density rat_explore traps arsenal shop_catalog arcade_items rat_size secret_codes; do
             label="$test"
             if [ "$test" = house_remaster ]; then label=house; fi
             if [ "$test" = shop_catalog ]; then label=catalog; fi
+            if [ "$test" = secret_codes ]; then label=secret; fi
             qa="$(mktemp -d)/rk_${label}_qa"
             mkdir -p "$qa"
             XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"

@@ -112,6 +112,8 @@ jobs:
           grep -E '^RK ARCADE ITEMS ([0-9]+)/\1$' logs/arcade-items.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_size_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_size.tscn 2>&1 | tee logs/rat-size.log
           grep -E '^RK RAT SIZE ([0-9]+)/\1$' logs/rat-size.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10s 180s godot --headless --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret-codes.log
+          grep -Fx 'RK SECRET CODES 37/37' logs/secret-codes.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
           grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do
