@@ -175,21 +175,31 @@ static func trap_model(id: String) -> Node3D:
 	var scene:=character_scene("res://assets/traps/trap_%s.glb" % id)
 	return scene.instantiate() as Node3D if scene != null else Node3D.new()
 
+# Reference torso envelope measured from the original common exterior GLB.
+# Every adult variant retains its own sculpted mesh and articulation but is
+# normalised to these dimensions; the existing gameplay parent scale is
+# unchanged. Keep a wrapper so cage previews can scale the whole rig safely.
+const COMMON_TORSO_EXTENT=Vector3(.524,.42304435,.78)
 static func rat_model(species: String, low_detail: bool) -> Node3D:
 	var id := species if RKRules.SPECIES.has(species) else "common"
 	var suffix := "_lite" if low_detail else ""
-	# Adult variants share the same authored articulated exterior and rig.
-	# Preserve the smaller mouse asset and distinguish adults using surface
-	# palettes, not oversized geometry or altered hitboxes.
-	var rig_id:="mouse" if id=="mouse" else "common"
-	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [rig_id, suffix])
+	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [id, suffix])
 	if scene == null:
 		return Node3D.new()
 	var figure:=scene.instantiate() as Node3D
-	figure.set_meta("rk_rat_rig",rig_id)
-	figure.set_meta("rk_rat_variant",id)
+	var wrapper:=Node3D.new()
+	wrapper.name="RatVisual_"+id
+	wrapper.add_child(figure)
+	wrapper.set_meta("rk_rat_rig",id)
+	wrapper.set_meta("rk_rat_variant",id)
+	var body:=figure.find_child("RatBody",true,false) as MeshInstance3D
+	if id!="mouse" and body!=null:
+		var bounds:=body.get_aabb().size
+		if bounds.x>.001 and bounds.y>.001 and bounds.z>.001:
+			figure.scale=COMMON_TORSO_EXTENT/bounds
+	wrapper.set_meta("rk_torso_normalization",figure.scale)
 	apply_rat_surfaces(figure,id,low_detail)
-	return figure
+	return wrapper
 
 # Direct colour accents and the original fur texture keep one coherent
 # species family with subtle, recognisable variant palettes.
@@ -238,9 +248,14 @@ static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=fals
 			if not rat_surfaces.has(key):
 				var tinted:=original.duplicate() as StandardMaterial3D
 				var texture_id:="tail" if skin else "fur"
-				if not rat_texture_cache.has(texture_id):
-					rat_texture_cache[texture_id]=load("res://assets/characters/rat_"+texture_id+"_grimy.png")
-				tinted.albedo_texture=rat_texture_cache[texture_id]
+				var coat_key:=texture_id
+				var coat_path:="res://assets/characters/rat_"+texture_id+"_grimy.png"
+				if not skin and VARIANT_COATS.has(species):
+					coat_key="coat_"+species
+					coat_path="res://assets/characters/rat_"+species+"_coat.png"
+				if not rat_texture_cache.has(coat_key):
+					rat_texture_cache[coat_key]=load(coat_path)
+				tinted.albedo_texture=rat_texture_cache[coat_key]
 				tinted.vertex_color_use_as_albedo=true
 				if VARIANT_COATS.has(species):
 					var coat:Color=VARIANT_COATS[species]
@@ -249,6 +264,7 @@ static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=fals
 				tinted.uv1_triplanar=true
 				tinted.uv1_world_triplanar=false
 				tinted.uv1_scale=Vector3(2.9,2.3,4.2) if tail else Vector3(2.2,2.2,2.8)
+				if not skin and species in ["tank","mutant","radio"]:tinted.uv1_scale=Vector3(1.2,1.2,1.5)
 				tinted.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				tinted.roughness=.53 if species=="gold" else (.74 if skin else .93)
 				if not low_detail:

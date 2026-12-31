@@ -61,9 +61,11 @@ func run()->void:
 	game.active_rats=0
 	await ticks()
 	var i:=0
-	var adult_mesh:Mesh
+	var adult_meshes:Array[Mesh]=[]
+	var adult_textures:Array[Texture2D]=[]
 	var adult_coats:Array[Color]=[]
-	var shared_adult_rig:=true
+	var fitted_adult_rigs:=true
+	var low_detail_fits:=true
 	for id in BASE:
 		var prev:Array=BASE[id]
 		var stats:Dictionary=RKRules.SPECIES[id]
@@ -81,17 +83,33 @@ func run()->void:
 		var figure:Node3D=r.model.get_child(0)
 		var body:=figure.find_child("RatBody",true,false) as MeshInstance3D
 		if id=="mouse":
-			shared_adult_rig=shared_adult_rig and figure.get_meta("rk_rat_rig","")=="mouse"
+			fitted_adult_rigs=fitted_adult_rigs and figure.get_meta("rk_rat_rig","")=="mouse"
 		else:
-			shared_adult_rig=shared_adult_rig and figure.get_meta("rk_rat_rig","")=="common" and body!=null
+			fitted_adult_rigs=fitted_adult_rigs and figure.get_meta("rk_rat_rig","")==id and body!=null
 			if body!=null:
-				if adult_mesh==null:adult_mesh=body.mesh
-				shared_adult_rig=shared_adult_rig and body.mesh==adult_mesh
+				if not adult_meshes.has(body.mesh):adult_meshes.append(body.mesh)
 				var mat:=body.get_surface_override_material(0) as StandardMaterial3D
-				if mat!=null and not adult_coats.has(mat.albedo_color):adult_coats.append(mat.albedo_color)
+				if mat!=null:
+					if not adult_coats.has(mat.albedo_color):adult_coats.append(mat.albedo_color)
+					if mat.albedo_texture!=null and not adult_textures.has(mat.albedo_texture):adult_textures.append(mat.albedo_texture)
+				var torso:AABB=body.global_transform*body.get_aabb()
+				fitted_adult_rigs=fitted_adult_rigs and torso.size.is_equal_approx(RKVisuals.COMMON_TORSO_EXTENT*size)
+				# Verify exterior fit (tail excluded as in the original rig);
+				# subtle ear/crest/leg shapes may differ within the envelope.
+				var envelope:=torso
+				for child_name in ["RatHead","LegFrontL","LegFrontR","LegRearL","LegRearR"]:
+					var part:=figure.find_child(child_name,true,false) as MeshInstance3D
+					if part!=null:envelope=envelope.merge(part.global_transform*part.get_aabb())
+				fitted_adult_rigs=fitted_adult_rigs and envelope.size.x<=.57*size+.005 and envelope.size.y<=.55*size+.005 and envelope.size.z<=1.08*size+.005
+				print("RK VARIANT BOUNDS ",id," torso=",torso.size," exterior=",envelope.size)
+			var lite:=RKVisuals.rat_model(id,true)
+			var lite_body:=lite.find_child("RatBody",true,false) as MeshInstance3D
+			low_detail_fits=low_detail_fits and lite_body!=null and (lite_body.get_aabb().size*Vector3(lite.get_meta("rk_torso_normalization",Vector3.ONE))).is_equal_approx(RKVisuals.COMMON_TORSO_EXTENT)
+			lite.free()
 		r.remove_from_group("rats")
 		r.queue_free()
-	check(shared_adult_rig and adult_coats.size()==6,"shared adult articulated mesh with six distinct surface palettes")
+	check(fitted_adult_rigs and adult_meshes.size()==6 and adult_coats.size()==6 and adult_textures.size()==6,"six distinct sculpted adult meshes and textures within one real body envelope")
+	check(low_detail_fits,"all six low-detail variants retain the same normalised body extent")
 	game.active_rats=0
 	await ticks()
 	var stage:RKHouse=game.stage

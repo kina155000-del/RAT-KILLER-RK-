@@ -98,19 +98,25 @@ func run()->void:
 	# scale and angle. A common rat remains the reference in every shot.
 	for kind in ["mouse","fast","mutant","radio","tank","gold"]:
 		p.global_position=Vector3(0,.06,10.4)
+		p.camera.fov=50.0
 		var common:=spawn("common",Vector3(-.66,0,8.65))
 		var variant:=spawn(kind,Vector3(.66,0,8.65))
 		for n in [common,variant]:n.rotation.y=-PI*.5
-		caption.text="Común (izq.) | "+String(RKRules.SPECIES[kind].name)+" (der.) · "+("ratón menor" if kind=="mouse" else "mismo tamaño")
+		caption.text="Común (izq.) | "+String(RKRules.SPECIES[kind].name)+" (der.) · "+("ratón menor" if kind=="mouse" else "misma escala")
 		Mission.aim(game,Vector3(0,.12,8.65))
 		await ticks(4)
 		var ratio:float=variant.model.scale.x/common.model.scale.x
 		check(is_equal_approx(ratio,.37/.72 if kind=="mouse" else 1.0),"same zoom and actual body scale "+kind)
 		marker("START","compare_"+kind)
-		await ticks(58)
+		await ticks(48)
+		p.camera.fov=31.0
+		Mission.aim(game,variant.global_position+Vector3.UP*.12*float(variant.data.size))
+		caption.text="Detalle · "+String(RKRules.SPECIES[kind].name)
+		await ticks(38)
 		marker("END","compare_"+kind)
 		await clear_rats()
 
+	p.camera.fov=75.0
 	# Real interior path, not an animated mockup: command a real route and
 	# observe the small actor reach the actual furniture refuge using physics.
 	p.global_position=Vector3(-4.7,0,-1.1)
