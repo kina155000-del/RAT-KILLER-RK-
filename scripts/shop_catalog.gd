@@ -335,10 +335,7 @@ func _show_model(item: Dictionary) -> void:
 		product=RKVisuals.weapon(display_model,item.id)
 		product.rotation.y=PI/2
 	elif item.kind in ["trap","slot"]:
-		var trap_scene:=RKVisuals.character_scene("res://assets/traps/trap_%s.glb" % ("snap" if item.kind=="slot" else item.id))
-		if trap_scene==null:
-			return
-		product=trap_scene.instantiate() as Node3D
+		product=RKVisuals.trap_model("snap" if item.kind=="slot" else item.id)
 		display_model.add_child(product)
 		product.rotation.y=PI*0.8
 		var arcs:=product.find_child("Arcs",true,false) as Node3D
@@ -406,6 +403,9 @@ func _refresh() -> void:
 	elif item.kind=="trap":
 		description.text=item_data.description
 		stats.text="LLEVAS    %d TRAMPAS" % _slots()
+		if item.id in RKVisuals.VIRTUAL_TRAP_IDS:
+			var style: String="PULSO" if item.id=="arcade_bomb" else ("ESTADO" if item.id=="toxic_bait" else "ÁREA")
+			stats.text+="\nEFECTO     %s" % style
 	elif item.kind=="slot":
 		description.text=item_data.description
 		stats.text="LLEVAS    %d\nLÍMITE    %d" % [_slots(),_slot_limit()]

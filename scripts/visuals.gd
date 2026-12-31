@@ -118,6 +118,69 @@ static func character_scene(path: String) -> PackedScene:
 		character_scenes[path] = resource
 	return character_scenes[path] as PackedScene
 
+
+# Three original fantasy/arcade exterior props. They are entirely visual,
+# use cached primitive meshes and have no functional internal construction.
+const VIRTUAL_TRAP_IDS = ["arcade_bomb","toxic_bait","toxic_cloud"]
+
+static func virtual_trap_model(id: String) -> Node3D:
+	if id not in VIRTUAL_TRAP_IDS:
+		return null
+	var model:=Node3D.new()
+	model.name="ArcadeProp_"+id
+	model.set_meta("rk_arcade_trap", id)
+	var shell:=Color(0.085,0.12,0.18)
+	var trim:=Color(0.27,0.33,0.43)
+	var accent:=Color(1.0,0.35,0.075) if id=="arcade_bomb" else (Color(0.18,1.0,0.50) if id=="toxic_bait" else Color(0.65,0.30,1.0))
+	# Floating holographic gem on a stylized RK presentation plinth.
+	shape(model,"cylinder",Vector3(0,0.045,0),Vector3(0.86,0.045,0.86),shell)
+	shape(model,"cylinder",Vector3(0,0.104,0),Vector3(0.76,0.022,0.76),trim)
+	shape(model,"cylinder",Vector3(0,0.132,0),Vector3(0.63,0.013,0.63),accent,Vector3.ZERO,0.55)
+	for i in 5:
+		var a:=TAU*float(i)/5.0
+		var p:=Vector3(cos(a)*0.30,0.085,sin(a)*0.30)
+		shape(model,"box",p,Vector3(0.10,0.10,0.12),trim,Vector3(0,-a,0))
+	var lamp:=Node3D.new()
+	lamp.name="Lamp"
+	model.add_child(lamp)
+	match id:
+		"arcade_bomb":
+			shape(model,"sphere",Vector3(0,0.35,0),Vector3(0.52,0.36,0.52),shell)
+			shape(lamp,"sphere",Vector3(0,0.39,0),Vector3(0.35,0.35,0.35),accent,Vector3.ZERO,1.15)
+			for i in 5:
+				var a:=TAU*float(i)/5.0
+				shape(model,"box",Vector3(cos(a)*0.26,0.30,sin(a)*0.26),Vector3(0.10,0.31,0.09),trim,Vector3(0,-a+PI*0.5,0.30))
+			shape(lamp,"cylinder",Vector3(0,0.47,0),Vector3(0.39,0.014,0.39),Color(1.0,0.84,0.40),Vector3.ZERO,0.85)
+		"toxic_bait":
+			var bait_node:=Node3D.new()
+			bait_node.name="Bait"
+			model.add_child(bait_node)
+			shape(bait_node,"cone",Vector3(0,0.33,0),Vector3(0.39,0.15,0.39),accent,Vector3.ZERO,0.68)
+			shape(bait_node,"cone",Vector3(0,0.18,0),Vector3(0.39,0.075,0.39),Color(0.07,0.62,0.38),Vector3(PI,0,0),0.32)
+			for i in 3:
+				var a:=TAU*float(i)/3.0
+				shape(lamp,"sphere",Vector3(sin(a)*0.23,0.31,cos(a)*0.23),Vector3(0.10,0.10,0.10),accent,Vector3.ZERO,0.72)
+			shape(model,"cylinder",Vector3(0,0.16,0),Vector3(0.52,0.015,0.52),Color(0.15,0.30,0.23))
+		"toxic_cloud":
+			shape(model,"sphere",Vector3(0,0.23,0),Vector3(0.55,0.20,0.55),shell)
+			shape(lamp,"sphere",Vector3(0,0.36,0),Vector3(0.33,0.25,0.33),accent,Vector3.ZERO,0.95)
+			for i in 4:
+				var a:=TAU*float(i)/4.0
+				shape(lamp,"sphere",Vector3(cos(a)*0.18,0.45+0.045*sin(a),sin(a)*0.18),Vector3(0.18,0.16,0.18),Color(0.81,0.62,1.0),Vector3.ZERO,0.42)
+			shape(lamp,"sphere",Vector3(0,0.59,0),Vector3(0.22,0.16,0.22),Color(0.88,0.73,1.0),Vector3.ZERO,0.36)
+	return model
+
+static func trap_model(id: String) -> Node3D:
+	if id in VIRTUAL_TRAP_IDS:
+		return virtual_trap_model(id)
+	var scene:=character_scene("res://assets/traps/trap_%s.glb" % id)
+	return scene.instantiate() as Node3D if scene != null else Node3D.new()
+
+# Reference torso envelope measured from the original common exterior GLB.
+# Every adult variant retains its own sculpted mesh and articulation but is
+# normalised to these dimensions; the existing gameplay parent scale is
+# unchanged. Keep a wrapper so cage previews can scale the whole rig safely.
+const COMMON_TORSO_EXTENT=Vector3(.524,.42304435,.78)
 static func rat_model(species: String, low_detail: bool) -> Node3D:
 	var id := species if RKRules.SPECIES.has(species) else "common"
 	var suffix := "_lite" if low_detail else ""
@@ -125,9 +188,36 @@ static func rat_model(species: String, low_detail: bool) -> Node3D:
 	if scene == null:
 		return Node3D.new()
 	var figure:=scene.instantiate() as Node3D
+	var wrapper:=Node3D.new()
+	wrapper.name="RatVisual_"+id
+	wrapper.add_child(figure)
+	wrapper.set_meta("rk_rat_rig",id)
+	wrapper.set_meta("rk_rat_variant",id)
+	var body:=figure.find_child("RatBody",true,false) as MeshInstance3D
+	if id!="mouse" and body!=null:
+		var bounds:=body.get_aabb().size
+		if bounds.x>.001 and bounds.y>.001 and bounds.z>.001:
+			figure.scale=COMMON_TORSO_EXTENT/bounds
+	wrapper.set_meta("rk_torso_normalization",figure.scale)
 	apply_rat_surfaces(figure,id,low_detail)
-	return figure
+	return wrapper
 
+# Direct colour accents and the original fur texture keep one coherent
+# species family with subtle, recognisable variant palettes.
+const VARIANT_COATS={
+	"fast":Color(.30,.36,.45),
+	"mutant":Color(.49,.30,.43),
+	"radio":Color(.44,.62,.27),
+	"tank":Color(.42,.48,.53),
+	"gold":Color(.79,.57,.25)
+}
+const VARIANT_FACE={
+	"fast":Color(.15,.19,.27),
+	"mutant":Color(.43,.18,.23),
+	"radio":Color(.42,.67,.20),
+	"tank":Color(.15,.24,.31),
+	"gold":Color(.65,.46,.14)
+}
 static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=false)->void:
 	for mesh in figure.find_children("*","MeshInstance3D",true,false):
 		var part:String=String(mesh.name)
@@ -135,23 +225,47 @@ static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=fals
 		for i in mesh.mesh.get_surface_count():
 			var original:Material=mesh.mesh.surface_get_material(i)
 			if not original is StandardMaterial3D:continue
-			# Radioactive/rare eyes and glowing mutation accents retain their
-			# contrast and emission. Texture only the original organic surface.
 			if original.emission_enabled or not String(original.resource_name).begins_with("RK_Rat_"):continue
 			var name_id:=String(original.resource_name)
-			if name_id.contains("EyeNose") or name_id.contains("Keratin"):continue
+			if name_id.contains("EyeNose"):
+				if VARIANT_FACE.has(species):
+					var face_key:=str(original.get_instance_id())+":face:"+species
+					if not rat_surfaces.has(face_key):
+						var accent:=original.duplicate() as StandardMaterial3D
+						accent.vertex_color_use_as_albedo=false
+						accent.albedo_color=VARIANT_FACE[species]
+						accent.roughness=.42
+						# Small arcade tint only: no alteration to face geometry.
+						if species=="radio" or species=="gold":
+							accent.emission_enabled=true
+							accent.emission=VARIANT_FACE[species]
+							accent.emission_energy_multiplier=.16
+						rat_surfaces[face_key]=accent
+					mesh.set_surface_override_material(i,rat_surfaces[face_key])
+				continue
+			if name_id.contains("Keratin"):continue
 			var skin:=tail or name_id.contains("BareSkin")
 			var key:=str(original.get_instance_id())+":"+str(skin)+":"+species+":"+str(low_detail)
 			if not rat_surfaces.has(key):
 				var tinted:=original.duplicate() as StandardMaterial3D
 				var texture_id:="tail" if skin else "fur"
-				if not rat_texture_cache.has(texture_id):
-					rat_texture_cache[texture_id]=load("res://assets/characters/rat_"+texture_id+"_grimy.png")
-				tinted.albedo_texture=rat_texture_cache[texture_id]
+				var coat_key:=texture_id
+				var coat_path:="res://assets/characters/rat_"+texture_id+"_grimy.png"
+				if not skin and VARIANT_COATS.has(species):
+					coat_key="coat_"+species
+					coat_path="res://assets/characters/rat_"+species+"_coat.png"
+				if not rat_texture_cache.has(coat_key):
+					rat_texture_cache[coat_key]=load(coat_path)
+				tinted.albedo_texture=rat_texture_cache[coat_key]
 				tinted.vertex_color_use_as_albedo=true
+				if VARIANT_COATS.has(species):
+					var coat:Color=VARIANT_COATS[species]
+					tinted.vertex_color_use_as_albedo=false
+					tinted.albedo_color=Color(.55,.37,.32).lerp(coat,.22) if skin else coat
 				tinted.uv1_triplanar=true
 				tinted.uv1_world_triplanar=false
 				tinted.uv1_scale=Vector3(2.9,2.3,4.2) if tail else Vector3(2.2,2.2,2.8)
+				if not skin and species in ["tank","mutant","radio"]:tinted.uv1_scale=Vector3(1.2,1.2,1.5)
 				tinted.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				tinted.roughness=.53 if species=="gold" else (.74 if skin else .93)
 				if not low_detail:

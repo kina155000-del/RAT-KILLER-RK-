@@ -77,15 +77,16 @@ func run() -> void:
 	check(not Profile.buy_trap("glue") and not Profile.buy_trap("fake") and not Profile.equip_trap("fake"), "duplicate and unknown rejected")
 	Profile.traps = ["snap"]
 	Profile.load_profile()
-	check(Profile.traps == RKRules.TRAP_ORDER and Profile.equipped_trap == "cage", "traps persist after reload")
+	check(Profile.traps == ["snap", "glue", "cage", "shock"] and Profile.equipped_trap == "cage", "traps persist after reload")
 	# Regression: buying suits out of catalogue order used to fail to save.
 	Profile.coins = 20000
 	Profile.total_kills = 400
 	check(Profile.buy_suit("elite") and Profile.buy_suit("reinforced"), "suits bought out of order")
 	Profile.total_kills = 0
 	for id in RKRules.TRAP_ORDER:
-		var scene := load("res://assets/traps/trap_%s.glb" % id) as PackedScene
-		check(scene != null and load("res://assets/traps/icon_%s.png" % id) != null, "model and icon " + id)
+		var visual:=RKVisuals.trap_model(id)
+		check(visual != null and visual.find_children("*","MeshInstance3D",true,false).size()>0 and load("res://assets/traps/icon_%s.png" % id) != null, "model and icon " + id)
+		visual.free()
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
 	await ticks()
@@ -96,7 +97,9 @@ func run() -> void:
 		if catalog.entries[i].kind == "trap":
 			catalog._select(i)
 			await ticks()
-			check(catalog.display_model.find_children("*","MeshInstance3D",true,false).size() > 0 and catalog.action.text == ("EQUIPADO" if Profile.equipped_trap == catalog.entries[i].id else "EQUIPAR"), "catalogue shows trap " + catalog.entries[i].id)
+			var id: String=catalog.entries[i].id
+			var expected: String=("EQUIPADO" if Profile.equipped_trap==id else "EQUIPAR") if id in Profile.traps else "COMPRAR · %d" % RKRules.TRAPS[id].price
+			check(catalog.display_model.find_children("*","MeshInstance3D",true,false).size() > 0 and catalog.action.text==expected, "catalogue shows trap " + id)
 	game.show_armory()
 	await ticks()
 
