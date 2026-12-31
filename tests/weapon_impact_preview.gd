@@ -184,21 +184,32 @@ func weapon_demo(id:String,index:int)->void:
 	if is_instance_valid(stain):
 		check(stain.global_position.y>.037,"visible impact mark above actual path "+id)
 		check(stain.material_override==game.cleanup.effects.full_mark_material,"full contrast decal active "+id)
-	var expected_abstract:=int(game.cleanup.effects.style(id).parts)+1 if int(game.cleanup.effects.style(id).parts)>0 else 0
+	var expected_abstract:int=game.cleanup.effects.defeat_shards(id)
 	if expected_abstract>0:
 		var actual_abstract:=0
 		for entry in game.cleanup.effects.fragments:
 			if entry.owner==rat.get_instance_id() and is_instance_valid(entry.node) and entry.node.get_meta("rk_abstract_piece",false):actual_abstract+=1
 		check(actual_abstract==expected_abstract,"bounded geometric arcade debris "+id)
+		check(not rat.model.visible and rat.has_node("ArcadeRemnant") and record.total_burst,"whole arcade silhouette fragments; one collectable token "+id)
+		result.text="Fragmentación arcade · %d piezas visuales · recogida intacta"%actual_abstract
 	# Follow-up detail from the real player's crouched camera. Do not replace
 	# the defeated mesh or touch the original effect. The normal camera
 	# reframes the ground slightly away from the collection prompt.
 	await tick(16)
 	# Only this camera fixture hides the contextual prompt for review.
 	game.hud_ui.cargo_action.modulate.a=0.0
-	if is_instance_valid(stain):
+	if expected_abstract>0:
+		# Review-only reframe around the original collectible location to
+		# keep outward fragment motion and persistent marks in view.
+		var center:Vector3=rat.global_position
+		if targets.size()>1:
+			center=Vector3.ZERO
+			for r in targets:center+=r.global_position
+			center/=float(targets.size())
+		Mission.aim(game,center+Vector3.UP*.03)
+	elif is_instance_valid(stain):
 		Mission.aim(game,stain.global_position+Vector3.UP*.035)
-	await tick(33)
+	await tick(58 if expected_abstract>0 else 33)
 	print_frame("END",id)
 	recorded.append(id)
 

@@ -61,7 +61,12 @@ func run()->void:
 	var gun:=die("pistol")
 	var shotgun:=die("shotgun")
 	var pulse:=die("pulse_launcher")
-	check(owned(fx.fragments,gun)==3 and owned(fx.fragments,shotgun)==5 and owned(fx.fragments,pulse)==7,"distinct full arcade debris profiles")
+	check(owned(fx.fragments,gun)==6 and owned(fx.fragments,shotgun)==10 and owned(fx.fragments,pulse)==8,"distinct full arcade debris profiles")
+	var burst_models:=true
+	for id in [gun,shotgun,pulse]:
+		var original:RKRat=game.cleanup.records[id].rat
+		burst_models=burst_models and not original.model.visible and original.has_node("ArcadeRemnant") and game.cleanup.records[id].total_burst
+	check(burst_models,"full impact replaces silhouette with one collectable remnant")
 	var full_splashes:=0
 	var splash_valid:=true
 	for entry in fx.marks:
@@ -74,7 +79,7 @@ func run()->void:
 	var abstract_count:=0
 	for entry in fx.fragments:
 		if entry.owner==pulse and entry.node.get_meta("rk_abstract_piece",false):abstract_count+=1
-	check(abstract_count==4,"full mode includes simple non-anatomical arcade pieces")
+	check(abstract_count==8,"full mode includes simple non-anatomical arcade pieces")
 	var stronger_burst:=false
 	for entry in fx.particles:
 		if entry.owner==pulse and entry.node.get_meta("rk_full_death_burst",false):
@@ -94,12 +99,12 @@ func run()->void:
 	check(game.cleanup.collect(gun) and owned(fx.fragments,gun)==0 and owned(fx.marks,gun)==0 and not game.cleanup.collect(gun),"collection clears effects, cannot double collect")
 	Profile.violence=1
 	var reduced:=die("precision")
-	check(owned(fx.fragments,reduced)==0 and owned(fx.marks,reduced)==1,"reduced mode")
+	check(owned(fx.fragments,reduced)==0 and owned(fx.marks,reduced)==1 and game.cleanup.records[reduced].rat.model.visible and not game.cleanup.records[reduced].total_burst,"reduced mode retains original silhouette")
 	var reduced_mark:MeshInstance3D=game.cleanup.records[reduced].stain
 	check(reduced_mark.material_override==fx.mark_material and absf((reduced_mark.mesh as PlaneMesh).size.x-2.0*.41*.72*.65)<.001,"reduced texture and size unchanged")
 	Profile.violence=0
 	var off:=die("pulse_launcher")
-	check(owned(fx.fragments,off)==0 and owned(fx.marks,off)==0 and owned(fx.particles,off)==0,"no-blood mode")
+	check(owned(fx.fragments,off)==0 and owned(fx.marks,off)==0 and owned(fx.particles,off)==0 and game.cleanup.records[off].rat.model.visible,"no-blood mode retains original silhouette")
 	check(owned(fx.marks,reduced)==1 and owned(fx.marks,off)==0,"splash accents respect reduced and off settings")
 	check(Profile.save_profile(),"setting saves")
 	Profile.violence=2

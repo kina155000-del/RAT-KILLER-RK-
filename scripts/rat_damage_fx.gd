@@ -284,14 +284,31 @@ func detach(rat:RKRat,owner:int,point:Vector3,direction:Vector3,count:int,force:
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
 
-func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float,burst_only:bool=false)->void:
+# The shard count controls only the arcade visual silhouette. Keep the shared
+# per-quality ceiling and reserve space for the three-target pulse fixture.
+func defeat_shards(source:String)->int:
+	match source:
+		"pistol":return 6
+		"carbine":return 7
+		"precision":return 9
+		"shotgun":return 10
+		"pulse_launcher","blast":return 8
+		"arcade_bomb":return 12
+		_:return 0
+
+func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,force:float,burst_only:bool=false,visual_pattern:String="arcade_bomb")->void:
 	if Profile.violence!=2 or count<=0:return
 	var heading:=Vector3(direction.x,0,direction.z).normalized()
 	if heading.length_squared()<.01:heading=Vector3.FORWARD
 	var number:=mini(count,(7 if Profile.quality==0 else (10 if Profile.quality==1 else 12)) if burst_only else 4)
 	for i in number:
 		limit(fragments,budget("parts"))
-		var radial:=heading.rotated(Vector3.UP,(TAU*float(i)/float(number))+.52)
+		# Readable stylized patterns, independent of actual gameplay damage.
+		var angle:float=(TAU*float(i)/float(number))+.52
+		if visual_pattern in ["pistol","carbine","precision"]:
+			var arc:float=2.65 if visual_pattern=="pistol" else (3.60 if visual_pattern=="carbine" else 1.95)
+			angle=lerpf(-arc*.5,arc*.5,float(i)/maxf(1.0,float(number-1)))
+		var radial:=heading.rotated(Vector3.UP,angle)
 		var body:=RigidBody3D.new()
 		body.name="ArcadeDebris"
 		body.collision_layer=0
@@ -308,7 +325,12 @@ func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,fo
 		var piece:=MeshInstance3D.new()
 		piece.mesh=arcade_piece_mesh
 		piece.material_override=arcade_piece_material
-		piece.scale=(Vector3(.30,.17,.24) if burst_only else Vector3(.15,.11,.14))*size*rng.randf_range(.87,1.16)
+		if burst_only and visual_pattern!="arcade_bomb" and i%3==0:
+			piece.material_override=RKVisuals.material(Color(.24,.25,.30),.85,.04)
+		var dimensions:=Vector3(.30,.17,.24) if burst_only else Vector3(.15,.11,.14)
+		if visual_pattern=="precision":dimensions=Vector3(.34,.16,.20)
+		elif visual_pattern=="shotgun":dimensions=Vector3(.26,.19,.26)
+		piece.scale=dimensions*size*rng.randf_range(.87,1.16)
 		piece.rotation=Vector3(.2,float(i)*.85,.1)
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(piece)
@@ -319,6 +341,7 @@ func arcade_debris(owner:int,p:Vector3,direction:Vector3,size:float,count:int,fo
 		body.set_meta("rk_piece_origin",body.global_position)
 		body.set_meta("rk_abstract_piece",true)
 		body.set_meta("rk_total_burst",burst_only)
+		body.set_meta("rk_visual_pattern",visual_pattern)
 		floor_layer(body)
 		fragments.append({"owner":owner,"node":body,"age":0.0})
 
@@ -337,13 +360,13 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	var size:=float(rat.data.size)
 	var force:=float(info.force)
 	# Preserve the supported pickup root, even for a rat killed in a jump.
-	var total_burst:=Profile.violence==2 and source=="arcade_bomb"
+	var total_burst:=Profile.violence==2 and defeat_shards(source)>0
 	if total_burst:
 		# Replace the visual silhouette with arcade debris and a persistent
 		# collectable remnant. The original reward record remains the only target.
 		rat.model.hide()
 		rat.set_meta("rk_total_burst",true)
-		arcade_debris(owner,position_at,direction,size,12,force,true)
+		arcade_debris(owner,position_at,direction,size,defeat_shards(source),force,true,source)
 		var remnant:=Node3D.new()
 		remnant.name="ArcadeRemnant"
 		rat.add_child(remnant)

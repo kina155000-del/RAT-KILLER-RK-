@@ -105,9 +105,9 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_explore_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_explore.tscn 2>&1 | tee logs/rat-explore.log
           grep -Fx 'RK RAT EXPLORE 10/10' logs/rat-explore.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_damage_fx_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx.tscn 2>&1 | tee logs/damage-fx.log
-          grep -Fx 'RK DAMAGE FX 20/20' logs/damage-fx.log
+          grep -Fx 'RK DAMAGE FX 21/21' logs/damage-fx.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_fx_visibility_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx_visibility.tscn 2>&1 | tee logs/damage-visibility.log
-          grep -Fx 'RK DAMAGE VISIBILITY 24/24' logs/damage-visibility.log
+          grep -Fx 'RK DAMAGE VISIBILITY 25/25' logs/damage-visibility.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arcade_items_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/arcade_items.tscn 2>&1 | tee logs/arcade-items.log
           grep -E '^RK ARCADE ITEMS ([0-9]+)/\1$' logs/arcade-items.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
