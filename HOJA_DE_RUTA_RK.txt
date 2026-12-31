@@ -1,0 +1,1188 @@
+RAT KILLER (RK)
+HOJA DE RUTA MAESTRA — DISEÑO, DESARROLLO, PRUEBAS Y CONTINUIDAD DEL PROYECTO
+=============================================================================
+Proyecto: RAT KILLER (RK)
+Repositorio: https://github.com/kina155000-del/RAT-KILLER-RK-
+Rama principal de trabajo: main
+Motor: Godot 4, GDScript, renderizador Compatibility
+Documento: revisión 1.0 | 30 de diciembre de 2026 (Ecuador)
+Alcance: del prototipo inicial al lanzamiento estable, mantenimiento y expansión.
+Propietario y director creativo: el usuario del proyecto.
+
+Este archivo es una guía viva de producto y una referencia de continuidad. Está
+dirigido tanto al propietario como a cualquier asistente de programación que
+trabaje en RK desde otro chat. NO significa que todas las características aquí
+descritas estén implementadas. Leer los estados, comprobar el código y verificar
+la rama main y Actions antes de afirmar que algo está terminado.
+
+ÍNDICE
+------
+01. Cómo usar este documento y conservar el contexto.
+02. Identidad, visión y reglas de diseño.
+03. Reglas de juego confirmadas y valores provisionales.
+04. Estado técnico y bloqueos actuales.
+05. Ciclo de juego, lobby y progresión.
+06. Jugabilidad, armas, accesorios, trajes y herramientas.
+07. Ratas, inteligencia artificial y jefes.
+08. Daño visual, físicas, desmembramiento y destrucción.
+09. Mapas, modos, misiones y variedad.
+10. Interfaz, accesibilidad, controles y experiencia de usuario.
+11. Dirección artística, animación, sonido y recursos.
+12. Arquitectura técnica, datos y persistencia.
+13. Compatibilidad multiplataforma, rendimiento y seguridad.
+14. Pruebas, compilaciones automáticas y distribución.
+15. Hoja de ruta por versiones (0.1 a 2.x y mantenimiento).
+16. Backlog de prioridades y tareas inmediatas.
+17. Criterios de aceptación, definición de terminado y métricas.
+18. Protocolo para continuar en otro chat y registro de decisiones.
+
+=============================================================================
+01. CÓMO USAR ESTE DOCUMENTO Y CONSERVAR EL CONTEXTO
+=============================================================================
+
+Estados recomendados:
+[HECHO] Implementado y verificado contra código/prueba indicada.
+[PARCIAL] Existe una base funcional, pero faltan calidad, validación o funciones.
+[PENDIENTE] Aún no implementado o no acreditado por pruebas.
+[PROPUESTA] Idea o valor de diseño que requiere balance, pruebas o aprobación.
+[BLOQUEADO] Existe un problema concreto que impide el paso siguiente.
+[OPCIONAL] Expansión no necesaria para el lanzamiento inicial.
+
+Prioridades:
+P0 = impide jugar, guardar, instalar o compilar; resolver antes de expandir.
+P1 = necesario para la versión objetivo.
+P2 = mejora relevante que puede esperar.
+P3 = expansión, experimento o característica posterior.
+
+Las reglas expresamente dadas por el propietario tienen prioridad sobre los
+valores sugeridos. El último mensaje autorizado del propietario prevalece ante
+una contradicción. Una propuesta no es una decisión confirmada. Cualquier cambio
+de economía, alcance o requisitos centrales debe quedar documentado y, cuando
+afecte una regla confirmada, solicitarse aprobación del propietario.
+
+Procedimiento mínimo:
+1. Leer este TXT, README.md, docs/COMPILACIONES.md y los archivos afectados.
+2. Comprobar el último commit de main y el estado real de GitHub Actions.
+3. Identificar la versión actual, una tarea concreta y su criterio de aceptación.
+4. Cambiar el mínimo código necesario, preservar funcionalidades ya aprobadas.
+5. Ejecutar pruebas relevantes y revisar resultados. Si es visual, probar con
+   render y controles; no confundir headless con una prueba gráfica.
+6. Subir a main solo los cambios solicitados/autorizados y registrar su estado.
+7. Verificar el commit remoto. Si se construye una versión, revisar Actions.
+8. Informar al propietario de lo hecho, límites, decisiones provisionales y
+   errores pendientes. No inventar commits, builds, capturas o pruebas.
+
+Mantener el TXT vigente al cierre de hitos significativos. No reescribir toda
+la hoja de ruta en cada parche; actualizar el estado, las decisiones y el
+siguiente paso. No marcar una versión completa solo por crear archivos.
+
+=============================================================================
+02. IDENTIDAD, VISIÓN Y REGLAS DE DISEÑO
+=============================================================================
+
+[CONFIRMADO]
+- Nombre: RAT KILLER (RK). Logotipo: monograma RK.
+- Género: acción 3D en primera persona, exterminación de plagas ficticias,
+  progresión por equipo y misiones rejugables.
+- El jugador comienza como exterminador con equipamiento humilde. Gana monedas
+  eliminando ratas y compra o mejora lo que ya posee. La evolución es gradual.
+- Lobby en 3D: el exterminador aparece con su traje y arma equipada; detrás se
+  ve el mapa seleccionado; botones flotantes de Jugar, Tienda, Configuración y
+  pantallas necesarias. El entorno muestra visualmente la selección.
+- Primer mapa: una casita, con cinco dificultades y tres modos.
+- Multiplataforma desde el diseño. No crear un juego independiente por dispositivo.
+- La intensidad visual depende de la herramienta: escoba y trampas poco
+  sangrientas; armas de fuego y explosivos con efectos más intensos y
+  desmembramiento ficticio cuando corresponda.
+
+PILARES
+A. Diversión inmediata: controles responsivos; acertar, reaccionar y explorar.
+B. Progresión con sentido: cada compra o mejora debe tener una utilidad clara.
+C. Variedad: especies, mapas, comportamientos, retos y armas diferenciadas.
+D. Calidad sobre cantidad: conseguir una casa excelente antes de producir mapas.
+E. Rendimiento: mismo contenido esencial sin castigar dispositivos modestos.
+F. Identidad propia: diseños, modelos, sonidos, mapas, UI y código originales o
+   con licencia adecuada; sin reconstruir otros juegos ni sus recursos.
+G. Transparencia: recompensas visibles y ausencia de multiplicadores ocultos.
+
+[PROPUESTA ARTÍSTICA]
+Semirrealista estilizado, industrial, humor negro moderado, cascos, ropa y marcas
+de advertencia ficticias. Paleta base negro/gris, amarillo industrial, acentos
+rojos y verdes para distinguir peligros. RK en el lobby, HUD, lanzador y
+descargas. Diferenciar mapa por iluminación, materiales y decoración.
+El resultado puede ser estilizado si mejora la jugabilidad y portabilidad.
+Evitar que el ambiente realista exija un hardware incompatible con móvil/TV.
+
+=============================================================================
+03. REGLAS DE JUEGO CONFIRMADAS Y VALORES PROVISIONALES
+=============================================================================
+
+RECOMPENSAS BASE OFICIALES — NO CAMBIAR SIN AUTORIZACIÓN
+  common  | Común       | 1 moneda
+  fast    | Veloz       | 5 monedas
+  mutant  | Mutante     | 30 monedas
+  radio   | Radiactiva  | 50 monedas
+  tank    | Tanque      | 75 monedas
+  gold    | Dorada      | 500 monedas
+
+REGLA INVIOLABLE DE ECONOMÍA
+ÚNICAMENTE LAS RATAS DORADAS ACTIVAN MULTIPLICADORES DE MONEDAS.
+Ni dificultad, modo, rango, profesión, traje, arma, racha de bajas,
+evento, cosmético, suscripción, publicidad, pase o mejora debe generar un
+multiplicador de monedas. Las dificultades mayores pueden resultar más
+rentables por mayor cantidad de ratas y frecuencia de especies valiosas,
+no mediante un multiplicador aplicado a su recompensa.
+
+Implementación provisional vigente en v0.1:
+- Tirada dorada: 0,2% por aparecer.
+- Al eliminar una dorada, se abonan sus 500 monedas base, incluso si hay un
+  bono activo. Activa x2 durante 30 segundos sobre las siguientes bajas
+  NO doradas. Otra dorada reinicia la duración; no se apilan bonos.
+- No activar el bono por ver, dañar, capturar sin completar la baja, ni por
+  abandonar la partida. El origen de toda bonificación debe ser una dorada.
+- El bono expira al acabar la partida; no se traslada al lobby ni a otra misión.
+- Frecuencia, multiplicador y duración son propuestas de balance actual en el
+  código, NO definitivas ni autorizadas como valores inmutables.
+- Si en el futuro hay variantes de doradas, discutirlas expresamente con el
+  propietario antes de cambiar la mecánica.
+
+DIFICULTADES CONFIRMADAS (cinco por mapa)
+                         Población inicial       Tirada mutante*
+  Fácil                  20                     0%
+  Medio                  40                     5%
+  Difícil                70                     15%
+  Extremo                120                    30%
+  Infestación            200                    50%
+
+* Poblaciones, porcentajes y velocidades son balance PROVISIONAL de v0.1. Se
+  realiza primero la tirada dorada, después la mutante; por tanto no son
+  porcentajes absolutos incondicionales. La dificultad debe aumentar la
+  infestación y la probabilidad de variantes peligrosas, de forma gradual.
+  Fácil tiene cero mutantes en el balance actual.
+  No es obligatorio usar las mismas poblaciones en futuros mapas de otro tamaño.
+  No confundir plan de 200 ratas con rendimiento gráfico acreditado a 200 FPS.
+
+MODOS CONFIRMADOS
+1. Contrarreloj: eliminar tantas ratas como sea posible en un tiempo. Hoy se
+   permite elegir 3, 5 o 10 minutos y reponer bajas; duraciones ajustables.
+2. Contrato: alcanzar una cantidad de bajas especificada. Hoy se propone el
+   75% redondeado de la población inicial sin reposición.
+3. Exterminio total: eliminar TODAS las ratas de la misión, sin reposición.
+   Debe terminar al llegar a cero, incluidas las ocultas. La UI mostrará cuántas
+   faltan. Si hay oleadas planificadas, distinguir vivas de pendientes.
+
+REGLAS TRANSVERSALES
+- Cada rata eliminada se contabiliza una única vez. No duplicar recompensa por
+  explosión, daño simultáneo, trampa, ragdoll, callback o reconexión.
+- Mantener el mismo saldo entre partidas; no premiar matar dos veces un resto.
+- En v0.1 se liquidan monedas/bajas al resultado o al abandono permitido.
+  Toda mejora futura al guardado debe preservar el saldo y evitar doble liquidación.
+- Las compras y mejoras descuentan su coste de forma verificable. No permitir
+  saldo negativo, compra repetida accidental o equipar contenido no poseído.
+- La muerte del jugador y una misión fallida deben mostrar resultado claro.
+  Política de conservar ganancias actuales: mantener lo que ya hace el juego
+  hasta que el propietario decida otra cosa. No introducir penalizaciones
+  arbitrarias ni ganancias que contradigan la tabla de recompensas.
+- El oro se representa de forma legible y con señal sonora/visual distintiva.
+- La campaña, logros, récords y rangos pueden desbloquear opciones,
+  pero no multiplicar las monedas. Si se proponen premios adicionales fijos,
+  confirmarlos antes con el propietario y mantenerlos separados de bajas.
+
+=============================================================================
+04. ESTADO TÉCNICO Y BLOQUEOS ACTUALES
+=============================================================================
+
+Instantánea de referencia, NO estado vivo: comprobar de nuevo antes de actuar.
+Último commit de código/CI antes de crear este documento:
+8b8d6ec69d94304191149265936eb08b0c915cfa
+Prototipo inicial: 0a959101fb3d05767a9bbff500b0196eb0c20c79
+
+[HECHO] Godot 4, proyecto sin dependencias externas para ejecutar el prototipo.
+[HECHO] Lobby con avatar modular, traje/arma equipada y fachada de La casa.
+[HECHO] Casa de una planta: sala, cocina, dormitorio, cuarto de servicio y
+        jardín, geometría provisional, colisiones y puertas abiertas.
+[HECHO] FPS básico: caminar/correr, mirar, atacar, recargar, salud, derrota.
+[HECHO] Escoba, pistola RK-01, escopeta RK-12; tres trajes básicos.
+[HECHO] Seis especies con modelos procedurales, comportamiento básico, daño y
+        recompensa; dificultad, tres modos y bono dorado.
+[HECHO] Monedas, tienda/armería, mejoras de armas (10 niveles en v0.1),
+        equipamiento, estadísticas y guardado local.
+[PARCIAL] Teclado/ratón, mando y controles táctiles en código; falta verificar
+          recorridos completos en dispositivos físicos (sobre todo TV).
+[PARCIAL] Calidad baja/media/alta, escala 3D; falta perfilar hardware real.
+[PARCIAL] GitHub Actions con cinco paquetes objetivo y publicación condicional.
+[HECHO] Importación y prueba integrada headless en Godot 4.8 local; también
+        prueba de proyecto aceptada en GitHub Actions (Godot 4.4.1).
+[HECHO] Primera compilación Linux x64 aprobada en Actions.
+[BLOQUEADO] Primera compilación Windows: el export avanzó, pero empaquetado
+            falló por "python3: command not found", exit code 127. Instalar
+            Python en job Windows o sustituir ese paso por una herramienta
+            disponible, verificar PE y ZIP y construir nuevamente.
+[BLOQUEADO] Primera compilación Android y TV: export preset Android rechazado
+            por error de configuración sin diagnóstico detallado en la salida.
+            Investigar SDK/JDK, plantillas, preset, arquitecturas, modo de firma,
+            rutas/permisos y variables. No asumir una causa concreta sin logs.
+            El fallo inicial bloqueó las variantes TV y Fire TV posteriores.
+[BLOQUEADO] Primera publicación completa omitida porque no pasaron todos
+            los paquetes. No anunciar APK/EXE descargables antes de verificar.
+[PENDIENTE] Configurar firma Android persistente del proyecto.
+[PENDIENTE] Explosivos, trampas, armas a distancia adicionales, sangre y
+            desmembramiento, audio, modelos y animaciones definitivas, IA avanzada,
+            más mapas, destrucción, campaña, controles TV probados y optimización.
+
+Primera ejecución consultada: 
+https://github.com/kina155000-del/RAT-KILLER-RK-/actions/runs/52882220766
+Acciones: https://github.com/kina155000-del/RAT-KILLER-RK-/actions
+Descargas: https://github.com/kina155000-del/RAT-KILLER-RK-/releases
+
+El guardado de esta hoja de ruta en main también puede disparar Actions según
+el workflow vigente. Consultar el run más reciente; no tomar la instantánea
+anterior como afirmación del estado actual.
+
+ESTRUCTURA EXISTENTE
+  project.godot: configuración de Godot y autoload Profile.
+  main.tscn: escena raíz.
+  scripts/main.gd: lobby, menús, selector, HUD, misiones y resultados.
+  scripts/rules.gd: especies, dificultad, economía, equipo y mejoras.
+  scripts/profile.gd: perfil persistente, saldo, compras y equipamiento.
+  scripts/house.gd: casa, geometría, colisión y puntos de aparición.
+  scripts/visuals.gd: modelos originales procedurales.
+  scripts/player.gd: jugador, cámara, acciones y combate.
+  scripts/rat.gd: navegación y combate básico de las ratas.
+  tests/smoke.tscn / smoke.gd: prueba integrada.
+  export_presets.cfg: presets Win, Linux, Android, Android TV, Fire TV.
+  .github/workflows/build.yml: pruebas, compilación y Releases.
+  tools/setup_godot_ci.sh, build_android_ci.sh, prepare_android_tv.py:
+    herramientas de compilación y del lanzador TV.
+  docs/COMPILACIONES.md: instalación, firma, paquetes y diagnóstico.
+  README.md: resumen del prototipo y ejecución.
+
+=============================================================================
+05. CICLO DE JUEGO, LOBBY Y PROGRESIÓN
+=============================================================================
+
+CICLO PRINCIPAL
+Lobby -> seleccionar mapa/misión/dificultad/modo -> elegir carga de equipo ->
+carga de escenario -> exploración y exterminio -> resultado con desglose ->
+saldo actualizado -> tienda, armería, mejoras o repetir.
+
+LOBBY (P1)
+- Entorno 3D real con avatar completo, no una imagen de fondo estática.
+- Avatar sostiene exactamente el arma equipada y viste el traje equipado.
+- Animaciones idle, respiración, inspección y variaciones discretas; opcional
+  cámara orbital de personaje y equipo sin afectar controles del menú.
+- Mapa seleccionado visible detrás. Cambiar mapa modifica fondo 3D, ubicación
+  de cámara e iluminación mediante transición controlada.
+- Botones flotantes de Jugar, Armería, Tienda, Vestuario (o integrado a tienda),
+  Mapas/Contratos, Estadísticas/Achievements, Configuración y Salir en PC.
+- Saldo, rango/profesión y acceso directo a equipamiento actual, sin saturación.
+- Selector claro de dificultad y modo; explicar objetivo, población y peligro
+  sin mostrar multiplicadores ficticios de dificultad.
+- Cada botón debe actuar, tener estados de foco, navegación y regreso. No dejar
+  botones decorativos o a medias en versiones distribuidas.
+- Reanudar/restaurar configuraciones, mostrar errores comprensibles y permitir
+  cancelar una pantalla sin perder progreso.
+
+PROGRESIÓN (P1)
+- Monedas = recurso obtenido por exterminación. Mantener gasto y precios
+  calibrados para que la primera compra llegue con partidas razonables, sin
+  saltar a equipo de élite inmediatamente.
+- Armas con niveles propios, daño/cadencia/precisión/capacidad/recarga según tipo.
+  La fórmula debe ser configurable y acotada. Mejorar una escoba debe aportar
+  utilidad sin hacer obsoletos los restantes tipos.
+- Desbloqueos pueden basarse en rango, contratos completados y experiencia
+  (sistema aún propuesto); no crear un multiplicador económico por rango.
+- Rangos propuestos: Aprendiz -> Exterminador -> Especialista -> Veterano ->
+  Élite. Definir umbrales tras balance; la palabra profesión se entiende como
+  progresión profesional del jugador.
+- Trajes, herramientas y accesorios: cada beneficio debe verse y explicarse.
+- Cosméticos puramente visuales separados de estadísticas.
+- Evitar compras con moneda real, presión artificial, recompensas aleatorias
+  de pago y dependencia de un servidor para jugar el prototipo. Cualquier
+  monetización posterior requiere dirección explícita del propietario.
+- Desglose final: mapa, modo, dificultad, objetivo, éxito/fracaso, tiempo,
+  bajas por especie, monedas base, bonificación dorada realmente ganada,
+  total, saldo anterior/nuevo y récord si aplica.
+- Récords separados por mapa/modo/dificultad; no falsificar récords por limitar
+  población en equipos bajos. Mostrar de forma honesta las condiciones.
+
+=============================================================================
+06. JUGABILIDAD, ARMAS, ACCESORIOS, TRAJES Y HERRAMIENTAS
+=============================================================================
+
+JUGADOR Y COMBATE
+- Movimiento FPS, aceleración/frenado, colisiones, correr, cámara y puntería
+  coherentes entre 30 y 60 FPS. Proponer salto/agacharse e interacción después
+  del prototipo si el diseño del mapa los necesita.
+- Armas con ataque, recarga, animación, cadencia, rango y alcance coherentes.
+  No permitir disparar durante recarga si no corresponde; manejar munición,
+  recarga parcial/completa, cancelar al cambiar si se define.
+- Salud/daño con feedback, ventanas de reacción y ausencia de muertes por
+  colisión incontrolada. Curación o botiquines, stamina y daño ambiental son
+  propuestas a balancear. Enemigos comunes huyen; mutantes pueden atacar.
+- Sistema de daño único con tipo de impacto, valor, punto/dirección, entidad
+  causante, área virtual, equipo y efectos. Los visuales leen eventos; nunca
+  causan daño extra ni recompensan por separado.
+- Colisiones físicas separadas por jugador, ratas, objetos, proyectiles,
+  trampas, partículas y restos. Capas/máscaras documentadas y testeadas.
+- El apuntado, el daño y los resultados deben usar la misma lógica en todos
+  los dispositivos. No vincular el daño a la cantidad de fotogramas.
+
+ARMAS INICIALES Y PROGRESIÓN DEL ARSENAL (P1/P2)
+[HECHO] Escoba, pistola RK-01, escopeta RK-12 (modelos y disparos de prototipo).
+[PROPUESTA] Precio, estadísticas y desbloqueo inicial de todas las restantes.
+
+Tier básico:
+  - Escoba, pala, bate, martillo, sartén u otras herramientas domésticas.
+  - Diferenciar golpes, alcance, velocidad y cobertura.
+  - Trampa de captura/golpe: colocar en superficie válida, armar, disparar
+    al entrar una rata válida, validar captura/resultado, reiniciar o retirar.
+  - Trampas visualmente discretas y poco sangrientas; feedback de activación.
+  - Trampas reutilizables o consumibles a decidir según economía; un límite
+    activo por jugador y modo para rendimiento y evitar explotación.
+  - Toda trampa debe sumar la baja/monedas una sola vez si elimina realmente.
+
+Tier profesional:
+  - Pistola, revólver ficticio, escopeta y herramientas especializadas.
+  - Armas con precisión, dispersión virtual, recarga, retroceso ficticio,
+    variación visual y sonora. Munición inicial de reserva ilimitada en v0.1;
+    decidir coste/reserva futura sin volver frustrante la partida.
+  - Trampas múltiples y dispositivos de control de plagas.
+  - Linterna, herramientas de detección y equipo opcional.
+
+Tier avanzado:
+  - Rifles y francotiradores de ficción con miras, aumentos y controles
+    ergonómicos; equilibrio de alcance frente a combate cercano.
+  - Explosivos del juego: granadas, minas, barriles y lanzadores ficticios.
+    Implementar solo propiedades virtuales de gameplay, áreas, efectos,
+    límites, retroalimentación y colisiones; no simular recetas reales.
+  - Destrucción y daño de área acotados. Los aliados/objetos solo reciben daño
+    conforme al modo y reglas decididas; señalizar peligros al jugador.
+  - Armamento pesado, sin invalidar armas más ligeras.
+
+Tier élite / opcional:
+  - Tecnología experimental ficticia: escarcha, electricidad, energía o
+    dispositivos autónomos de exterminio. Cada sistema debe aportar una
+    mecánica nueva, no solo daño inflado. No copiar armas de otros juegos.
+
+MEJORAS Y ACCESORIOS
+- Nivel, coste, beneficio siguiente, máximo y requisitos visibles en Armería.
+- Accesorios propuestos: mira, empuñadura, cargador, acabado, iluminación,
+  batería o mejoras propias de herramientas. Cada uno tiene identificador
+  estable y una función de juego; no aplicar multiplicadores económicos.
+- Modelos modulares: anclajes para accesorios, manos, hombro y punto de efecto.
+- Mantener armas previamente compradas y mejoras después de reiniciar o
+  actualizar. Guardar con IDs, no con nombres traducidos ni posición en listas.
+- Balance: prueba de daño por tiempo, utilidad en ratas rápidas, tanque,
+  distancias corta/larga, recarga y coste. Evitar que la mejor estrategia sea
+  una sola arma para absolutamente todas las situaciones.
+
+TRAJES Y EQUIPO
+- [HECHO] Básico, reforzado y élite en v0.1 con salud distinta.
+- [PROPUESTA] Protección física, ambiental, movilidad y capacidad de equipo;
+  cada parámetro con límites y tradeoffs. Traje no debe alterar monedas.
+- Vestuario: previsualización 3D, categorías, equipar y compra con confirmación.
+- Animación en lobby y manos/guantes visibles en FPS. Traje equipado coherente
+  con el perfil y el modelo, no solo nombre/color de menú.
+
+=============================================================================
+07. RATAS, INTELIGENCIA ARTIFICIAL Y JEFES
+=============================================================================
+
+LAS SEIS ESPECIES BASE
+Común: 1 moneda. Frecuente, huye, busca cobertura, resistencia baja.
+Veloz: 5. Menor tamaño, más rápida, cambios de dirección, escapa.
+Mutante: 30. Mayor salud; detecta y persigue, ataques telegrafiados.
+Radiactiva: 50. Rasgos verdes/luminosos y conducta peligrosa; efecto de zona
+  propuesto, claramente indicado, no atraviesa paredes sin regla.
+Tanque: 75. Grande, resistente, lenta, golpes fuertes y pausas de recuperación.
+Dorada: 500; rara, brillo/sonido reconocibles, huye; única fuente de bono.
+
+IA POR ESTADOS (P1)
+- Roam/Explorar: selecciona puntos accesibles.
+- Alerta: detecta visión, impacto, presencia o ruido virtual del jugador.
+- Huir/Esconder: busca escondites accesibles y reevalúa al bloquearse.
+- Perseguir: especies agresivas siguen una ruta y buscan al jugador.
+- Atacar: anticipación, animación de ataque, daño en ventana correcta,
+  recuperación y cooldown. No daño continuo sin feedback.
+- Aturdida/Daño y eliminada: transición controlada.
+- Evitar obstáculos, no atravesar muros, no atascarse permanentemente.
+- Ratas pequeñas bajo muebles solo donde haya paso físicamente posible.
+- Sistema de navegación por mapa y zonas, rutas alternativas, puntos de
+  aparición válidos. Evitar cálculos pesados por rata cada frame.
+- Repartir actualizaciones por grupos; simular menos frecuentemente a las
+  alejadas sin cambiar sus recompensas o el número total del modo.
+- Evitar que una rata de exterminio total quede inaccesible o fuera del mapa.
+  Usar prueba de accesibilidad/sistema de recuperación cuando esté atascada,
+  y pistas virtuales razonables para localizar las últimas.
+- Las probabilidades y variantes se seleccionan de forma centralizada;
+  registrarlas usando semillas deterministas para las pruebas.
+
+ANIMACIONES Y PRESENTACIÓN
+- Caminar, correr, girar, olfatear, esconder, sobresalto, impacto, ataque,
+  captura y muerte. Adaptar velocidad de animación a movimiento real.
+- Cola con articulación simple o simulación acotada; orejas, patas y cuerpo
+  con proporciones coherentes. Permitir LOD sin destruir la silueta.
+- Diferenciar especies por forma, escala, color, sonido y movimiento, no
+  únicamente por color. Mantener legibilidad en baja calidad o daltonismo.
+
+[OPCIONAL] Especies adicionales / jefes
+- Reina de colonia, mutante alfa, ratas de alcantarilla, megamutantes o
+  variantes de bioma. Diseñar patrones justos, señales, puntos vulnerables y
+  etapas con posibilidad de reaccionar. Cualquier nueva recompensa o
+  probabilidad requiere definición del propietario. No modificar las seis
+  recompensas base ni crear otros multiplicadores.
+- Prioridad: no introducir jefes hasta tener bien resueltos combate, IA,
+  desmembramiento, navegación y economía de las seis especies iniciales.
+
+=============================================================================
+08. DAÑO VISUAL, FÍSICAS, DESMEMBRAMIENTO Y DESTRUCCIÓN
+=============================================================================
+
+[CONFIRMADO COMO REQUISITO DE DISEÑO; PENDIENTE DE IMPLEMENTAR]
+El impacto visual aumenta con el tipo de arma, no con la dificultad por sí sola.
+Debe ser opcional, estilizado, eficiente y coherente con criaturas ficticias.
+
+Perfil visual por familia de arma:
+  Trampa/escoba      -> captura, caída o reacción física; casi sin sangre.
+  Golpe contundente  -> reacción, impacto y partículas discretas.
+  Arma de fuego      -> efectos localizados; intensidad según potencia virtual.
+  Escopeta/franco    -> posibilidad de separación estilizada de partes en
+                        impactos virtuales suficientemente fuertes.
+  Explosivo          -> impulso visual, desmembramiento estilizado y partículas
+                        en un área de juego acotada.
+  No letal/captura   -> animación/estado propio, sin desmembrar; la economía
+                        debe distinguir captura completada de daño o aturdimiento.
+
+IMPLEMENTACIÓN MODULAR (P1)
+- Datos de daño: familia, potencia virtual, punto/parte alcanzada, dirección,
+  umbral artístico y tipo de resultado. No atar el efecto a la etiqueta del arma.
+- Modelo modular/esqueleto con partes visuales independientes y anclajes. Las
+  partes fragmentadas son solamente un efecto, no enemigos vivos adicionales.
+- Ragdoll simplificado o animación de muerte; piezas con física limitada y
+  colisiones separadas para evitar atascar al jugador.
+- Partículas/marcas con máximo global configurable, reutilización (pool),
+  tiempo de vida, limpieza y opción de no emitirlas. Marcas no deben quedar
+  en paredes o suelos incompatibles ni acumularse indefinidamente.
+- La opción de violencia visual debe ofrecer: desactivada (sin sangre ni
+  separación), leve (efectos discretos) y completa (estilizada). Cambiarla NO
+  altera daño, salud enemiga, recompensas, IA, dificultad ni hitboxes.
+- Perfiles de rendimiento independientes de la preferencia de violencia:
+  pueden reducir cantidad/vida útil de efectos, no reglas de juego.
+- No simular daño biológico real; es un sistema visual ficticio.
+- Pruebas: escoba/trampa sin efecto intenso, arma de fuego según perfil,
+  explosión ficticia que produce múltiples bajas únicas, desactivado sin
+  restos/partículas, ráfagas repetidas sin fuga de memoria, limpieza al salir.
+- Revisión artística antes de versión final; no utilizar contenido gráfico
+  real de animales ni reproducir material de juegos ajenos.
+
+DESTRUCTIBILIDAD DEL ENTORNO (P2)
+- Empezar con cajas, objetos de decoración y muebles livianos con estados
+  intacto/dañado/roto; distinguir decoraciones y estructura.
+- Efectos y colisión se sincronizan. Evitar que destruir un mueble bloquee
+  la salida, cree un agujero fuera del mapa o haga imposible exterminar todo.
+- Objetos móviles con límites de física y reposo; reutilizar fragmentos.
+- Las paredes estructurales siguen siendo límites del prototipo; destrucción
+  avanzada solo después de validar navegación, rendimiento y objetivos.
+- No destruir de forma indiscriminada toda la casa en hardware bajo.
+
+=============================================================================
+09. MAPAS, MODOS, MISIONES Y VARIEDAD
+=============================================================================
+
+MAPA 01 — LA CASA (confirmado)
+- Mejorar el prototipo: fachada, puerta, sala, cocina, dormitorios, baño,
+  cuarto de servicio/garaje, patio/jardín, muebles, escondites, iluminación y
+  detalles coherentes. Sótano opcional tras verificar el diseño.
+- Ambiente doméstico legible con rutas alternativas y zonas de riesgo.
+- Puertas y muebles con colisiones; no puertas visuales que prometan acceso
+  inexistente. Señalizar límites y zonas inaccesibles.
+- Puntos de aparición por habitación, fuera de visión inmediata del jugador
+  cuando corresponda, evitando superposición en muebles.
+- Contrarreloj, Contrato y Exterminio total en las cinco dificultades.
+- En modo total, todas las ubicaciones deben permitir llegar a una rata o
+  alcanzarla con el equipo disponible; no exigir un arma que no se puede comprar.
+- Al terminar la casa, jugar todas las combinaciones (5 dificultades x 3
+  modos = 15 combinaciones), incluidas las tres duraciones de contrarreloj.
+
+MAPAS FUTUROS (propuestas, desbloqueo y orden a confirmar)
+02. Supermercado: pasillos, almacenamiento, cajas, zonas de servicio.
+03. Alcantarillas: túneles, refugios, áreas húmedas, iluminación especial.
+04. Fábrica: maquinaria ficticia, rutas verticales, almacenes.
+05. Ciudad: sectores urbanos, calles, edificios y puntos de entrada.
+06. Laboratorio: ambiente de mutantes, alarmas y áreas de acceso controlado.
+07+. Biomas y eventos originales: fincas, estaciones, muelles, depósitos o
+     nuevas localizaciones según dirección creativa y resultados de pruebas.
+
+Cada mapa debe tener:
+- ID, nombre, miniatura, escena de lobby, puntos de jugador/ratas, grupos
+  de navegación, límites, colisiones, presupuesto gráfico y perfil de audio.
+- Definición de dificultad por población, composición y comportamiento.
+- Contratos, objetivos claros, zonas de aparición ponderadas y reglas de spawn.
+- No duplicar mapas cambiando solo textura; introducir geometría, ritmo y
+  decisiones distintas. Los mapas futuros no deben retrasar el estreno.
+- Ajustes escalables, carga asíncrona si resulta útil, transiciones y
+  pruebas de visibilidad/colisiones.
+- Verificar que los mapas se puedan seleccionar con mando y táctil, que se
+  muestre el mapa correcto y que entrar/salir repetidamente no deje objetos.
+
+MODOS Y CONTENIDO
+- Los tres modos base obligatorios se mantienen. Variaciones futuras:
+  contratos por especie, oleadas, supervivencia o jefe, eventos de infestación
+  y retos con equipo limitado. Primero definir cuáles aprueba el usuario.
+- Campaña opcional por contratos, rangos y desbloqueos de zonas. No se necesita
+  un guion cinematográfico complejo para el primer lanzamiento.
+- Objetivos secundarios y logros no deben romper la economía ni reemplazar los
+  modos acordados. Mostrar resultados y récords, no penalizar al novato.
+- Tutorial interactivo: movimiento, mirada, escoba, captura, compra, mejora y
+  resultado. Dejar saltarlo y repetirlo.
+- Semillas configurables para QA y pruebas. Variedad procedimental prudente:
+  posiciones, especies y comportamiento, no generar mapas inaccesibles.
+
+=============================================================================
+10. INTERFAZ, ACCESIBILIDAD, CONTROLES Y EXPERIENCIA DE USUARIO
+=============================================================================
+
+HUD Y FLUJO (P1)
+- Mira, vida, arma, munición/recarga, tiempo/objetivo, contador de ratas,
+  monedas de partida y estado de multiplicador dorado con temporizador.
+- Feedback claro de cada baja y daño, aviso de dorada, alerta de mutante,
+  pantalla de pausa, resultado y navegación sin duplicaciones.
+- Pantallas de confirmación para acciones irreversibles, salida o reinicio de
+  datos. Mensajes de compra insuficiente y requisitos claros.
+- Escala de texto, UI sin elementos redundantes, color con contraste,
+  información que no dependa exclusivamente del color. No HUD tapando la mira.
+- Safe areas / márgenes para móviles con recortes y overscan en televisores.
+- UI horizontal adaptable a 16:9, pantallas largas, resoluciones bajas y
+  ventanas; probar tamaños extremos y desplazamiento de listas.
+- Idioma inicial español, preparado para archivos de traducción (inglés luego
+  si se aprueba). No guardar identificadores usando nombres localizados.
+
+CONTROLES
+- PC: WASD/flechas, ratón, atacar, recargar, correr y pausar: base existente.
+  Agregar reasignación, sensibilidad, invertir eje, retícula y opciones.
+- Mando: sticks, gatillos, botones de acción; zonas muertas, sensibilidad,
+  vibración configurable, reasignación y soporte conexión/desconexión.
+- Táctil: joystick izquierdo, arrastre derecho, ataque/recarga/pausa y demás
+  botones que correspondan; tamaños y opacidades editables, izquierda/derecha
+  separados, multitáctil sin clics fantasma. Mostrar controles táctiles solo
+  cuando se usen o el usuario los habilite. Evitar que los gestos del menú
+  también ataquen en combate; restaurar inputs al perder foco.
+- Android TV/Google TV/Fire TV: navegar TODO el menú con mando (dirección,
+  aceptar, volver, desplazamiento, foco visible), sin ratón ni pantalla táctil.
+  Para jugar FPS, recomendar mando compatible con sticks. Control remoto
+  limitado puede servir para menús; no afirmar FPS completo con D-pad si no
+  se ha diseñado y probado. En TV usar perfil bajo inicial y tocar desactivado.
+- Cambiar de dispositivo de entrada sin bloqueos; remapeo sin duplicar acciones
+  ni congelar el juego. Mostrar iconos de botones pertinentes.
+
+CONFIGURACIÓN / ACCESIBILIDAD
+- Gráficos: calidad baja, media, alta, resolución/render scale, sombras,
+  partículas, postprocesado y tope de FPS.
+- Audio: volumen maestro, música, efectos, voces y silencio.
+- Cámara: sensibilidad, campo de visión (FOV), vibración, movimiento de cámara
+  y reducción de sacudidas; evitar destellos fuertes y ofrecer reducción.
+- Visuales: intensidad de sangre/desmembramiento, contraste, escala y opciones
+  para no depender de brillo/color. Los ajustes de efectos no cambian la economía.
+- Controles reasignables y restaurar por defecto. Confirmar que Back/Esc/Start
+  cancelan/pausan de manera consistente.
+- Guardar ajustes en el perfil y restaurarlos incluso si el juego falla después
+  de guardarlos. No exponer datos personales innecesarios.
+
+=============================================================================
+11. DIRECCIÓN ARTÍSTICA, ANIMACIÓN, SONIDO Y RECURSOS
+=============================================================================
+
+MODELOS Y ARTE (P1)
+- Sustituir gradualmente primitivas de prototipo por modelos 3D originales
+  coherentes con RK, empezando por exterminador, escoba, armas y seis ratas.
+- Modelos GLB/glTF u otro formato compatible con Godot; escalas, pivotes,
+  origen, huesos, colisiones simples y anclajes documentados.
+- Cada modelo debe incluir LOD o alternativa ligera; conservar legibilidad
+  y animaciones en baja calidad. Texturas con tamaño/peso razonable.
+- No generar solo imágenes si se requieren recursos 3D utilizables. Importar,
+  verificar materiales, UV, esqueleto y poses en Godot.
+- Modelos de armas en primera persona y en tercera persona/lobby: evitar
+  manos atravesadas, armas flotantes o tamaños incoherentes.
+- Visuales adecuados al estilo, no copiar exactamente personajes, escenarios,
+  música o interfaces de otros juegos. Mantener registro de origen/licencia.
+- Logo RK original, icono para PC/Android y banner de TV concordantes.
+- Revisar capturas y animaciones reales antes de aprobar arte como final.
+
+ANIMACIÓN
+- Exterminador: idle, caminar/correr (si se ve en tercera persona), golpear,
+  equipar/inspeccionar, disparar, recargar, colocar trampa, daño/derrota.
+- Ratas: locomoción, giro, alerta, huida, ataque, golpe, captura y estados de
+  muerte. Adaptar rig y ciclos al tamaño de cada especie.
+- Efectos visuales con punto/dirección del impacto, partículas, movimiento
+  de objetos, iluminación, telegráficos y señales de peligros.
+- No reducir jugabilidad al supuesto de que la animación es correcta:
+  ventanas de impacto, cancelación y duración deben quedar testeadas.
+
+AUDIO (P1/P2)
+- Efectos originales de ambiente doméstico, pasos, ratas, golpe de escoba,
+  activación de trampa, armas virtuales, recarga, impactos y resultado.
+- Música original de menú y misiones, sonidos de alerta/dorada, variaciones
+  de pasos por superficie y audio 3D por posición.
+- Mezcla con buses Master/Music/SFX/UI/Voice, límites de voces simultáneas,
+  prioridades por peligro y configuración independiente.
+- Evitar clipping, repetición excesiva y latencia; no cortar señales
+  importantes. Compatible con pausa, pantalla de resultado y mute.
+- Guardar recursos con permisos/licencias apropiados. No incorporar música
+  protegida ni grabaciones externas sin autorización.
+
+=============================================================================
+12. ARQUITECTURA TÉCNICA, DATOS Y PERSISTENCIA
+=============================================================================
+
+No reemplazar Godot ni reescribir la base sin un problema demostrado y permiso.
+Modularizar gradualmente la lógica de main.gd cuando crezca, manteniendo pruebas.
+
+Sistemas objetivo (nombres propuestos, respetar nombres existentes):
+  RKRules/Data: catálogo y balance de juego.
+  GameSession/MissionManager: estado, reloj, objetivos, spawns, resultado.
+  PlayerController/Combat: input, cámara, movimiento, daño.
+  WeaponSystem/TrapSystem: equipamiento, ataque, recarga, mejoras e instancias.
+  RatController/AI: estados, navegación y comportamiento.
+  SpawnDirector: presupuesto/semilla, composición y posiciones válidas.
+  DamageSystem/FX: evento único de daño, efectos y física visual.
+  MapManager: carga, catálogo, colisiones, entradas y escena de lobby.
+  Profile/Economy: saldo, inventario, niveles, equipamiento, récords y guardado.
+  UI: lobby, selector, armería, tienda, HUD, pausa y resultados.
+  AudioManager/Settings: buses, opciones y perfiles de calidad.
+  SaveMigration: evolución del formato del perfil.
+  Tests: pruebas unitarias, integradas, rendimiento y regresión.
+
+MODELO DE DATOS ORIENTATIVO (P1)
+Datos estáticos y datos del jugador separados; evitar estado global duplicado.
+Usar IDs estables ASCII y nombres visibles traducibles.
+  WeaponDef: id, categoría, nombre, precio, nivel máximo, estadísticas base,
+    curva de mejoras, animaciones, escena/modelo, sonido, perfil de daño,
+    accesorios compatibles, desbloqueo.
+  SuitDef: id, precio, protección/salud, movilidad (si se aprueba), modelo,
+    efectos y desbloqueo.
+  RatDef: id, recompensa, vida, velocidad, tamaño, daño, IA, escena,
+    animaciones, sonidos, rareza y perfil visual.
+  MapDef: id, nombre, escena, vista lobby, navegación, spawns, límites,
+    dificultad, objetivos, iluminación y presupuesto de rendimiento.
+  MissionDef: map_id, modo, dificultad, duración/objetivo, semilla y reglas.
+  Profile: schema_version, monedas, armas poseídas y nivel, trajes poseídos,
+    equipados, estadísticas, récords, progreso profesional (cuando exista),
+    settings y datos mínimos necesarios para migración.
+  MatchResult: session_id, modo, mapa, dificultad, éxito, bajas únicas por ID,
+    recompensa base, bonificación dorada, total, tiempo y estado de liquidación.
+
+PERSISTENCIA
+- user:// para datos de perfil, separado de archivos del repositorio.
+- Guardado atómico (escribir temporal y reemplazar de forma segura), versión
+  del esquema, validación de tipos/rangos, backup recuperable si se aprueba.
+- Ante perfil dañado, informar y ofrecer recuperación; no sobrescribir
+  silenciosamente un archivo recuperable con un perfil vacío.
+- Migraciones versionadas: preservar monedas, inventario, niveles y opciones;
+  probar datos antiguos y futuros desconocidos; no reiniciar progreso.
+- Evitar doble liquidación mediante sesión/identificador único y lógica
+  idempotente. Persistir compras y resultados de manera consistente.
+- No usar el perfil real para pruebas de economía. Usar XDG_DATA_HOME temporal
+  en headless/Linux o un mecanismo aislado equivalente.
+- Guardado local no es un sistema de seguridad antifraude competitivo. Si se
+  agrega multijugador o economía compartida, usar servidor autoritativo
+  y validaciones apropiadas, sin confiar en saldo local del cliente.
+- Importación/exportación de partidas, copia de seguridad y nube son
+  propuestas posteriores. No activar nube ni recopilar datos sin consentimiento.
+
+MANTENIBILIDAD
+- Recursos y scripts organizados por dominio; evitar IDs duplicados.
+- Parámetros de balance centralizados (no hardcode repetido en HUD y lógica).
+- Separar efectos del cálculo de daño y recompensas.
+- Señales/eventos con propiedad clara; desconectar/liberar nodos al cambiar escena.
+- No poner archivos generados, keystores, credenciales, builds o datos
+  personales en Git. Mantener .gitignore actualizado.
+- Añadir herramientas/editor para armas, mapas y ratas cuando el volumen de
+  contenido justifique automatizar, no antes de que el formato esté estable.
+
+=============================================================================
+13. COMPATIBILIDAD MULTIPLATAFORMA, RENDIMIENTO Y SEGURIDAD
+=============================================================================
+
+PLATAFORMAS OBJETIVO
+  Windows x86-64       RK-Win.zip
+  Linux x86-64         RK-Lin.tar.gz
+  Android              RK-Android.apk (ARMv7/ARM64; x86-64 según preset)
+  Android TV/Google TV RK-TV.apk (ARMv7/ARM64)
+  Fire TV / Fire OS    RK-Frt.apk (dispositivos Android/Fire OS compatibles)
+No asumir compatibilidad con equipos de Fire TV que no ejecuten APK Android.
+iOS, Web, macOS y otras consolas son opcionales y requieren decisión posterior,
+herramientas de firma, licencias o trabajo de compatibilidad propio.
+
+Perfiles de calidad propuestos:
+  Bajo: geometría y sombras simplificadas, luces limitadas, escala de
+        resolución reducida, efectos y restos acotados, 30 FPS objetivo.
+  Medio: equilibrio y mejor detalle, objetivo 30-60 FPS según dispositivo.
+  Alto: mejor iluminación, sombras, materiales, partículas, 60 FPS objetivo.
+No prometer FPS hasta medir en hardware. Evitar reducir bajas/recompensas
+totales según dispositivo. Si hay límite físico de enemigos simultáneos,
+usar spawn por lotes con cola visible/contabilizada, reglas equivalentes en
+modos y pruebas de equidad; no eliminar enemigos del objetivo por rendimiento.
+
+PRESUPUESTOS DE RENDIMIENTO (metas iniciales; calibrar con perfilado)
+- Probar 20, 40, 70, 120 y 200 ratas; registrar FPS promedio, 1% bajo,
+  tiempos de CPU/GPU, memoria, cantidad de nodos y duración de carga.
+- Perfilar en PC y en un Android/TV de gama baja disponibles.
+- Reutilizar mallas, materiales, partículas y cuerpos; instancias/LOD.
+- Separar tick de IA del render, agrupar consultas, evitar navegación por
+  frame para todas las ratas, minimizar raycasts repetidos sin perder precisión.
+- Culling y zonas, simplificación de colisiones y mallas, luces limitadas,
+  texturas comprimidas adecuadamente. No bloquear el hilo principal durante
+  cargas grandes. Priorizar estabilidad antes de efectos caros.
+- Desmembramiento: presupuesto global de cuerpos/fragmentos, limpieza,
+  reposo y físicas solo cercanas si procede. Impacto visual no altera lógica.
+- Sesiones de estrés de varios minutos, repetir entrar/salir/reiniciar para
+  detectar memoria creciente, freezes, inputs pegados o audio duplicado.
+- Si un dispositivo no puede ejecutar el mapa de forma aceptable, advertir y
+  ajustar calidad; no afirmar que está optimizado sin resultados medidos.
+
+SEGURIDAD Y PRIVACIDAD
+- El juego offline no necesita permisos Android de almacenamiento externo,
+  contactos ni ubicación ni internet si no usa una feature de red.
+- Conservar mínimos permisos, documentos de licencia y dependencias revisadas.
+- Firmar APK con clave propia de RK, almacenada fuera del repo en secretos.
+- Las builds preview usan firma temporal; una actualización con otra firma
+  no puede instalarse encima. No prometer conservar datos de preview entre
+  instalaciones. Separar paquetes preview de paquetes firmados de forma estable.
+- No publicar credenciales ni material privado, y nunca reutilizar una clave
+  de producción de otro proyecto sin autorización expresa. No copiar secretos
+  entre repositorios a ciegas.
+- Si se añaden informes de errores/telemetría, hacerlos opcionales, minimizar
+  información personal, explicar qué se envía y permitir desactivarlos.
+- Si se agregan servicios de red, autenticación y protecciones se diseñan
+  antes de habilitar funciones públicas; revisar datos, chat y moderación.
+
+=============================================================================
+14. PRUEBAS, COMPILACIONES AUTOMÁTICAS Y DISTRIBUCIÓN
+=============================================================================
+
+GitHub Actions es el sistema definido, siguiendo el enfoque de Motor de Peleas.
+Workflow actual: .github/workflows/build.yml, push a main y workflow_dispatch.
+La automatización debe:
+  1. Tomar un commit exacto de main.
+  2. Importar el proyecto en versión Godot del CI y ejecutar pruebas aisladas.
+  3. Construir cada paquete desde el mismo commit.
+  4. Verificar que archivos existen, integridad ZIP/TAR/APK, binario PE,
+     arranque headless Linux, firmas/ABIs/manifest de Android y launcher TV.
+  5. Conservar artefactos individuales y logs incluso ante errores.
+  6. Publicar prerelease/release completa SOLO si todos los objetivos requeridos
+     pasan. No sustituir una release correcta por una fallida.
+  7. Etiquetar commit, número de build, archivos y hashes SHA-256; changelog
+     de cambios, limitaciones y compatibilidad.
+  8. Evitar que un run antiguo publique sobre una actualización nueva.
+     La política actual cancela runs previos de la misma rama.
+
+Paquetes: RK-Win.zip, RK-Lin.tar.gz, RK-Android.apk, RK-TV.apk, RK-Frt.apk.
+Release actual contiene SHA256SUMS.txt y RK-SIGNING.txt cuando pasa.
+Guía de firma y configuración: docs/COMPILACIONES.md.
+Secretos opcionales definidos: ANDROID_KEYSTORE_B64,
+ANDROID_KEYSTORE_PASSWORD, ANDROID_KEYSTORE_ALIAS (por defecto rk).
+No pedir al usuario que pegue secretos en chat, código o issues públicos.
+Si no se configuran, el flujo puede intentar firmar APK .preview temporal.
+
+Pruebas locales de prototipo (Linux/macOS adecuado):
+  godot --headless --editor --path . --import --quit
+  XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/smoke.tscn
+Comprobar el texto "RK smoke tests failures: 0", código de salida y ausencia
+de errores de script. En CI usar timeout y pipefail. No ejecutar el smoke test
+con el perfil personal del usuario.
+
+PLAN DE QA
+- Unitarias: economía, rareza, RNG semilla, daño, costes, niveles, cooldown,
+  compra inválida, formato de datos, versión y migración.
+- Integradas: lobby -> modo -> combate -> resultado -> compra -> nueva misión
+  -> guardar -> reabrir; cinco dificultades y tres modos; pausa/abandono.
+- Grafismo: revisar arte, animaciones, proporciones, clipping, casa y colisiones.
+- Controles: teclado, ratón, mando, táctil, conexión/desconexión, foco y regreso.
+- Rendimiento: matriz de ratas, cazas largas, objetos/partículas, cambio de mapa,
+  carga y descarga, consumo de memoria y temperaturas si se miden.
+- Hardware: instalar y jugar en Windows, Linux, Android y TV reales cuando
+  haya acceso. Capturar modelo de dispositivo, versión, resolución y fallo.
+- Regresión: cualquier bug corregido debe tener prueba reproducible cuando
+  sea viable, evitando repetir problemas de compilación, colisiones o input.
+- Distribución: descarga íntegra, actualización firmada, preservación del
+  perfil, desinstalación y reinstalación según reglas del sistema.
+- No afirmar compatibilidad física a partir de un export exitoso. Etiquetar
+  "paquete generado", "arranque verificado" o "probado en dispositivo" por separado.
+
+=============================================================================
+15. HOJA DE RUTA POR VERSIONES: DE LOS INICIOS AL LANZAMIENTO Y EXPANSIÓN
+=============================================================================
+
+Las versiones son hitos, no fechas prometidas. Se pueden subdividir en parches
+0.x.y, reordenar tareas dependientes y ajustar alcance con autorización.
+No marcar hitos como acabados por haber escrito especificaciones.
+
+FASE 0 — CONCEPTO Y PROTOTIPO (v0.0 - v0.1)
+Objetivo: demostrar que la idea central funciona sin arte definitivo.
+[HECHO] Definir identidad RK, economía, mapa inicial, modos/dificultades.
+[HECHO] Crear repositorio, proyecto Godot, escena FPS, casa y lobby.
+[HECHO] IA básica de seis especies, escoba/pistola/escopeta, compras y niveles.
+[HECHO] Guardado y test de ciclo inicial.
+[PARCIAL] Configurar compilaciones automáticas/controles y mejoras de calidad.
+Salida: el juego puede ejecutarse desde Godot y jugar una misión completa.
+No confundir este hito con una versión descargable para cada dispositivo.
+
+FASE 1 — ESTABILIZACIÓN (v0.1.1 - v0.1.x) | P0 INMEDIATO
+Objetivo: contar con un ciclo de desarrollo y distribución confiable.
+[ ] Corregir Windows: Python o herramienta alternativa; validar ZIP y PE.
+[ ] Diagnosticar Android: preset/configuración; exportar móvil antes de TV.
+[ ] Verificar Android TV y Fire TV por separado; manifiesto, banner, ABI,
+    firma, launcher y modo táctil desactivado para TV.
+[ ] Preparar firma persistente de RK con propietario; mantener etiquetas de
+    preview/producción y explicar diferencia. No bloquear pruebas preliminares.
+[ ] Confirmar primera release completa y probar descarga/arranque disponibles.
+[ ] Revisar ruta de guardado, resultado idempotente y saldos al cerrar/pausar.
+[ ] Corregir navegación en menús, input, colisiones, orientación y ajustes
+    para plataformas disponibles; añadir regresiones.
+[ ] Registrar resultados de QA, manifiesto de versión y changelog.
+Aceptación: pruebas verdes, cinco paquetes correctos y publicación verificable;
+si algún dispositivo no se ha probado, dejarlo explícito. No ocultar run fallido.
+
+FASE 2 — CALIDAD DEL NÚCLEO Y MODELOS (v0.2.x) | P1
+Objetivo: una casa divertida, reconocible y con combates que se sientan bien.
+[ ] Diseñar visual de avatar/trajes originales, manos/arma FPS y lobby.
+[ ] Mejorar seis modelos de ratas, rig, cola, movimiento y hitboxes.
+[ ] Corregir caminata, animaciones de ataque/recarga/impacto y feedback.
+[ ] Implementar primer módulo de daño visual/ragdoll con opciones de violencia.
+[ ] Añadir primera trampa funcional, bate u otra herramienta básica;
+    implementar colocación, activación, límite y recompensas únicas.
+[ ] Revisar la escoba: golpe, alcance, contacto, audio y animación.
+[ ] Añadir efectos de sonido esenciales originales y controles de volumen.
+[ ] Reequilibrar provisionalmente armas/especies sin cambiar recompensas.
+[ ] Mejorar colisiones, muebles, habitaciones y áreas de aparición de la casa.
+[ ] Probar 15 combinaciones; validar que ninguna rata quede inaccesible.
+Aceptación: jugar con escoba y trampa es satisfactorio, las seis especies se
+distinguen, los efectos respetan su perfil y el hardware objetivo no se ahoga.
+Arte final no se presume si no se comparó visualmente en movimiento.
+
+FASE 3 — ARMAMENTO, DESMEMBRAMIENTO Y FÍSICAS (v0.3.x) | P1
+Objetivo: escalar el espectáculo de manera modular y eficiente.
+[ ] Separar lógica de daño, impactos y visuales; perfiles por familia de arma.
+[ ] Implementar desmembramiento estilizado/modular para armas de fuego y
+    explosivos ficticios, con opción desactivada/leves/completa, pruebas.
+[ ] Añadir armas profesionales y avanzadas (rifle, francotirador ficticio,
+    explosivo virtual), con munición/recarga y reglas de área claras.
+[ ] Incorporar efectos de sonido/visuales y reacciones físicas.
+[ ] Implementar objetos destructibles básicos, fragmentos con pooling.
+[ ] Validar explosiones/bajas simultáneas, que no dupliquen monedas.
+[ ] Revisar rendimiento (partículas, cuerpos, navegación) y limpieza.
+[ ] Mejorar tienda/armería para mostrar estadísticas, niveles y accesorios.
+Aceptación: armas diferenciadas y daño visual correcto con un framerate
+aceptable en las máquinas medidas; el bono dorado se conserva como único.
+
+FASE 4 — INTELIGENCIA ARTIFICIAL Y CASA TERMINADA (v0.4.x) | P1
+Objetivo: una primera experiencia completa, no solo un campo de tiro.
+[ ] Navegación por habitaciones y rutas válidas; visión y ruido virtual.
+[ ] Estados de huida, cobertura, agresión, búsqueda y recuperación de atascos.
+[ ] Comportamientos propios de especies rápidas, radiactivas y tanque.
+[ ] Spawns ponderados, prevención de apariciones imposibles y límite escalable.
+[ ] Pistas para la última rata en exterminio total; objetivos completables.
+[ ] Terminar decoración, materiales, luces, sonido ambiente y optimización
+    de La casa. Revisar el lobby al seleccionar el mapa.
+[ ] Repetir QA de dificultad, 15 combinaciones y sesiones prolongadas.
+Aceptación: la casa es rejugable, coherente y accesible; agentes responden de
+forma distinta, no se atraviesan muros ni quedan objetivos imposibles.
+
+FASE 5 — PROFESIÓN, ECONOMÍA Y EXPERIENCIA COMPLETA (v0.5.x) | P1
+Objetivo: que cada partida tenga propósito y cada compra importe.
+[ ] Implementar rangos/experiencia/desbloqueos según propuesta aprobada.
+[ ] Ajustar costes y curvas de mejoras mediante sesiones reales de prueba.
+[ ] Accesorios, trajes y previsualizaciones 3D; equipamiento modular.
+[ ] Guardado con schema_version, migraciones, copia recuperable y test de
+    actualización desde v0.1; preservar todas las recompensas aprobadas.
+[ ] Tutorial de primeros pasos, indicaciones de controles, estadísticas,
+    récords, resultados con desglose y logros si se aprueban.
+[ ] Configuración completa (audio, cámara, controles, accesibilidad, visual).
+[ ] Evaluar tiempo hasta comprar primera arma y progresar sin grind excesivo.
+Aceptación: se entiende cómo ganar, gastar, equipar y progresar; el perfil
+sobrevive reinicios y actualizaciones; ningún desbloqueo multiplica monedas.
+
+FASE 6 — EXPANSIÓN CONTROLADA DE MAPAS (v0.6.x) | P2
+Objetivo: reutilizar el motor sin sacrificar calidad.
+[ ] Catálogo de mapas y reglas de misión parametrizadas.
+[ ] Crear segundo mapa (por ejemplo Supermercado, previa aprobación).
+[ ] Sus dificultades, tres modos de juego, spawns y navegación; lobby
+    cambia al mapa seleccionado y las reglas muestran población/objetivo.
+[ ] Pruebas de cargar/descargar, récords y objetivo independiente por mapa.
+[ ] Evaluar tercer mapa (alcantarillas u otro) solo si segundo cumple calidad.
+[ ] Opcional: crear herramientas de importación/edición de mapas/ratas/armas
+    si acelera el trabajo; documentar formato y validar compatibilidad.
+Aceptación: el segundo mapa funciona como contenido independiente sin
+reescribir la economía, combate, UI ni guardado.
+
+FASE 7 — ALFA MULTIPLATAFORMA Y OPTIMIZACIÓN (v0.7.x) | P1
+Objetivo: instalar y jugar en el mayor número razonable de equipos.
+[ ] Perfil CPU/GPU/memoria y tiempos de carga de cada nivel.
+[ ] Reducir llamadas de dibujo, LOD, IA distribuida y efectos en hardware bajo.
+[ ] Pruebas de 200 ratas/infestación; no confundir cantidad simulada con FPS.
+[ ] Recorrido de lobby, compra, selección, combate, resultados y pausa
+    completamente con mando, táctil y PC.
+[ ] Verificar Android TV/Google TV/Fire TV en hardware disponible, launcher,
+    relación de aspecto, mando, salida/reentrada y orientación.
+[ ] Resolver freezes, inputs pegados, fugas, cargas, mensajes y fallos de CI.
+[ ] Distribuir build alfa con lista explícita de plataformas verificadas.
+Aceptación: máquinas objetivo medidas y fallos P0 cerrados o documentados
+con una limitación; build verde, controles navegables y progreso estable.
+
+FASE 8 — BETA, CONTENIDO Y PULIDO (v0.8.x - v0.9.x) | P1/P2
+Objetivo: preparar una versión que se pueda recomendar a jugadores.
+[ ] Beta privada/abierta según decisión del propietario; recoger fallos
+    reproducibles, opinión de armas/mapas y balance.
+[ ] Completar arte y animaciones imprescindibles, audio/música originales,
+    tutorial, UI, traducción básica y accesibilidad.
+[ ] Confirmar alcance de 1.0 (mínimo: La casa terminada, arsenal equilibrado,
+    seis especies, cinco dificultades, tres modos, progresión y multiplataforma).
+[ ] Si el segundo mapa está terminado, incluirlo. No bloquear 1.0 por mapas
+    extra, jefes o cosméticos opcionales no aprobados.
+[ ] Agregar jefes/eventos/contratos especiales únicamente si se aprueban y
+    existen pruebas de interacción. Revisar recompensas de especies nuevas.
+[ ] Auditar economía: recompensas exactas, multiplicadores exclusivos de doradas,
+    desgaste/munición si se añade, progresión y costes.
+[ ] Compatibilidad de perfiles, actualizaciones firmadas, errores de guardado,
+    integridad de descargas, derechos/licencias y documentación.
+[ ] Release candidate; congelar funcionalidades grandes y corregir errores.
+Aceptación: ninguna regresión crítica, todos los sistemas obligatorios
+jugables, pruebas de dispositivos disponibles, licencias y documentación
+revisadas y aprobación de salida por el propietario.
+
+FASE 9 — RAT KILLER 1.0 (LANZAMIENTO ESTABLE)
+Objetivo: primera versión completa, pulida y mantenible.
+[ ] Confirmar criterios de salida con el propietario.
+[ ] Compilar desde commit exacto, release etiquetada, hashes, changelog, guía
+    de instalación/controles, enlace de descargas y plataformas certificadas.
+[ ] Confirmar actualización de versiones firmadas y preservación del perfil.
+[ ] Publicar capturas/vídeo originales de juego real si se solicitan; no
+    presentar prototipos conceptuales como capturas de la versión final.
+[ ] Crear canales de soporte para reproducir bugs (issues, preguntas frecuentes)
+    y priorizar parches P0/P1 sin perder la estabilidad.
+[ ] Mantener build estable anterior disponible como referencia.
+Aceptación: release 1.0 exacta, pruebas verdes, paquete descargable e instalador
+verificado en el alcance anunciado, sin fallos críticos conocidos que impidan
+jugar/guardar, aprobación expresa de publicación.
+
+FASE 10 — MANTENIMIENTO Y EXPANSIONES (v1.0.x - v1.x)
+- Parches de errores, rendimiento y compatibilidad primero.
+- Nuevos mapas con identidad y contenido, variantes originales y jefes si
+  están aprobados, armas/accesorios/trajes y contratos.
+- Mantener migraciones, recompensas, dificultad y controles. No alterar
+  economía de jugadores existentes silenciosamente.
+- Historial de versiones, informes de errores y notas de compatibilidad.
+- Optimizar contenido acumulado; probar el juego completo tras cada expansión.
+- Si se propone nube, copias de seguridad o editor de contenido, diseñar
+  formato, privacidad, validación, licencias y compatibilidad antes de hacerlo.
+
+FASE 11 — MULTIJUGADOR COOPERATIVO (v2.0, OPCIONAL; APROBACIÓN REQUERIDA)
+Objetivo: pasar de experiencia offline a cooperación sin destruir la base.
+- Diseñar sesiones privadas, conectar con amigos o lobby compartido; definir
+  jugadores máximos (2-4 como propuesta), roles y caída de conexión.
+- Decidir arquitectura (host o servidor autoritativo) y modelo de cuentas.
+- Sincronizar ID de ratas, semillas, daño, movimiento, spawns, tiempo,
+  efectos visuales y objetivos. El servidor/host autoritativo adjudica cada
+  baja una vez. No multiplicar monedas por modo cooperativo.
+- Definir reparto de recompensa sin duplicación ni ventaja económica
+  involuntaria y pedir aprobación. Mantener las seis recompensas base.
+- Latencia, predicción/reconciliación, reconexión, NAT, errores de red,
+  seguridad, privacidad y moderación; no confiar en saldo local de clientes.
+- Mantener modo individual offline disponible.
+- Probar distintas plataformas y velocidades de red, desincronización y
+  cierre de sesión con perfil coherente. Si no hay infraestructura fiable,
+  no lanzar el modo públicamente.
+- El multijugador no es un requisito del lanzamiento 1.0.
+
+FASE 12 — PROYECTO MADURO Y CIERRE DE CICLO (v2.x+)
+- Corregir bugs de largo plazo, actualizar dependencias y herramientas con
+  ensayos de compatibilidad, conservar perfil y versiones.
+- Evaluar expansiones originales, campañas, eventos, retos, ediciones
+  especiales o soporte comunitario según recursos y autorización.
+- Documentar cómo compilar desde cero, formatos, licencias y contribuciones.
+- Si se termina el desarrollo activo: conservar la última versión estable
+  descargable, código y guías, migraciones y copia de seguridad. No depender
+  de servicios externos para un modo offline que deba seguir funcionando.
+- No prometer contenido infinito ni fechas de lanzamiento sin capacidad y
+  aprobación; el dueño decide el cierre y los siguientes proyectos.
+
+=============================================================================
+16. BACKLOG PRIORIZADO Y PRÓXIMAS TAREAS
+=============================================================================
+
+ID      PRIORIDAD    ESTADO       TAREA Y CRITERIO CONCRETO
+RK-001  P0           BLOQUEADO    Windows: instalar Python en job o usar
+                                  herramienta disponible; comprobar ZIP.
+RK-002  P0           BLOQUEADO    Android: export preset, obtener diagnóstico,
+                                  resolver y validar APK.
+RK-003  P0           PENDIENTE    Android TV/Google TV + Fire TV: generar APK,
+                                  comprobar launcher, banner, firma y ABIs.
+RK-004  P0           PENDIENTE    Firma persistente RK: configuración segura
+                                  por el propietario, sin secretos en repo.
+RK-005  P0           PENDIENTE    Confirmar release completa de cinco archivos
+                                  y pruebas básicas de instalación disponibles.
+RK-006  P1           PENDIENTE    Auditar navegación con mando/táctil en
+                                  todas las pantallas y añadir regresiones.
+RK-007  P1           PENDIENTE    Diseño de modelos originales definitivos
+                                  del exterminador y seis ratas.
+RK-008  P1           PENDIENTE    Modelo/animación de escoba y golpe pulido.
+RK-009  P1           PENDIENTE    Trampa funcional con activación, captura,
+                                  límite y baja única.
+RK-010  P1           PENDIENTE    Evento de daño unificado, perfil visual,
+                                  ragdoll/animación de eliminación.
+RK-011  P1           PENDIENTE    Intensidad visual configurable y
+                                  desmembramiento estilizado por arma.
+RK-012  P1           PENDIENTE    Efectos de sonido originales y mezcla básica.
+RK-013  P1           PENDIENTE    Rifles, francotirador y explosivos de ficción.
+RK-014  P1           PENDIENTE    IA avanzada, navegación y recuperación.
+RK-015  P1           PENDIENTE    Calidad final de La casa, interiores y
+                                  juego de 15 combinaciones.
+RK-016  P1           PENDIENTE    Guardado robusto con migraciones, revisión
+                                  de compras, pagos y estadísticas.
+RK-017  P1           PENDIENTE    Profesión/rangos y catálogo de equipo
+                                  (detalles sujetos a aprobación).
+RK-018  P1           PENDIENTE    Optimización medida de hordas y efectos
+                                  en PC/móvil/TV; pruebas prolongadas.
+RK-019  P2           PENDIENTE    Segundo mapa con lobby, dificultad y modos.
+RK-020  P2           PENDIENTE    Más mapas/contratos/jefes aprobados.
+RK-021  P1           PENDIENTE    Tutorial, accesibilidad, audio, opciones y
+                                  release candidate verificada.
+RK-022  P1           PENDIENTE    Lanzamiento 1.0 aprobado y publicado.
+RK-023  P3           OPCIONAL     Cooperativo, nube y expansión 2.x.
+
+Orden recomendado AHORA:
+A. RK-001 a RK-005 (estabilizar compilaciones).
+B. RK-007 a RK-012 (modelos, escoba, trampas, daño visual y sonido).
+C. RK-013 a RK-015 (armas avanzadas, IA y casa terminada).
+D. Progresión/optimización y expansión.
+Se puede avanzar en arte y diseño mientras compila, pero no introducir más
+bloqueos al sistema de compilaciones ni declarar una versión nueva estable.
+
+=============================================================================
+17. CRITERIOS DE ACEPTACIÓN, DEFINICIÓN DE TERMINADO Y MÉTRICAS
+=============================================================================
+
+Una tarea puede marcarse [HECHO] cuando:
+- Coincide con solicitud/regla confirmada.
+- Código/recursos relevantes están integrados y no placeholders disfrazados.
+- Prueba específica pasa; no rompe las pruebas existentes.
+- Si visual, se inspeccionó el resultado real (no solo código).
+- Si afecta plataformas, se especifica cuáles se probaron y cómo.
+- Persistencia, entradas inválidas y casos límite cubiertos cuando aplican.
+- No produce dobles bajas, monedas no autorizadas, pérdidas de inventario,
+  bloqueos de navegación ni cargas que se quedan atacando después de pausa.
+- Cambios, limitaciones, commit y seguimiento documentados.
+
+MATRIZ MÍNIMA DE REGRESIÓN DE ECONOMÍA
+  Común sin bono = 1; Veloz = 5; Mutante = 30; Radiactiva = 50;
+  Tanque = 75; Dorada = 500.
+  Con bono vigente v0.1 (x2): 2, 10, 60, 100, 150 respectivamente;
+  dorada sigue 500 y reinicia temporizador; no acumula x4/x8.
+  Cambiar dificultad sin dorada: mismos valores base.
+  Pausar/terminar/abandonar: resultados consistentes; sin duplicar saldo.
+  2 fuentes de daño a misma rata: una baja, un pago.
+  Matar varios enemigos con explosión ficticia: uno por entidad real.
+  Compra sin saldo: rechazada, sin saldo negativo; compra/upgrade correcto
+  conserva el ítem y el nivel al reiniciar.
+  Cambiar intensidad visual: idéntico resultado económico y de combate.
+
+MATRIZ DE JUGABILIDAD
+  Las 15 combinaciones base deben iniciar, tener objetivo correcto y poder
+  finalizar, incluso tras pausa y reentrada.
+  Contrarreloj termina al agotar el reloj; contrato al cumplir cantidad;
+  exterminio total cuando ya no queda ninguna rata viva/pendiente.
+  Colisiones y spawns válidos, sin pasar muros ni imposibilidad de completar.
+  Inputs no quedan presionados al soltar, cerrar menú o desconectar mando.
+  Equipamiento elegido en lobby coincide con modelo y estadísticas de misión.
+  Perfil gráfico/violencia no cambia el total de ratas ni sus recompensas.
+  Misión de prueba no modifica perfil real; al salir se liberan nodos y audio.
+
+MÉTRICAS PARA BALANCE Y QA (sin metas inventadas como hechos)
+  - Cadencia de partidas exitosas, duración promedio por mapa/modo/dificultad.
+  - Tiempo hasta primera compra y primeras mejoras; saldo ganado/gastado.
+  - Distribución de bajas por especie/arma y frecuencia real de doradas.
+  - Tasa de objetivos imposibles/atascos y fallos de controles.
+  - FPS y tiempos de CPU/GPU, memoria pico, tiempos de carga, tamaño de build.
+  - Crashes, errores de script, pruebas pasadas y plataformas realmente probadas.
+Las metas deben ajustarse con resultados de pruebas, no prometer números
+sin medición. Registrar versión del juego y dispositivo para cada medición.
+
+DEFINICIÓN DE RELEASE ESTABLE
+Todo P0 del alcance cerrado; sistemas obligatorios completos; matriz de
+regresión verde; resultados visuales revisados; sin pérdida conocida de
+progreso; paquetes del commit exacto verificados; límites y dispositivos
+probados documentados; aprobación del propietario. No es obligatorio realizar
+todas las propuestas P2/P3 para cerrar 1.0.
+
+=============================================================================
+18. PROTOCOLO PARA CONTINUAR EN OTRO CHAT Y REGISTRO DE DECISIONES
+=============================================================================
+
+PROMPT BREVE PARA RETOMAR RK
+"Trabaja en mi repositorio https://github.com/kina155000-del/RAT-KILLER-RK-
+en main. Lee primero HOJA_DE_RUTA_RK.txt y README.md, revisa los últimos
+commits y Actions. Conserva las reglas confirmadas; avanza en la tarea que te
+indique. Prueba los cambios, sube lo autorizado a main, verifica el estado
+remoto y dime qué quedó hecho y qué falta."
+
+REGLAS PARA EL ASISTENTE
+- No exigir que el propietario vuelva a explicar información que ya está en
+  este documento y el código. Si hay contradicción, preguntar puntualmente.
+- Inspeccionar los archivos reales antes de modificar. No suponer capacidades
+  del motor por el nombre de una clase. Evitar refactors fuera de alcance.
+- Trabajar sobre main sin borrar ramas ni historial ni forzar pushes a menos
+  que la instrucción sea explícita. Verificar que el repositorio sea RK y no
+  Motor de Peleas u otro proyecto del propietario.
+- Mantener las funcionalidades previamente aprobadas y el contenido original.
+  Si se cambia un archivo de arte, conservar los demás sin cambios accidentales.
+- Si GitHub Actions falla, buscar el error real, preparar corrección mínima,
+  probar y relanzar según solicitud. No anunciar descargas antes de existir.
+- Si hay un secreto necesario o limitación de acceso, comunicarlo sin exponer
+  credenciales. Distinguir pruebas locales, CI, emulador y hardware físico.
+- Si una tarea está incompleta, decirlo. Al finalizar no sugerir que se trabajará
+  en segundo plano sin un proceso real ni inventar porcentajes de avance.
+- Preferir un parche pequeño, probado y revisable a una modificación masiva.
+- Actualizar la documentación cuando cambie el diseño aprobado o el estado
+  de un hito, sin alterar las reglas centrales a escondidas.
+
+REGISTRO DE DECISIONES (inicial)
+  D-001 | CONFIRMADA | RK, 3D, lobby con exterminador/traje/arma y mapa.
+  D-002 | CONFIRMADA | Progresión gradual, compra y mejora de equipo.
+  D-003 | CONFIRMADA | La casa, cinco dificultades, tres modos.
+  D-004 | CONFIRMADA | Común 1, Veloz 5, Mutante 30, Radiactiva 50,
+                       Tanque 75 y Dorada 500 monedas.
+  D-005 | CONFIRMADA | Única fuente de multiplicadores: rata dorada.
+  D-006 | PROVISIONAL | Dorada 0,2%, x2 30 s, bono de bajas posteriores
+                        sin apilar; valores del prototipo.
+  D-007 | PROVISIONAL | Poblaciones 20/40/70/120/200 y probabilidades
+                        mutantes 0/5/15/30/50%; velocidades ajustables.
+  D-008 | CONFIRMADA | Más intensidad visual para armas de fuego/bombas,
+                       baja para escoba/trampas.
+  D-009 | CONFIRMADA | Multiplataforma; automatizar builds con GitHub Actions.
+  D-010 | TÉCNICA | Godot 4 Compatibility, GDScript; CI en 4.4.1,
+                   validación local del prototipo en 4.8.
+  D-011 | PROPUESTA | Rangos Aprendiz, Exterminador, Especialista,
+                     Veterano y Élite; umbrales aún por determinar.
+  D-012 | PROPUESTA | Mapas siguientes, armas adicionales, rangos, jefes,
+                     campaña y cooperativo; seleccionar con el propietario.
+  D-013 | TÉCNICA | Firma Android preview temporal si no hay secretos;
+                   configurar clave persistente para actualizaciones reales.
+
+REGISTRO DE SESIONES (plantilla para añadir al final)
+  Fecha / tarea / versión objetivo:
+  Solicitud y decisiones autorizadas:
+  Archivos modificados:
+  Pruebas ejecutadas y resultados:
+  Commit y enlace a Actions/Release (si existe):
+  Plataformas que se probaron realmente:
+  Limitaciones y tareas pendientes:
+  Siguiente paso concreto:
+
+Próxima sesión sugerida: corregir la compilación de Windows e investigar el
+preset Android; luego desarrollar v0.2 (modelos, escoba, trampas y módulo de
+daño visual). No se han aplicado esas correcciones al escribir este TXT.
+
+=============================================================================
+FIN DEL DOCUMENTO. Mantenerlo actualizado conforme crezca RAT KILLER.
+=============================================================================
