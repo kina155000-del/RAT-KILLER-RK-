@@ -87,7 +87,7 @@ jobs:
           log=Path('captures/size.log').read_text()
           m=re.search(r'^RK RAT SIZE MOVIE (\d+)/(\d+)$',log,re.M)
           assert m and m[1]==m[2], 'Native checks failed'
-          expected=['scale_small','scale_large','roaming','effects']
+          expected=['scale_small','scale_mutant','scale_tank','roaming','effects']
           pairs={}
           for marker,ident,frame in re.findall(r'RK_SIZE_(START|END) id=(\w+) .*?rendered_frame=(\d+)',log):
               pairs.setdefault(ident,{})[marker]=int(frame)

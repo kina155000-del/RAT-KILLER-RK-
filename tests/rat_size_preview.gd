@@ -110,22 +110,21 @@ func run()->void:
 	marker("END","scale_small")
 	await clear_rats()
 
-	# The two largest classes retain their original shape and relative
-	# differences, but the comparison uses the actual previous version.
-	p.global_position=Vector3(0,.06,10.8)
-	var old_mutant:=reference("mutant",Vector3(-.85,0,8.1))
-	var mutant:=spawn("mutant",Vector3(.85,0,8.1))
-	var old_tank:=reference("tank",Vector3(-.85,0,9.12))
-	var tank:=spawn("tank",Vector3(.85,0,9.12))
-	for n in [old_mutant,mutant,old_tank,tank]:n.rotation.y=-PI*.5
-	caption.text="ANTES izq. | AHORA der. −15% · Mutante arriba, tanque abajo"
-	Mission.aim(game,Vector3(0,.15,8.6))
-	await ticks(4)
-	check(is_equal_approx(mutant.model.scale.x/old_mutant.scale.x,.70/.82) and is_equal_approx(tank.model.scale.x/old_tank.scale.x,.70/.82),"larger species previous/current comparison")
-	marker("START","scale_large")
-	await ticks(92)
-	marker("END","scale_large")
-	await clear_rats()
+	# Each large class gets its own matching camera shot so one body cannot
+	# obscure another. Only comparison fixtures/camera, never gameplay size.
+	for kind in ["mutant","tank"]:
+		p.global_position=Vector3(0,.06,10.8)
+		var previous:=reference(kind,Vector3(-.92,0,8.65))
+		var current:=spawn(kind,Vector3(.92,0,8.65))
+		for n in [previous,current]:n.rotation.y=-PI*.5
+		caption.text="ANTES izq. | AHORA der. −15% · "+String(RKRules.SPECIES[kind].name)
+		Mission.aim(game,Vector3(0,.17,8.65))
+		await ticks(4)
+		check(is_equal_approx(current.model.scale.x/previous.scale.x,.70/.82),"large species previous/current comparison "+kind)
+		marker("START","scale_"+kind)
+		await ticks(73)
+		marker("END","scale_"+kind)
+		await clear_rats()
 
 	# Real interior path, not an animated mockup: command a real route and
 	# observe the small actor reach the actual furniture refuge using physics.
