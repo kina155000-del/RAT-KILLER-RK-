@@ -144,6 +144,29 @@ func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	marks.append({"owner":owner,"node":mark})
 	return mark
 
+# Small persistent stylized red marks complement the airborne particle burst.
+# They are cosmetic, use the existing texture and share the same global mark
+# budget. Raycasts keep the decals on the same physical support as the body.
+func scatter_marks(owner:int,p:Vector3,direction:Vector3,radius:float,count:int)->void:
+	if Profile.violence!=2 or count<=0:return
+	var space:=get_world_3d().direct_space_state
+	var support:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.20,p-Vector3.UP*.28,1))
+	if support.is_empty() or support.normal.y<.45:return
+	var heading:=Vector3(direction.x,0,direction.z).normalized()
+	if heading.length_squared()<.01:heading=Vector3.FORWARD
+	var number:=mini(count,3 if Profile.quality==0 else 5)
+	for i in number:
+		var angle:=TAU*float(i)/float(number)+rng.randf_range(-.25,.25)
+		var proposed:=p+heading.rotated(Vector3.UP,angle)*radius*rng.randf_range(1.45,2.45)
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(proposed+Vector3.UP*.20,proposed-Vector3.UP*.28,1))
+		if hit.is_empty() or hit.normal.y<.45 or absf(hit.position.y-support.position.y)>.055:continue
+		# Reject crossing walls or solid objects on the way to a receiving surface.
+		var lift:=Vector3.UP*.11
+		var line:=space.intersect_ray(PhysicsRayQueryParameters3D.create(support.position+lift,hit.position+lift,1))
+		if not line.is_empty():continue
+		var decal:=make_mark(owner,proposed,clampf(radius*rng.randf_range(.24,.44),.045,.16))
+		decal.set_meta("rk_splash_mark",true)
+
 func spray(owner:int,p:Vector3,direction:Vector3,size:float,count:int)->void:
 	if count<=0:return
 	limit(particles,budget("particles"))
@@ -265,6 +288,8 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	var count:=int(info.drops)
 	if count>0:spray(owner,position_at+Vector3.UP*.20*size,direction,size,count if Profile.violence==2 else mini(3,count))
 	var radius:=float(info.radius)*size*(.65 if Profile.violence==1 else 1.0)
+	if Profile.violence==2 and radius>0.0 and count>0:
+		scatter_marks(owner,position_at,direction,radius,clampi(int(ceil(count/3.0)),1,5))
 	return make_mark(owner,mark_anchor(position_at,point,direction,radius),radius) if radius>0.0 else null
 
 func _physics_process(delta:float)->void:

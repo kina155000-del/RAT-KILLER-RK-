@@ -62,6 +62,15 @@ func run()->void:
 	var shotgun:=die("shotgun")
 	var pulse:=die("pulse_launcher")
 	check(owned(fx.fragments,gun)==1 and owned(fx.fragments,shotgun)==2 and owned(fx.fragments,pulse)==3,"distinct full-impact profiles")
+	var full_splashes:=0
+	var splash_valid:=true
+	for entry in fx.marks:
+		if entry.owner==pulse and is_instance_valid(entry.node) and entry.node.get_meta("rk_splash_mark",false):
+			full_splashes+=1
+			var pos:Vector3=entry.node.global_position
+			splash_valid=splash_valid and pos.y>.037 and pos.distance_to(Vector3(.35,0,8.0))<1.15 and entry.node.layers==1
+	check(full_splashes>=3 and full_splashes<=5,"full visual mode adds bounded persistent splash accents")
+	check(splash_valid,"splash marks lie on actual visible receiver near the body")
 	var fragment:RigidBody3D=fx.fragments.back().node
 	check(fragment.collision_layer==0 and fragment.collision_mask==1 and not fragment.is_in_group("rats") and fragment.linear_velocity.length()>.0,"real detached mesh, world-only physics")
 	var old_position:=fragment.global_position
@@ -80,6 +89,7 @@ func run()->void:
 	Profile.violence=0
 	var off:=die("pulse_launcher")
 	check(owned(fx.fragments,off)==0 and owned(fx.marks,off)==0 and owned(fx.particles,off)==0,"no-blood mode")
+	check(owned(fx.marks,reduced)==1 and owned(fx.marks,off)==0,"splash accents respect reduced and off settings")
 	check(Profile.save_profile(),"setting saves")
 	Profile.violence=2
 	check(Profile.load_profile() and Profile.violence==0,"setting reloads")
