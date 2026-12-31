@@ -14,6 +14,7 @@ on:
       - 'scripts/rules.gd'
       - 'scripts/rat.gd'
       - 'tests/rat_size.gd'
+      - 'tests/house_remaster.gd'
       - 'tests/rat_size_preview.gd'
       - 'tests/secret_codes.gd'
 permissions:
