@@ -63,7 +63,7 @@ for x in [-.91,.91]:
  beam('Back pillar',(x,-.43,1.22),(x,-.36,2.02),.15,body)
  beam('Upper door rail',(x,-.36,1.97),(x,.90,1.97),.09,body)
  box('Door panel',(x,.35,1.25),(.13,1.46,.33),body,.035)
- box('Door industrial swash',(x*1.026,.31,1.29),(.025,1.20,.18),gold,.009)
+ box('Door industrial swash',(x*1.108,.31,1.29),(.025,1.20,.18),gold,.009)
  box('Door handle',(x*1.058,-.09,1.49),(.075,.21,.075),steel,.016)
  box('Running step',(x*1.105,.34,.61),(.18,1.50,.13),black,.025)
  box('Mirror arm',(x*1.10,.97,1.68),(.24,.12,.08),black,.016)
@@ -71,8 +71,8 @@ for x in [-.91,.91]:
  # side window framed transparent
  mesh('Side window',[(x*1.012,-.32,1.48),(x*1.012,.98,1.48),(x*1.012,.83,1.93),(x*1.012,-.30,1.93)],[(0,1,2,3)],tint,0)
  # branding both sides; white marking over mustard
- txt('RK door badge','RK',(x*1.048,.47,1.31),.19,black,(pi/2,0,pi/2 if x>0 else -pi/2))
- txt('Service side text','EXTERMINIO',(x*1.049,.01,1.31),.066,black,(pi/2,0,pi/2 if x>0 else -pi/2))
+ txt('RK door badge','RK',(x*1.13,.47,1.31),.19,black,(pi/2,0,pi/2 if x>0 else -pi/2))
+ txt('Service side text','EXTERMINIO',(x*1.13,.01,1.31),.066,black,(pi/2,0,pi/2 if x>0 else -pi/2))
 mesh('Windshield',[(-.88,1.10,1.38),(.88,1.10,1.38),(.88,.85,1.97),(-.88,.85,1.97)],[(0,1,2,3)],tint,0)
 mesh('Rear glass',[(-.85,-.40,1.46),(-.85,-.35,1.96),(.85,-.35,1.96),(.85,-.40,1.46)],[(0,1,2,3)],tint,0)
 box('Dashboard',(0,.83,1.39),(1.67,.42,.22),black,.06)
