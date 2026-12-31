@@ -119,8 +119,7 @@ func contact_shadows(root: Node3D) -> void:
 		[Vector3(8.9,.058,-4.25),Vector2(1.25,1.22)],
 		[Vector3(7.45,.058,-4.25),Vector2(1.25,1.22)],
 		[Vector3(1.65,.058,-4.5),Vector2(1.25,1.20)],
-		[Vector3(2.0,.058,-7.68),Vector2(1.70,.98)],
-		[Vector3(3.75,.058,-7.9),Vector2(1.18,.86)],
+		[Vector3(2.4,.058,-7.85),Vector2(1.82,.98)],
 		[Vector3(4.05,.045,8.25),Vector2(.92,.90)],
 		[Vector3(-4.05,.045,8.25),Vector2(.92,.90)]]
 	var quad:=PlaneMesh.new()
@@ -315,18 +314,9 @@ func utility() -> void:
 func storage() -> void:
 	if load_art("storage"):return
 	zone="Bodega"
-	# Open low shelf: true 1.18m gap underneath, suitable for crouching and rats.
-	for y in [1.24,1.92]:
-		piece(Vector3(9.2,y,-7.15),Vector3(1.72,.12,1.48),WOOD)
-		for i in range(3):piece(Vector3(8.66+i*.53,y+.19,-7.5),Vector3(.42,.26,.52),Color(.55,.46,.34))
-	for x in [8.4,10.0]:
-		for z in [-7.78,-6.52]:piece(Vector3(x,1.06,z),Vector3(.12,2.12,.12),STEEL)
-	for data in [[Vector3(2.0,.42,-7.68),Vector3(1.55,.84,.83)],[Vector3(3.75,.31,-7.9),Vector3(1.0,.62,.72)]]:
-		var pos: Vector3=data[0]
-		var dims: Vector3=data[1]
-		piece(pos,dims,OAK)
-		piece(pos+Vector3(0,dims.y*.5+.01,0),Vector3(.13,.025,dims.z+.01),IVORY)
-		piece(pos+Vector3(-.18,.05,dims.z*.5+.015),Vector3(.30,.16,.018),IVORY)
+	piece(Vector3(2.4,.695,-7.85),Vector3(1.72,.13,.84),WOOD)
+	for x in [1.65,3.15]:
+		for z in [-8.18,-7.52]:piece(Vector3(x,.315,z),Vector3(.10,.63,.10),STEEL)
 
 # Small cohesive domestic detail, grouped by room and material for existing batching.
 # Every new substantial floor obstacle has its matching house collider.
@@ -437,22 +427,9 @@ func furnishing_details() -> void:
 	piece(Vector3(3.40,1.86,-5.35),Vector3(.67,.13,.09),WOOD)
 	for u in [-.23,0,.23]:piece(Vector3(3.40+u,1.78,-5.29),Vector3(.07,.18,.09),STEEL)
 	zone="BodegaDetalle"
-	# Organized storage, with clear floor and deliberate low shelf opening.
-	piece(Vector3(.86,.78,-7.95),Vector3(.72,1.56,.78),Color(.38,.45,.42))
-	for y in [.37,.98,1.37]:
-		piece(Vector3(.86,y,-7.548),Vector3(.67,.26,.045),TEAL)
-		piece(Vector3(.86,y,-7.51),Vector3(.19,.04,.06),STEEL)
-	for data in [[Vector3(2.0,.84,-7.68),blue],[Vector3(3.75,.62,-7.9),cream]]:
-		piece(data[0]+Vector3(0,.12,0),Vector3(.64,.24,.45),data[1])
-		piece(data[0]+Vector3(0,.25,0),Vector3(.69,.045,.49),DARK)
-	for x in [8.70,9.27,9.77]:
-		piece(Vector3(x,2.18,-7.0),Vector3(.27,.40,.37),[TEAL,ochre,cream][roundi(x*10)%3])
-		piece(Vector3(x,2.40,-7.0),Vector3(.15,.05,.15),DARK)
-	# Cleaning broom rack against rear partition: harmless static props only.
-	piece(Vector3(7.2,1.78,-5.39),Vector3(1.07,.12,.10),WOOD)
-	for x in [6.88,7.21,7.54]:
-		piece(Vector3(x,1.16,-5.34),Vector3(.055,1.45,.055),OAK,"cylinder",Vector3(0,0,.06))
-		piece(Vector3(x,.43,-5.29),Vector3(.22,.29,.16),ochre)
+	piece(Vector3(1.36,1.85,-8.54),Vector3(1.56,.12,.10),WOOD)
+	for x in [.83,1.36,1.89]:piece(Vector3(x,1.78,-8.42),Vector3(.07,.18,.09),STEEL)
+	piece(Vector3(3.7,1.95,-8.53),Vector3(.58,.49,.09),WOOD)
 
 func garden() -> void:
 	if load_art("garden"):return

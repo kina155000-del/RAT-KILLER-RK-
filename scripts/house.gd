@@ -26,6 +26,7 @@ var pending_light_toggle := false
 var resident: RKPlayer
 var indoor_blend := 0.0
 var is_lobby := false
+var render_quality:=1
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
 const LAMP_ON := Color(1.0,0.86,0.59)
@@ -34,6 +35,7 @@ const LAMP_OFF := Color(0.25,0.26,0.25)
 func build(lobby: bool, quality: int) -> void:
 	rng.randomize()
 	is_lobby=lobby
+	render_quality=quality
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.19,0.26,0.33)
@@ -118,7 +120,7 @@ func build(lobby: bool, quality: int) -> void:
 	add_door("servicio","servicio",Vector3(4,0,0),2.0,0.0,1.0,true,trim)
 	add_door("trasera","pasillo trasero",Vector3(0,0,-2),1.8,-PI/2,1.0,true,trim)
 	add_door("interior","sala y cocina",Vector3(0,0,2.9),1.8,-PI/2,1.0,true,trim)
-	add_door("bodega","bodega",Vector3(4.7,0,-5.6),1.8,0.0,1.0,true,trim)
+	add_door("bodega","acceso al sótano",Vector3(4.7,0,-5.6),1.8,0.0,1.0,true,trim)
 	for x in [-HALF_WIDTH,HALF_WIDTH]:
 		box(Vector3(x,3.08,-1.4),Vector3(0.40,0.2,15.1),trim,false,false)
 	for z in [REAR_Z,FRONT_Z]:
@@ -174,14 +176,12 @@ func build(lobby: bool, quality: int) -> void:
 	collider(Vector3(-1.7,0.90,-7.7),Vector3(2.1,1.8,0.92))
 	for p in [Vector3(8.9,0.48,-4.25),Vector3(7.45,0.49,-4.25),Vector3(1.65,0.45,-4.5)]:
 		collider(p,Vector3(1.12,p.y*2,1.05))
-	# Shelves and an accessible low storage alcove, clear at 1.18m height.
-	collider(Vector3(9.2,1.24,-7.15),Vector3(1.72,0.12,1.48))
-	collider(Vector3(9.2,1.92,-7.15),Vector3(1.72,0.12,1.48))
-	for x in [8.4,10.0]:
-		for z in [-7.78,-6.52]:collider(Vector3(x,1.06,z),Vector3(0.12,2.12,0.12))
-	rat_hideouts.append({"id":"estanteria","point":Vector3(9.2,0,-7.15),"height":1.18,"radius":0.55})
-	collider(Vector3(2.0,0.42,-7.68),Vector3(1.55,0.84,0.83))
-	collider(Vector3(3.75,0.31,-7.9),Vector3(1.0,0.62,0.72))
+	# Former storage is now a clear stair vestibule, with only a shallow
+	# wall-side bench. Its underside remains a genuine small-rodent refuge.
+	collider(Vector3(2.4,.695,-7.85),Vector3(1.72,.13,.84))
+	for x in [1.65,3.15]:
+		for z in [-8.18,-7.52]:collider(Vector3(x,.315,z),Vector3(.10,.63,.10))
+	rat_hideouts.append({"id":"banco_acceso","point":Vector3(2.4,0,-7.85),"height":.63,"radius":.40})
 	# New solid low-profile fixtures match the corresponding visual props.
 	collider(Vector3(-5.70,0.34,4.98),Vector3(0.50,0.68,0.55))
 	collider(Vector3(-9.55,0.065,4.40),Vector3(0.40,0.13,0.40))
@@ -192,7 +192,6 @@ func build(lobby: bool, quality: int) -> void:
 	collider(Vector3(-8.57,0.45,-3.0),Vector3(0.53,0.90,0.53))
 	collider(Vector3(2.25,0.36,-3.30),Vector3(0.62,0.72,0.62))
 	collider(Vector3(9.77,0.44,-1.25),Vector3(0.55,0.88,0.67))
-	collider(Vector3(0.86,0.78,-7.95),Vector3(0.72,1.56,0.78))
 	for side in [-1,1]:
 		collider(Vector3(side*4.05,0.25,8.25),Vector3(0.86,0.50,0.76))
 		collider(Vector3(side*8.25,0.36,10.5),Vector3(1.58,0.72,0.65))
@@ -216,14 +215,16 @@ func build(lobby: bool, quality: int) -> void:
 	add_room_light("cocina","Cocina",Vector3(5.2,2.98,3),Vector3(1.8,1.35,5.76),Vector3(0,0,-1))
 	add_room_light("dormitorio","Dormitorio",Vector3(-5.2,2.98,-4.4),Vector3(-3.65,1.35,-0.24),Vector3(0,0,-1))
 	add_room_light("servicio","Servicio",Vector3(5.2,2.98,-2.85),Vector3(2.65,1.35,-0.24),Vector3(0,0,-1))
-	add_room_light("bodega","Bodega",Vector3(5.2,2.98,-7.25),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
+	add_room_light("bodega","Acceso al sótano",Vector3(4.5,2.98,-7.15),Vector3(3.42,1.35,-5.84),Vector3(0,0,-1))
 	add_porch_light()
+	if not lobby:add_stair_sconce("bodega",Vector3(10.15,1.92,RKBasement.STAIR_Z),1)
 	if not lobby:
 		basement=RKBasement.new()
 		add_child(basement)
 		basement.build(quality)
 		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
 		add_basement_fixture(Vector3(5.3,-.73,2.50))
+		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.STAIR_Z),2)
 	rat_navigation=RKRatNavigation.new(self)
 	if not lobby:
 		create_light_prompt()
@@ -274,10 +275,11 @@ func add_basement_fixture(fixture:Vector3)->void:
 	lamp.light_cull_mask=2
 	base.layers=2
 	glow.layers=2
-	lamp.light_color=Color(1,.85,.64)
-	lamp.light_energy=1.90
-	lamp.omni_range=6.2
-	lamp.omni_attenuation=.8
+	lamp.light_color=Color(1,.85,.68)
+	lamp.light_energy=2.25
+	lamp.omni_range=6.5
+	lamp.omni_attenuation=1.15
+	lamp.shadow_enabled=render_quality>=2
 	add_child(lamp)
 	room_lights.sotano.lights.append(lamp)
 	room_lights.sotano.fixtures.append(glow)
@@ -439,15 +441,42 @@ func add_room_light(id: String,title: String,fixture: Vector3,switch_pos: Vector
 		glow.layers=2
 	lamp.name="Luz_"+id
 	lamp.position=fixture-Vector3(0,0.20,0)
-	lamp.light_color=Color(1,0.85,0.64)
-	lamp.light_energy=1.90
-	lamp.omni_range=6.2
-	lamp.omni_attenuation=0.8
-	lamp.shadow_enabled=false
+	# Individual room warmth/coverage; stronger local pools rather than
+	# flattening the whole house with ambient light. Quality 2 has bounded
+	# shadow-casting fixtures; low and medium retain cheap local lighting.
+	var warm:=id in ["sala","dormitorio","bodega"]
+	lamp.light_color=Color(1.0,.80,.59) if warm else Color(.96,.91,.82)
+	lamp.light_energy=2.25 if id=="sotano" else (2.30 if warm else 2.10)
+	lamp.omni_range=6.5 if id in ["sala","dormitorio","sotano"] else 5.3
+	lamp.omni_attenuation=1.15 if id=="sotano" else 1.35
+	lamp.shadow_enabled=render_quality>=2 and id in ["sala","cocina","dormitorio","sotano"]
 	add_child(lamp)
 	room_lights[id]={"lights":[lamp],"fixtures":[glow],"on":true,"title":title}
 	add_switch(id,switch_pos,normal)
 	set_room_light(id,true)
+
+func add_stair_sconce(id:String,p:Vector3,layer:int)->void:
+	var back:=box(p,Vector3(.10,.36,.28),Color(.16,.20,.21),false,false)
+	var hood:=box(p+Vector3(-.10,.14,0),Vector3(.27,.07,.34),Color(.20,.25,.26),false,false)
+	var diffuser:=box(p+Vector3(-.12,-.02,0),Vector3(.15,.22,.25),LAMP_ON,false,false)
+	for mesh in [back,hood,diffuser]:
+		mesh.layers=layer
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lamp:=SpotLight3D.new()
+	lamp.name="Luz_escalera_"+id
+	lamp.position=p+Vector3(-.24,-.10,0)
+	lamp.rotation_degrees=Vector3(-48,90,0)
+	lamp.light_cull_mask=layer
+	lamp.light_color=Color(1.0,.79,.54)
+	lamp.light_energy=1.70
+	lamp.spot_range=4.2
+	lamp.spot_angle=65
+	lamp.spot_attenuation=1.2
+	lamp.shadow_enabled=false
+	add_child(lamp)
+	room_lights[id].lights.append(lamp)
+	room_lights[id].fixtures.append(diffuser)
+	set_room_light(id,room_lights[id].on)
 
 func add_porch_light() -> void:
 	var glows: Array[MeshInstance3D]=[]
@@ -670,14 +699,14 @@ func _process(delta: float) -> void:
 	var env := environment_node.environment
 	# Soft twilight outdoors; dimmer interiors, without global fog in a small room.
 	env.fog_density=lerpf(0.033,0.006,indoor_blend)
-	env.ambient_light_energy=lerpf(0.48,0.34,indoor_blend)
-	env.ambient_light_color=Color(0.69,0.77,0.91).lerp(Color(0.93,0.86,0.76),indoor_blend)
-	lighting.light_energy=lerpf(0.83,0.24,indoor_blend)
+	env.ambient_light_energy=lerpf(0.48,0.26,indoor_blend)
+	env.ambient_light_color=Color(0.69,0.77,0.91).lerp(Color(0.85,0.88,0.91),indoor_blend)
+	lighting.light_energy=lerpf(0.83,0.19,indoor_blend)
 	var beneath:=clampf((-p.y-.40)/1.4,0.0,1.0) if is_instance_valid(basement) else 0.0
 	basement_blend=move_toward(basement_blend,beneath,delta*2.5)
 	if basement_blend>0.0:
 		lighting.light_energy=lerpf(lighting.light_energy,.0,basement_blend)
-		env.ambient_light_energy=lerpf(env.ambient_light_energy,.035,basement_blend)
+		env.ambient_light_energy=lerpf(env.ambient_light_energy,.065,basement_blend)
 		env.fog_density=lerpf(env.fog_density,.009,basement_blend)
 
 func _notification(what: int) -> void:

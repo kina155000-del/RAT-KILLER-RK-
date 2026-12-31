@@ -47,11 +47,11 @@ func build_shots() -> void:
 	shot("bed_refuge","DORMITORIO · Espacio bajo la cama",2.8,Vector3(-6.1,.48,-4.65),Vector3(-7.45,.30,-4.40),Vector3(-7.55,.23,-5.42),Vector3(-7.55,.23,-6.05),65)
 	shot("wardrobe","DORMITORIO · Armario y mesillas",2.5,Vector3(-4.4,1.52,-6.35),Vector3(-4.0,1.52,-6.15),Vector3(-1.7,1.0,-7.7),Vector3(-5.90,.65,-6.85),76)
 	shot("desk","DORMITORIO · Escritorio, silla y lámpara",2.6,Vector3(-7.38,1.55,-2.3),Vector3(-7.55,1.48,-3.15),Vector3(-9.61,.80,-3.0),Vector3(-9.55,.70,-3.05),64)
-	shot("laundry","LAVANDERÍA · Distribución y escalera",3.0,Vector3(3.7,1.58,-1.5),Vector3(4.5,1.58,-3.8),Vector3(8.85,1.0,-4.25),Vector3(8.85,1.1,-4.25),76)
+	shot("laundry","LAVANDERÍA · Distribución libre",3.0,Vector3(3.7,1.58,-1.5),Vector3(4.5,1.58,-3.8),Vector3(8.85,1.0,-4.25),Vector3(8.85,1.1,-4.25),76)
 	shot("washers","LAVANDERÍA · Lavadora y secadora",2.6,Vector3(6.15,1.28,-2.65),Vector3(6.45,1.15,-2.65),Vector3(8.2,.58,-4.25),Vector3(8.9,.62,-4.25),63)
 	shot("sink","LAVANDERÍA · Fregadero y muebles",2.4,Vector3(8.56,1.52,-.70),Vector3(8.66,1.38,-.85),Vector3(9.75,.60,-1.25),Vector3(9.77,.55,-1.15),61)
-	shot("storage","BODEGA · Estantería y zona de almacenaje",2.7,Vector3(4.7,1.58,-6.6),Vector3(6.4,1.58,-7.1),Vector3(8.8,1.0,-7.15),Vector3(9.1,1.0,-7.15),75)
-	shot("boxes","BODEGA · Cajas, armario y útiles",2.7,Vector3(5.45,1.42,-6.46),Vector3(4.5,1.32,-6.27),Vector3(2.0,.70,-7.68),Vector3(.85,.89,-7.95),68)
+	shot("storage","ACCESO AL SÓTANO · Vestíbulo y banco",2.7,Vector3(4.72,1.58,-7.28),Vector3(4.43,1.58,-7.38),Vector3(2.4,.68,-7.85),Vector3(2.4,.68,-7.85),75)
+	shot("boxes","ACCESO AL SÓTANO · Paso despejado y decoración",2.7,Vector3(4.65,1.42,-6.46),Vector3(4.5,1.32,-6.27),Vector3(1.36,1.85,-8.54),Vector3(3.7,1.95,-8.53),68)
 	shot("mouse_arch","MUROS · Paso pequeño para ratones",2.7,Vector3(1.38,.36,-6.37),Vector3(1.14,.28,-6.55),Vector3(0,.12,-6.8),Vector3(.03,.12,-6.8),62)
 	# Real seven room switches, each with a close view. Lower light gets a
 	# complete on/off cycle in its own shot.
@@ -62,12 +62,12 @@ func build_shots() -> void:
 		shot("switch_"+name,"ILUMINACIÓN · Interruptor de "+name.capitalize(),1.5,pos+normal*.78+right*.09+Vector3.UP*.12,pos+normal*.64-right*.07+Vector3.UP*.05,pos+normal*.07,pos+normal*.07,52,"outside" if name=="porche" else "ground")
 	# Actual compact cellar staircase. The camera follows the real slope, with
 	# eye height under the aperture; no floor clipping or walls hidden.
-	shot("stair_top","SÓTANO · Escalera y barandilla",2.7,Vector3(4.1,1.55,-2.08),Vector3(4.55,1.45,-2.08),Vector3(7.5,-.8,-2.08),Vector3(8.2,-1.6,-2.08),76)
-	shot("stair_descent","SÓTANO · Bajada de la escalera",4.0,Vector3(RKBasement.STAIR_X0-.20,1.40,RKBasement.STAIR_Z),Vector3(RKBasement.STAIR_X1+.30,RKBasement.FLOOR_Y+1.4,RKBasement.STAIR_Z),Vector3(9.1,-1.6,-2.08),Vector3(9.6,-2.15,-3.2),73,"stair")
-	shot("cellar_wide","SÓTANO · Vista general del espacio",3.0,Vector3(8.7,-1.77,-3.38),Vector3(8.05,-1.77,-3.9),Vector3(2.1,-2.25,-5.75),Vector3(1.9,-2.05,-3.75),80,"lower")
+	shot("stair_top","SÓTANO · Escalera y barandilla",2.7,Vector3(4.1,1.55,RKBasement.STAIR_Z),Vector3(4.55,1.45,RKBasement.STAIR_Z),Vector3(7.5,-.8,RKBasement.STAIR_Z),Vector3(8.2,-1.6,RKBasement.STAIR_Z),76)
+	shot("stair_descent","SÓTANO · Bajada de la escalera",4.0,Vector3(RKBasement.STAIR_X0-.20,1.40,RKBasement.STAIR_Z),Vector3(RKBasement.STAIR_X1+.30,RKBasement.FLOOR_Y+1.4,RKBasement.STAIR_Z),Vector3(9.1,-1.6,RKBasement.STAIR_Z),Vector3(9.6,-2.15,-5.5),73,"stair")
+	shot("cellar_wide","SÓTANO · Vista general del espacio",3.0,Vector3(9.25,-1.77,-3.38),Vector3(8.75,-1.77,-3.95),Vector3(2.1,-2.25,-5.75),Vector3(1.9,-2.05,-3.75),80,"lower")
 	shot("cellar_north","SÓTANO · Estantes, cajas y recipientes",2.8,Vector3(5.5,-1.72,-6.7),Vector3(4.4,-1.77,-6.65),Vector3(1.25,-2.15,-7.15),Vector3(3.5,-2.56,-7.7),68,"lower")
-	shot("cellar_boiler","SÓTANO · Caldera, tuberías y dial",2.7,Vector3(7.25,-1.78,-5.55),Vector3(7.38,-1.87,-5.92),Vector3(8.85,-2.1,-5.90),Vector3(8.85,-1.86,-5.9),65,"lower")
-	shot("cellar_barrels","SÓTANO · Barriles y cajas apiladas",2.5,Vector3(6.85,-1.78,-6.12),Vector3(6.15,-1.86,-6.42),Vector3(7.1,-2.65,-7.4),Vector3(5.0,-2.35,-7.7),72,"lower")
+	shot("cellar_boiler","SÓTANO · Caldera, tuberías y dial",2.7,Vector3(7.2,-1.78,-3.8),Vector3(7.32,-1.87,-3.50),Vector3(8.20,-2.1,-2.90),Vector3(8.20,-1.86,-2.90),65,"lower")
+	shot("cellar_barrels","SÓTANO · Barriles y cajas apiladas",2.5,Vector3(5.8,-1.78,-2.35),Vector3(5.9,-1.86,-2.05),Vector3(7.1,-2.65,-1.4),Vector3(7.55,-2.1,-1.45),72,"lower")
 	shot("cellar_middle","SÓTANO · Estantes, banco y pasillo",2.8,Vector3(5.1,-1.75,-1.15),Vector3(5.15,-1.78,.95),Vector3(1.25,-2.13,-.35),Vector3(3.52,-2.55,.1),77,"lower")
 	shot("cellar_south","SÓTANO · Banco de trabajo y almacenaje",3.0,Vector3(4.65,-1.64,1.75),Vector3(5.2,-1.77,2.55),Vector3(4.25,-2.27,3.85),Vector3(2.0,-2.5,4.35),76,"lower")
 	shot("cellar_tools","SÓTANO · Herramientas, manguera y cajas",2.8,Vector3(2.95,-1.77,3.24),Vector3(3.05,-1.87,3.55),Vector3(4.2,-2.18,4.95),Vector3(4.65,-2.1,5.20),66,"lower")
@@ -75,7 +75,7 @@ func build_shots() -> void:
 	var sw: Dictionary=stage.switches.sotano
 	var pos: Vector3=sw.pos;var norm: Vector3=sw.normal
 	shot("switch_sotano","SÓTANO · Interruptor independiente",3.0,pos+norm*.86+Vector3.UP*.10,pos+norm*.72+Vector3.UP*.06,pos+norm*.07,pos+norm*.07,52,"lower")
-	shot("cellar_exit","SÓTANO · Regreso por la escalera",2.4,Vector3(9.38,-1.8,-2.08),Vector3(9.21,-1.82,-2.08),Vector3(5.1,.25,-2.08),Vector3(5.15,.6,-2.08),76,"lower")
+	shot("cellar_exit","SÓTANO · Regreso por la escalera",2.4,Vector3(9.38,-1.8,RKBasement.STAIR_Z),Vector3(9.21,-1.82,RKBasement.STAIR_Z),Vector3(5.1,.25,RKBasement.STAIR_Z),Vector3(5.15,.6,RKBasement.STAIR_Z),76,"lower")
 
 func _ready() -> void:
 	process_mode=Node.PROCESS_MODE_ALWAYS

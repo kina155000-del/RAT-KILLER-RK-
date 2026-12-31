@@ -78,11 +78,11 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_house_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_remaster.tscn 2>&1 | tee logs/house.log
           grep -Fx 'RK HOUSE REMASTER: 124/124' logs/house.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_lights_qa" timeout -k 10s 180s godot --headless --path . res://tests/lights_audit.tscn 2>&1 | tee logs/lights.log
-          grep -Fx 'RK LIGHTS 71/71' logs/lights.log
+          grep -Fx 'RK LIGHTS 73/73' logs/lights.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_art_qa" timeout -k 10s 180s godot --headless --path . res://tests/house_art.tscn 2>&1 | tee logs/house-art.log
           grep -Fx 'RK HOUSE ART 36/36' logs/house-art.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_basement_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/basement.tscn 2>&1 | tee logs/basement.log
-          grep -Fx 'RK BASEMENT 41/41' logs/basement.log
+          grep -Fx 'RK BASEMENT 43/43' logs/basement.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_jump_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_jump.tscn 2>&1 | tee logs/rat-jump.log
           grep -Fx 'RK RAT JUMP 16/16' logs/rat-jump.log
           for difficulty in 0 1; do

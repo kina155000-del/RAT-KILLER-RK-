@@ -472,38 +472,21 @@ for x in [3.17,3.40,3.63]:tube('Wall hook',[(x,1.86,-5.29),(x,1.73,-5.25),(x,1.7
 soft('Hanging hand towel',(3.17,1.53,-5.13),(.23,.45,.09),blue,False,.35,16,8)
 endroom('laundry')
 
-# ------------------- Bodega -------------------
-# True low alcove clear to 1.18m, original collider and shelf extent unchanged.
-for x in [8.4,10.0]:
- for z in [-7.78,-6.52]:
-  box('Rounded structural shelf upright',(x,1.06,z),(.12,2.12,.12),iron,.017)
-  box('Rubber shelf foot',(x,.04,z),(.16,.08,.16),black,.02)
-for y in [1.24,1.92]:
- box('Lipped heavy shelf',(9.2,y,-7.15),(1.72,.12,1.48),steel,.025)
- for z in [-7.84,-6.46]:box('Edge safety trim',(9.2,y+.045,z),(1.74,.055,.047),iron,.009)
- for i in range(3):
-  x=8.65+i*.53
-  box('Storage box',(x,y+.21,-7.47),(.44,.30,.49),card,.034)
-  box('Pale packing tape',(x,y+.369,-7.47),(.12,.021,.49),lightoak,.005,False)
-  box('Paper label',(x,y+.20,-7.216),(.22,.12,.014),paper,.005,False)
-# Sturdy smooth wooden crates in exact footprint with tape/handles.
-for p,d in [((2.0,.42,-7.68),(1.55,.84,.83)),((3.75,.31,-7.9),(1.0,.62,.72))]:
- box('Rounded shipping crate',p,d,card,.04)
- x,y,z=p
- for sx in [-1,1]:
-  box('Crate vertical corner batten',(x+sx*(d[0]*.5-.05),y,z+d[2]*.5-.025),(.10,d[1],.075),oak,.014)
- box('Crate top tape',(x,y+d[1]*.5+.01,z),(.14,.025,d[2]+.02),lightoak,.006,False)
- box('Crate label',(x-.17,y+.05,z+d[2]*.5+.015),(.28,.16,.016),paper,.006,False)
- box('Rounded tote',(x,y+d[1]*.5+.13,z),(.64,.24,.45),blue,.05)
- box('Tote snap lid',(x,y+d[1]*.5+.26,z),(.68,.055,.49),iron,.026)
-cabinet_panel((.86,.78,-7.95),(.72,1.56,.78),'z',1,sage,1)
-# Cleaning rack, simple ordinary brooms/brushes with bristle contours.
-box('Cleaning rack',(7.20,1.78,-5.39),(1.07,.12,.10),oak,.02)
-for x in [6.88,7.21,7.54]:
- rod('Broom wood shaft',(x,.47,-5.29),(x+.07,1.90,-5.34),.027,oak)
- box('Broom wooden head',(x,.46,-5.29),(.27,.09,.18),walnut,.024)
- for i in range(5):box('Bristle group',(x-.11+i*.055,.31,-5.29),(.045,.22,.14),gold,.021,False)
- for i in range(2):tube('Hook',[(x+i*.03,1.79,-5.34),(x+i*.03,1.74,-5.22),(x+i*.03,1.82,-5.20)],.018,chrome)
+# ------------------- Bodega: acceso al sótano -------------------
+# Shallow bench, no boxes/cupboards in the former storage room.
+box('Rounded entry bench',(2.4,.695,-7.85),(1.72,.13,.84),oak,.045)
+for x in [1.65,3.15]:
+ for z in [-8.18,-7.52]:
+  box('Bench steel leg',(x,.315,z),(.10,.63,.10),iron,.015)
+  box('Bench foot',(x,.035,z),(.14,.07,.14),black,.012)
+box('Bench edge trim',(2.4,.705,-7.40),(1.72,.075,.045),walnut,.015)
+# Slim wall-mounted hook rail and small architectural picture; no storage.
+box('Entry wall rail',(1.36,1.85,-8.54),(1.56,.12,.10),lightoak,.022)
+for x in [.83,1.36,1.89]:
+ tube('Wall hook',[(x,1.85,-8.47),(x,1.72,-8.42),(x,1.72,-8.34),(x,1.81,-8.33)],.023,chrome)
+box('Recessed picture frame',(3.7,1.95,-8.53),(.58,.49,.09),darkwood,.018)
+box('Picture mat',(3.7,1.95,-8.465),(.47,.38,.02),cream,.009,False)
+box('Picture center',(3.7,1.95,-8.445),(.34,.25,.014),sage,.009,False)
 endroom('storage')
 
 # ------------------- Garden -------------------

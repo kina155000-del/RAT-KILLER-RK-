@@ -69,7 +69,7 @@ func run()->void:
 			visual_aperture_clear=visual_aperture_clear and not footprint.intersects(RKBasement.APERTURE)
 			grass_instances+=1
 	check(visual_aperture_clear and grass_instances==4,"decorative street grass has a real render opening for stairs")
-	check(RKBasement.STAIR_X1-RKBasement.STAIR_X0<4.1 and rad_to_deg(atan(RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)))>38.0 and RKBasement.APERTURE.position.x>4.9,"compact corner stairs with steep walkable angle")
+	check(RKBasement.STAIR_X1-RKBasement.STAIR_X0<4.1 and rad_to_deg(atan(RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)))>38.0 and RKBasement.APERTURE.position.x>4.9 and RKBasement.APERTURE.position.y>-8.55 and RKBasement.APERTURE.end.y<-5.8,"compact corner stairs with steep walkable angle")
 	check(b.perches.size()>=19 and b.hideouts.size()>=5,"substantial clutter and genuine open hiding spaces")
 	var low:=0
 	var upper:=0
@@ -102,18 +102,28 @@ func run()->void:
 	# Contract mode avoids random timed replacements during the fixture's
 	# exact one-rodent accounting; actual population was asserted above.
 	game.mode=1
-	# Move from start at utility entrance using real walking, never change y.
+	# Verify old stair footprint is now solid, unobstructed laundry flooring.
+	p.global_position=Vector3(6.2,.1,-2.08)
+	await ticks(6)
+	await walk(-PI/2,30)
+	check(p.is_on_floor() and p.global_position.x>7.6 and absf(p.global_position.y)<.12,"laundry former stair opening is fully walkable")
+	# Enter the rear storage through its ordinary doorway by actual movement.
+	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,-4.70)
+	await ticks(6)
+	await walk(0,34)
+	print("STORAGE_ENTRY ",p.global_position)
+	check(p.global_position.z<-6.60 and absf(p.global_position.y)<.12,"walks through storage doorway to basement entrance")
 	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,RKBasement.STAIR_Z)
 	p.pitch=0.0;p.pivot.rotation.x=0.0
 	await ticks(5)
-	check(p.is_on_floor() and p.global_position.y>-.15,"upper utility floor supports player")
+	check(p.is_on_floor() and p.global_position.y>-.15,"upper rear storage floor supports player")
 	await walk(-PI/2,45)
 	print("MID_STAIR ",p.global_position)
 	check(p.global_position.y<-.8 and p.global_position.y>-2.6,"physically descends smooth stair mid-point")
 	await walk(-PI/2,52)
 	print("BOTTOM_STAIR ",p.global_position)
 	check(p.global_position.y<-3.0 and p.global_position.y>-3.4,"actual lower landing supports player")
-	await walk(PI,35)
+	await walk(PI,116)
 	print("CELLAR ",p.global_position)
 	check(p.global_position.y<-3.0 and p.global_position.z>-.15,"walks off landing into lower room")
 	check(game.stage.basement_blend>.80 and game.stage.lighting.light_energy<.05,"lower ambient darkens")
@@ -182,7 +192,7 @@ func run()->void:
 	check(fleeing.hiding and is_equal_approx(fleeing.position.y,RKBasement.FLOOR_Y),"actual lower rodent enters shelf and hides without floor change")
 	fleeing.set_physics_process(false)
 	await walk(-PI/2,13)
-	await walk(PI,28)
+	await walk(0,46)
 	# Actual return to stairs with bag: walk back toward lower landing then up.
 	p.pitch=0;p.pivot.rotation.x=0
 	print("RETURN_LAND ",p.global_position)
@@ -199,7 +209,7 @@ func run()->void:
 	check(p.global_position.y>-.20 and p.global_position.x<RKBasement.STAIR_X0+.05 and game.cleanup.carried==1,"walks upstairs carrying same bag")
 	check(game.earned==0,"no payout until actual delivery")
 	# Guard rail resists sideways approach from upper utility floor.
-	p.global_position=Vector3(7.0,.08,RKBasement.APERTURE.position.y-.52)
+	p.global_position=Vector3(7.0,.08,RKBasement.APERTURE.position.y-.46)
 	await ticks(5)
 	await walk(PI,28)
 	check(p.global_position.y>-.18 and p.global_position.z<RKBasement.APERTURE.position.y,"upper corner railing physically blocks lateral fall")

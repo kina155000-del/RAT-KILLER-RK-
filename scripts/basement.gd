@@ -6,8 +6,8 @@ const DEPTH:float=3.25
 const FLOOR_Y:float=-DEPTH
 const STAIR_X0:float=5.05
 const STAIR_X1:float=9.0
-const STAIR_Z:float=-2.08
-const APERTURE:=Rect2(Vector2(5.0,-2.85),Vector2(4.58,1.54))
+const STAIR_Z:float=-6.95
+const APERTURE:=Rect2(Vector2(5.0,-7.72),Vector2(4.58,1.54))
 const ROOM:=Rect2(Vector2(0.10,-8.55),Vector2(10.05,13.95))
 var obstacles:Array[Rect2]=[]
 var perches:Array[Dictionary]=[]
@@ -121,11 +121,11 @@ func build(quality:int)->void:
 	shelf(Vector3(1.25,FLOOR_Y,-7.15),2.60)
 	shelf(Vector3(1.25,FLOOR_Y,1.1),2.60)
 	shelf(Vector3(8.95,FLOOR_Y,3.75),2.60)
-	for p in [Vector3(3.5,FLOOR_Y,-7.70),Vector3(5.0,FLOOR_Y,-7.70),Vector3(8.2,FLOOR_Y,-7.65),Vector3(2.0,FLOOR_Y,4.35),Vector3(6.8,FLOOR_Y,4.45)]:
+	for p in [Vector3(3.5,FLOOR_Y,-7.70),Vector3(5.0,FLOOR_Y,-7.70),Vector3(7.30,FLOOR_Y,-2.60),Vector3(2.0,FLOOR_Y,4.35),Vector3(6.8,FLOOR_Y,4.45)]:
 		crate(p,Vector3(.78,.66,.75))
 		crate(p+Vector3(.10,.66,-.02),Vector3(.62,.46,.64),false)
 	# Boiler with curved tank, pipe connections, valve and dial inset.
-	var b:=Vector3(8.85,FLOOR_Y,-5.90)
+	var b:=Vector3(8.20,FLOOR_Y,-2.90)
 	art.piece(b+Vector3(0,.90,0),Vector3(.95,1.72,.95),Color(.46,.53,.53),"cylinder")
 	art.piece(b+Vector3(0,1.76,0),Vector3(.95,.20,.95),Color(.34,.41,.41),"sphere")
 	art.piece(b+Vector3(0,.12,0),Vector3(1.02,.22,1.02),DARK,"cylinder")
@@ -151,13 +151,13 @@ func build(quality:int)->void:
 	# and two walking aisles remain free. Every substantial object has matching
 	# collision/rodent navigation; small tools are attached to occupied surfaces.
 	shelf(Vector3(1.10,FLOOR_Y,-3.65),1.92)
-	shelf(Vector3(9.45,FLOOR_Y,-7.70),1.2)
+	shelf(Vector3(6.55,FLOOR_Y,-4.0),1.2)
 	crate(Vector3(3.15,FLOOR_Y,-5.6),Vector3(.98,.57,.85))
 	crate(Vector3(3.40,FLOOR_Y,-4.74),Vector3(.80,.44,.70))
 	crate(Vector3(5.50,FLOOR_Y,-5.60),Vector3(1.05,.78,.85))
 	crate(Vector3(5.62,FLOOR_Y,-5.57)+Vector3(0,.78,0),Vector3(.72,.52,.72),false)
-	barrel(Vector3(6.88,FLOOR_Y,-7.55),.65,.95,Color(.28,.42,.40))
-	barrel(Vector3(7.55,FLOOR_Y,-7.0),.54,.69,Color(.42,.33,.24))
+	barrel(Vector3(6.85,FLOOR_Y,-1.35),.65,.95,Color(.28,.42,.40))
+	barrel(Vector3(7.55,FLOOR_Y,-1.45),.54,.69,Color(.42,.33,.24))
 	barrel(Vector3(1.30,FLOOR_Y,3.0),.72,.78,Color(.33,.45,.48))
 	barrel(Vector3(1.43,FLOOR_Y,3.78),.55,.58,Color(.45,.38,.25))
 	crate(Vector3(6.32,FLOOR_Y,2.43),Vector3(.92,.53,.77))

@@ -51,7 +51,7 @@ func run() -> void:
 	ck(RKHouse.HALF_WIDTH*2>20.0 and RKHouse.FRONT_Z-RKHouse.REAR_Z>14.5 and stage.doors.size()==7,"larger real footprint and fifth-room door")
 	ck(stage.room_lights.size()==7 and stage.room_lights.has("bodega") and stage.room_lights.has("sotano"),"fifth room and cellar have independent lights")
 	ck(not stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.8)) and stage.clear_at(Vector3(1.95,0,4.8)),"vestibule has two side routes and solid central wall")
-	ck(stage.clear_at(Vector3(6.2,0,-7.5)) and stage.clear_at(Vector3(-9.7,0,-8.0)),"new rear area is actual supported and clear floor")
+	ck(stage.clear_at(Vector3(3.1,0,-6.6)) and stage.clear_at(Vector3(-9.7,0,-8.0)),"new rear area is actual supported and clear floor")
 	ck(stage.rat_passages.size()==4 and stage.rat_hideouts.size()==8,"four smaller real passages and eight refuge anchors")
 	ck(stage.windows.size()==8,"eight realized front, side and rear windows")
 	for item in stage.windows:
@@ -221,8 +221,8 @@ func run() -> void:
 		await ticks(2)
 	ck(stage.rat_clear_at(Vector3(-7.5,0,5.52),.72),"behind wider sofa remains genuine rodent hideout")
 	ck(stage.rat_clear_at(Vector3(-9.60,0,-3.0),.72),"writing desk underside is traversable")
-	var shelf:=Vector3(9.2,0,-7.15)
-	ck(ray(Vector3(7.8,0.75,-7.15),shelf+Vector3(0,0.75,0)).is_empty() and not ray(Vector3(7.8,1.24,-7.15),shelf+Vector3(0,1.24,0)).is_empty(),"storage shelf has real low crawl clearance")
+	var shelf:=Vector3(2.4,0,-7.85)
+	ck(ray(Vector3(3.6,0.40,-7.85),shelf+Vector3(0,0.40,0)).is_empty() and not ray(Vector3(3.6,.70,-7.85),shelf+Vector3(0,.70,0)).is_empty(),"entry bench has real low crawl clearance")
 	var safe:=true
 	for i in 120:
 		var spot:=stage.spawn_point(Vector3(0,0,16.05),0.35,false)

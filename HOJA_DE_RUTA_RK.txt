@@ -1369,3 +1369,6 @@ REGISTRO - IA vertical de roedores (31/12/2026)
   mueble dejan restos sobre su soporte; se recoge en alcance y línea de visión.
   Validación con 20 y 40 NPC durante 60 s simulados, sin atravesar paredes,
   saltos de posición o quedar atrapados en las superficies elevadas.
+
+- Acceso al sótano trasladado íntegramente a bodega trasera: lavandería recupera suelo continuo, bodega convertida en vestíbulo despejado con banco bajo, GLB y colisiones coincidentes, escalera compacta y circuito existentes se conservan; comprobación física desde puerta, bajada, recogida y regreso.
+- Iluminación localizada más cálida, contraste interior y luces de escalera conectadas a los interruptores existentes; sombras locales solo en calidad alta.

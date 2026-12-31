@@ -76,6 +76,13 @@ func run()->void:
 	var stage:RKHouse=game.stage
 	for rat in get_tree().get_nodes_in_group("rats"):rat.set_physics_process(false)
 	check(stage.switches.size()==7 and stage.room_lights.size()==7,"seven distinct physical circuits")
+	var entry_sconce:SpotLight3D=stage.get_node_or_null("Luz_escalera_bodega") as SpotLight3D
+	var lower_sconce:SpotLight3D=stage.get_node_or_null("Luz_escalera_sotano") as SpotLight3D
+	check(is_instance_valid(entry_sconce) and is_instance_valid(lower_sconce) and stage.room_lights.bodega.lights.has(entry_sconce) and stage.room_lights.sotano.lights.has(lower_sconce) and entry_sconce.light_cull_mask==1 and lower_sconce.light_cull_mask==2,"stair sconces are physically present and wired separately to entry and cellar circuits")
+	var reasonable:=true
+	for circuit in stage.room_lights.values():
+		for lamp in circuit.lights:reasonable=reasonable and not lamp.shadow_enabled and lamp.light_energy>0.0
+	check(reasonable and stage.room_lights.sala.lights[0].light_color!=stage.room_lights.cocina.lights[0].light_color,"medium retains cheap lighting with distinct room temperatures")
 	for id in ["sala","cocina","dormitorio","servicio","bodega","porche","sotano"]:
 		var sw:Dictionary=stage.switches[id]
 		check(is_instance_valid(sw.plate) and is_instance_valid(sw.rocker) and is_instance_valid(sw.dot) and sw.unit.name=="Interruptor_"+id,"recognizable actual faceplate, moving rocker, visible pilot "+id)
