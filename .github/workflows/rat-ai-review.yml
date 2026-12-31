@@ -1,0 +1,86 @@
+name: Rat IA Review RK
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview-rk-ai-upgrade]
+    paths:
+      - '.github/workflows/rat-ai-review.yml'
+      - 'scripts/rat.gd'
+      - 'scripts/rat_explore.gd'
+      - 'tests/rat_explore.gd'
+permissions:
+  contents: read
+concurrency:
+  group: rk-rat-ai-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.4.1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+      RK_REVIEW_FPS: "30"
+      RK_REVIEW_MODE: "roaming"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar renderizado
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee captures/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' captures/import.log; then exit 1; fi
+      - name: Verificar geometría y recorrido funcional
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in house_realism house_remaster house_art house_pictures lights_audit rat_jump basement rat_escape curtains rat_explore rat_escape_density; do
+            label="$test"
+            if [ "$test" = house_remaster ]; then label=house; fi
+            if [ "$test" = house_art ]; then label=art; fi
+            qa="$(mktemp -d)/rk_${label}_qa"
+            mkdir -p "$qa"
+            XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
+          done
+          grep -Fx 'RK RAT EXPLORE 10/10' captures/qa-rat_explore.log
+          grep -Fx 'RK RAT DENSITY 5/5' captures/qa-rat_escape_density.log
+          for difficulty in 0 1; do
+            qa="$(mktemp -d)/rk_rat_stress_$difficulty"
+            mkdir -p "$qa"
+            RK_RAT_STRESS_DIFFICULTY="$difficulty" XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . res://tests/rat_jump_stress.tscn 2>&1 | tee "captures/qa-stress-$difficulty.log"
+            grep -Fx 'RK RAT STRESS 8/8' "captures/qa-stress-$difficulty.log"
+          done
+      - name: Grabar recorrido completo del mapa
+        shell: bash
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 2200 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/tour.avi" res://tests/house_tour.tscn 2>&1 | tee captures/tour.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/tour.log; then exit 1; fi
+          grep -E 'HOUSE_TOUR_CLIP_END .*result=PASS' captures/tour.log
+          start=$(sed -nE 's/.*HOUSE_TOUR_CLIP_START.*rendered_frame=([0-9]+).*/\1/p' captures/tour.log | tail -1)
+          end=$(sed -nE 's/.*HOUSE_TOUR_CLIP_END.*rendered_frame=([0-9]+).*/\1/p' captures/tour.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/tour.avi -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart captures/RK_IA_Ratas_Mejorada.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_IA_Ratas_Mejorada.mp4 | tee captures/video.json
+          test -s captures/RK_IA_Ratas_Mejorada.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-rat-ai-review
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.log
+            captures/video.json
