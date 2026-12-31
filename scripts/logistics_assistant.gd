@@ -24,6 +24,8 @@ var body_art:Node3D
 var carry_art:Node3D
 var rig:Dictionary={}
 var floor_layer:=1
+var status_lights:Array[MeshInstance3D]=[]
+var beacon:Node3D
 
 func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int)->void:
 	cleanup=manager
@@ -62,37 +64,89 @@ func build_model()->void:
 		# Visible logistics armband distinguishes the unarmed worker.
 		RKVisuals.shape(body_art,"box",Vector3(0,1.23,-.23),Vector3(.18,.12,.035),Color(.18,.88,.76))
 	else:
-		var steel:=Color(.36,.43,.48)
-		var dark:=Color(.12,.18,.22)
-		var cyan:=Color(.18,.76,.88)
-		RKVisuals.shape(body_art,"box",Vector3(0,.89,0),Vector3(.45,.62,.36),steel)
-		RKVisuals.shape(body_art,"box",Vector3(0,.91,-.20),Vector3(.34,.35,.09),dark)
-		RKVisuals.shape(body_art,"box",Vector3(0,1.02,-.259),Vector3(.23,.07,.026),cyan,Vector3.ZERO,1.0)
-		RKVisuals.shape(body_art,"sphere",Vector3(0,1.36,0),Vector3(.37,.29,.31),steel)
-		RKVisuals.shape(body_art,"box",Vector3(0,1.38,-.145),Vector3(.27,.09,.045),cyan,Vector3.ZERO,1.0)
-		for i in 2:
-			var side:float=-1.0 if i==0 else 1.0
-			var tag:="L" if i==0 else "R"
-			var leg:=Node3D.new()
-			body_art.add_child(leg)
-			leg.position=Vector3(side*.13,.63,0)
-			rig["Thigh"+tag]=leg
-			RKVisuals.shape(leg,"box",Vector3(0,-.17,0),Vector3(.17,.34,.19),steel)
-			var shin:=Node3D.new()
-			leg.add_child(shin)
-			shin.position.y=-.32
-			rig["Shin"+tag]=shin
-			RKVisuals.shape(shin,"box",Vector3(0,-.12,0),Vector3(.13,.25,.16),dark)
-			RKVisuals.shape(shin,"box",Vector3(0,-.26,-.045),Vector3(.19,.12,.28),steel)
-			var arm:=Node3D.new()
-			body_art.add_child(arm)
-			arm.position=Vector3(side*.30,1.08,0)
-			rig["UpperArm"+tag]=arm
-			RKVisuals.shape(arm,"sphere",Vector3.ZERO,Vector3(.19,.19,.19),dark)
-			RKVisuals.shape(arm,"box",Vector3(0,-.19,0),Vector3(.13,.37,.145),steel)
-			RKVisuals.shape(arm,"box",Vector3(0,-.42,-.045),Vector3(.15,.16,.20),dark)
-		RKVisuals.shape(body_art,"box",Vector3(0,.86,.22),Vector3(.38,.48,.16),dark)
+		build_robot()
 	for mesh in body_art.find_children("*","MeshInstance3D",true,false):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Heavy hauler: armoured torso, wide visor, shoulder guards, cargo rack with
+# five load lamps, amber beacon and a headlamp for the cellar.
+func build_robot()->void:
+	var shell:=Color(.93,.94,.92)
+	var steel:=Color(.34,.40,.46)
+	var dark:=Color(.09,.12,.15)
+	var gold:=Color(.96,.72,.16)
+	var cyan:=Color(.14,.85,.96)
+	RKVisuals.shape(body_art,"box",Vector3(0,.66,0),Vector3(.34,.13,.27),dark)
+	RKVisuals.shape(body_art,"cylinder",Vector3(0,.76,0),Vector3(.24,.11,.24),steel)
+	RKVisuals.shape(body_art,"box",Vector3(0,.98,0),Vector3(.52,.40,.36),shell)
+	RKVisuals.shape(body_art,"box",Vector3(0,1.15,0),Vector3(.56,.09,.39),gold)
+	RKVisuals.shape(body_art,"box",Vector3(0,.96,-.19),Vector3(.34,.26,.035),dark)
+	RKVisuals.shape(body_art,"sphere",Vector3(0,.99,-.215),Vector3(.13,.13,.05),cyan,Vector3.ZERO,1.6)
+	for x:float in [-.12,.12]:
+		RKVisuals.shape(body_art,"box",Vector3(x,.83,-.19),Vector3(.10,.035,.03),gold)
+	RKVisuals.shape(body_art,"cylinder",Vector3(0,1.22,0),Vector3(.13,.09,.13),dark)
+	RKVisuals.shape(body_art,"box",Vector3(0,1.37,0),Vector3(.42,.23,.32),shell)
+	RKVisuals.shape(body_art,"box",Vector3(0,1.38,-.165),Vector3(.36,.11,.03),dark)
+	for x:float in [-.085,.085]:
+		RKVisuals.shape(body_art,"sphere",Vector3(x,1.38,-.182),Vector3(.085,.065,.035),cyan,Vector3.ZERO,2.0)
+	for x:float in [-.235,.235]:
+		RKVisuals.shape(body_art,"cylinder",Vector3(x,1.37,0),Vector3(.11,.05,.11),gold,Vector3(0,0,PI/2))
+	RKVisuals.shape(body_art,"cylinder",Vector3(.13,1.55,0),Vector3(.025,.15,.025),steel)
+	beacon=RKVisuals.shape(body_art,"sphere",Vector3(.13,1.65,0),Vector3(.08,.08,.08),Color(1.0,.58,.08),Vector3.ZERO,2.0)
+	for i in 2:
+		var side:float=-1.0 if i==0 else 1.0
+		var tag:="L" if i==0 else "R"
+		var leg:=Node3D.new()
+		body_art.add_child(leg)
+		leg.position=Vector3(side*.14,.63,0)
+		rig["Thigh"+tag]=leg
+		RKVisuals.shape(leg,"box",Vector3(0,-.16,0),Vector3(.17,.30,.19),shell)
+		var shin:=Node3D.new()
+		leg.add_child(shin)
+		shin.position.y=-.32
+		rig["Shin"+tag]=shin
+		RKVisuals.shape(shin,"sphere",Vector3.ZERO,Vector3(.14,.14,.14),gold)
+		RKVisuals.shape(shin,"box",Vector3(0,-.13,0),Vector3(.13,.22,.16),steel)
+		RKVisuals.shape(shin,"box",Vector3(0,-.27,-.04),Vector3(.21,.10,.30),dark)
+		var arm:=Node3D.new()
+		body_art.add_child(arm)
+		arm.position=Vector3(side*.34,1.10,0)
+		rig["UpperArm"+tag]=arm
+		RKVisuals.shape(arm,"box",Vector3(side*.02,.03,0),Vector3(.20,.14,.26),gold)
+		RKVisuals.shape(arm,"box",Vector3(0,-.16,0),Vector3(.11,.27,.13),steel)
+		RKVisuals.shape(arm,"sphere",Vector3(0,-.30,0),Vector3(.12,.12,.12),dark)
+		RKVisuals.shape(arm,"box",Vector3(0,-.42,-.03),Vector3(.15,.20,.17),shell)
+		for claw:float in [-.05,.05]:
+			RKVisuals.shape(arm,"box",Vector3(claw,-.56,-.05),Vector3(.04,.11,.07),dark)
+	# Back rack that holds the bags, with one lamp per bag on board.
+	RKVisuals.shape(body_art,"box",Vector3(0,.92,.21),Vector3(.42,.46,.07),dark)
+	for x:float in [-.24,.24]:
+		RKVisuals.shape(body_art,"box",Vector3(x,.93,.27),Vector3(.04,.62,.04),steel)
+	for i in 5:
+		status_lights.append(RKVisuals.shape(body_art,"box",Vector3((i-2)*.062,1.09,-.215),Vector3(.045,.03,.02),steel))
+	var lamp:=SpotLight3D.new()
+	lamp.position=Vector3(0,1.40,-.24)
+	lamp.light_color=Color(.82,.95,1.0)
+	lamp.light_energy=1.4
+	lamp.spot_range=5.0
+	lamp.spot_angle=38.0
+	lamp.shadow_enabled=false
+	lamp.light_cull_mask=3
+	body_art.add_child(lamp)
+
+# Magnetic arm: the robot takes any visible bag within its reach while passing.
+func grab_nearby()->void:
+	if not spec.has("reach") or action_delay>0.0 or cargo.size()>=int(spec.bags):return
+	for id in cleanup.bags:
+		var bag:Dictionary=cleanup.bags[id]
+		if bag.state!="floor" or float(retry.get(id,0))>clock:continue
+		if cleanup.assistant_pickup(id,self):
+			cargo.append(id)
+			refresh_cargo()
+			action_delay=float(spec.delay)
+			if destination=="bag":
+				destination="idle"
+				path.clear()
+			return
 
 func refresh_cargo()->void:
 	if is_instance_valid(carry_art):carry_art.queue_free()
@@ -103,6 +157,9 @@ func refresh_cargo()->void:
 		bag.position=Vector3((-.33 if i%2==0 else .33),.30+float(i/2)*.25,.26+float(i/2)*.10)
 		bag.scale=Vector3.ONE*.72
 	for view in carry_art.find_children("*","VisualInstance3D",true,false):view.layers=floor_layer
+	for i in status_lights.size():
+		var lit:=i<cargo.size()
+		status_lights[i].material_override=RKVisuals.material(Color(.20,1.0,.45) if lit else Color(.20,.25,.28),.5,1.5 if lit else 0.0)
 
 func plan(to:Vector3,kind:String,id:int=0)->bool:
 	var route:=navigation.route(global_position,to,kind=="truck")
@@ -187,6 +244,8 @@ func _physics_process(delta:float)->void:
 	action_delay=maxf(0.0,action_delay-delta)
 	decide_in=maxf(0.0,decide_in-delta)
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
+	grab_nearby()
+	if is_instance_valid(beacon):beacon.scale=Vector3.ONE*(1.0+.25*sin(clock*7.0))
 	if destination=="bag" and (not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor"):
 		destination="idle"
 		path.clear()

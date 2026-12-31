@@ -68,6 +68,15 @@ func run()->void:
 				DirAccess.remove_absolute(tmp)
 			if game.cleanup.assisted_bags==5:break
 		times.append(worker.clock-start)
+		if tier>1:
+			worker.set_physics_process(false)
+			var made:=await bag_at(Vector3(0,0,14.6))
+			var far_id:int=game.cleanup.bags.keys().max()
+			worker.global_position=Vector3(1.9,.05,14.6)
+			await ticks(2)
+			check(made and game.cleanup.assistant_pickup(far_id,worker)==(tier==3),"only the robot magnetic arm reaches 1.9 m, tier "+str(tier))
+			if tier==3:check(game.cleanup.assistant_return(far_id,Vector3(0,.0,14.6),worker),"robot sets the test bag back down")
+			worker.cargo.clear()
 		print("TIER ",tier," trips=",worker.completed_trips," max=",max_load," duration=",times.back())
 		var expected:int=[5,3,1][tier-1]
 		check(game.cleanup.assisted_bags==5 and worker.completed_trips==expected and max_load==int(worker.spec.bags),"real complete trips and batch limit tier "+str(tier))

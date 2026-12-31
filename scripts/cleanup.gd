@@ -264,7 +264,7 @@ func place_floor_bag(id:int,point:Vector3)->void:
 func assistant_pickup(id:int,who:Node3D)->bool:
 	if who!=assistant or not bags.has(id) or bags[id].state!="floor" or vehicle.state!="parked":return false
 	var bag:Dictionary=bags[id]
-	if who.global_position.distance_to(bag.position)>1.28 or absf(who.global_position.y-bag.position.y)>1.0:return false
+	if who.global_position.distance_to(bag.position)>float(who.spec.get("reach",1.28)) or absf(who.global_position.y-bag.position.y)>1.0:return false
 	var query:=PhysicsRayQueryParameters3D.create(who.global_position+Vector3.UP*.50,bag.position+Vector3.UP*.23,1)
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():return false
 	if is_instance_valid(bag.object):bag.object.queue_free()

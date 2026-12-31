@@ -73,7 +73,7 @@ const ASSISTANTS=[
 	{"name":"Sin asistente","speed":0.0,"bags":0,"delay":0.0},
 	{"name":"Ayudante humano","speed":2.65,"bags":1,"delay":0.68},
 	{"name":"Operario experto","speed":3.85,"bags":2,"delay":0.38},
-	{"name":"Robot logístico RK","speed":5.75,"bags":5,"delay":0.17}
+	{"name":"Robot logístico RK","speed":7.2,"bags":5,"delay":0.06,"reach":2.2}
 ]
 
 # Career ranks by total kills. Each one pays once, when the match that reaches it settles.
@@ -117,7 +117,8 @@ static func equipment_description(id: String, level: int) -> String:
 		"carry":return "%d bolsas simultáneas" % int(value)
 		"assistant":
 			var worker:Dictionary=ASSISTANTS[int(value)]
-			return worker.name if value==0 else "%s · %d bolsa(s)/viaje · %.2f m/s" % [worker.name,worker.bags,worker.speed]
+			if value==0:return worker.name
+			return "%s · %d bolsa(s)/viaje · %.2f m/s%s" % [worker.name,worker.bags,worker.speed," · brazo magnético y faro" if worker.has("reach") else ""]
 		"handling":return "-%s%% velocidad por bolsa adicional" % money(value*100)
 		"reach":return "%.2f m de alcance apuntado" % value
 		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)
