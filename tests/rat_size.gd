@@ -61,11 +61,15 @@ func run()->void:
 	game.active_rats=0
 	await ticks()
 	var i:=0
+	var adult_mesh:Mesh
+	var adult_coats:Array[Color]=[]
+	var shared_adult_rig:=true
 	for id in BASE:
 		var prev:Array=BASE[id]
 		var stats:Dictionary=RKRules.SPECIES[id]
 		var size:float=stats.size
-		check(is_equal_approx(size,float(prev[0])*.70),"30% below original; ~15% smaller again "+id)
+		var expected:float=.37*.70 if id=="mouse" else .72*.70
+		check(is_equal_approx(size,expected),"same adult body size; mouse smaller "+id)
 		check(stats.hp==prev[1] and is_equal_approx(float(stats.speed),float(prev[2])) and is_equal_approx(float(stats.reward),float(prev[3])) and stats.damage==prev[4] and RKCleanup.VOLUME[id]==prev[5],"original stats and cargo volume "+id)
 		var r:=spawn(id,Vector3(-2.4+float(i)*.8,0,8.4))
 		i+=1
@@ -74,12 +78,24 @@ func run()->void:
 			for child in r.get_children():
 				if child is CollisionShape3D:box=child;break
 		check(r.model.scale.is_equal_approx(Vector3.ONE*size) and box!=null and (box.shape as BoxShape3D).size.is_equal_approx(Vector3(.55,.43,.82)*size) and is_equal_approx(box.position.y,.24*size),"visual and physical dimensions agree "+id)
+		var figure:Node3D=r.model.get_child(0)
+		var body:=figure.find_child("RatBody",true,false) as MeshInstance3D
+		if id=="mouse":
+			shared_adult_rig=shared_adult_rig and figure.get_meta("rk_rat_rig","")=="mouse"
+		else:
+			shared_adult_rig=shared_adult_rig and figure.get_meta("rk_rat_rig","")=="common" and body!=null
+			if body!=null:
+				if adult_mesh==null:adult_mesh=body.mesh
+				shared_adult_rig=shared_adult_rig and body.mesh==adult_mesh
+				var mat:=body.get_surface_override_material(0) as StandardMaterial3D
+				if mat!=null and not adult_coats.has(mat.albedo_color):adult_coats.append(mat.albedo_color)
 		r.remove_from_group("rats")
 		r.queue_free()
+	check(shared_adult_rig and adult_coats.size()==6,"shared adult articulated mesh with six distinct surface palettes")
 	game.active_rats=0
 	await ticks()
 	var stage:RKHouse=game.stage
-	var old:float=float(BASE.common[0])*.82
+	var old:float=float(BASE.tank[0])*.70
 	var current:float=RKRules.SPECIES.common.size
 	var expanded:=0
 	var monotonic:=true

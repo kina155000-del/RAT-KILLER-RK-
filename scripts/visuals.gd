@@ -178,13 +178,35 @@ static func trap_model(id: String) -> Node3D:
 static func rat_model(species: String, low_detail: bool) -> Node3D:
 	var id := species if RKRules.SPECIES.has(species) else "common"
 	var suffix := "_lite" if low_detail else ""
-	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [id, suffix])
+	# Adult variants share the same authored articulated exterior and rig.
+	# Preserve the smaller mouse asset and distinguish adults using surface
+	# palettes, not oversized geometry or altered hitboxes.
+	var rig_id:="mouse" if id=="mouse" else "common"
+	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [rig_id, suffix])
 	if scene == null:
 		return Node3D.new()
 	var figure:=scene.instantiate() as Node3D
+	figure.set_meta("rk_rat_rig",rig_id)
+	figure.set_meta("rk_rat_variant",id)
 	apply_rat_surfaces(figure,id,low_detail)
 	return figure
 
+# Direct colour accents and the original fur texture keep one coherent
+# species family with subtle, recognisable variant palettes.
+const VARIANT_COATS={
+	"fast":Color(.30,.36,.45),
+	"mutant":Color(.49,.30,.43),
+	"radio":Color(.44,.62,.27),
+	"tank":Color(.42,.48,.53),
+	"gold":Color(.79,.57,.25)
+}
+const VARIANT_FACE={
+	"fast":Color(.15,.19,.27),
+	"mutant":Color(.43,.18,.23),
+	"radio":Color(.42,.67,.20),
+	"tank":Color(.15,.24,.31),
+	"gold":Color(.65,.46,.14)
+}
 static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=false)->void:
 	for mesh in figure.find_children("*","MeshInstance3D",true,false):
 		var part:String=String(mesh.name)
@@ -192,11 +214,25 @@ static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=fals
 		for i in mesh.mesh.get_surface_count():
 			var original:Material=mesh.mesh.surface_get_material(i)
 			if not original is StandardMaterial3D:continue
-			# Radioactive/rare eyes and glowing mutation accents retain their
-			# contrast and emission. Texture only the original organic surface.
 			if original.emission_enabled or not String(original.resource_name).begins_with("RK_Rat_"):continue
 			var name_id:=String(original.resource_name)
-			if name_id.contains("EyeNose") or name_id.contains("Keratin"):continue
+			if name_id.contains("EyeNose"):
+				if VARIANT_FACE.has(species):
+					var face_key:=str(original.get_instance_id())+":face:"+species
+					if not rat_surfaces.has(face_key):
+						var accent:=original.duplicate() as StandardMaterial3D
+						accent.vertex_color_use_as_albedo=false
+						accent.albedo_color=VARIANT_FACE[species]
+						accent.roughness=.42
+						# Small arcade tint only: no alteration to face geometry.
+						if species=="radio" or species=="gold":
+							accent.emission_enabled=true
+							accent.emission=VARIANT_FACE[species]
+							accent.emission_energy_multiplier=.16
+						rat_surfaces[face_key]=accent
+					mesh.set_surface_override_material(i,rat_surfaces[face_key])
+				continue
+			if name_id.contains("Keratin"):continue
 			var skin:=tail or name_id.contains("BareSkin")
 			var key:=str(original.get_instance_id())+":"+str(skin)+":"+species+":"+str(low_detail)
 			if not rat_surfaces.has(key):
@@ -206,6 +242,10 @@ static func apply_rat_surfaces(figure:Node3D,species:String,low_detail:bool=fals
 					rat_texture_cache[texture_id]=load("res://assets/characters/rat_"+texture_id+"_grimy.png")
 				tinted.albedo_texture=rat_texture_cache[texture_id]
 				tinted.vertex_color_use_as_albedo=true
+				if VARIANT_COATS.has(species):
+					var coat:Color=VARIANT_COATS[species]
+					tinted.vertex_color_use_as_albedo=false
+					tinted.albedo_color=Color(.55,.37,.32).lerp(coat,.22) if skin else coat
 				tinted.uv1_triplanar=true
 				tinted.uv1_world_triplanar=false
 				tinted.uv1_scale=Vector3(2.9,2.3,4.2) if tail else Vector3(2.2,2.2,2.8)

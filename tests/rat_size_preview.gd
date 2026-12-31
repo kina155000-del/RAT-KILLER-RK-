@@ -94,36 +94,21 @@ func run()->void:
 	p.global_position=Vector3(0,.06,10.4)
 	p.rotation.y=0
 	key(KEY_C,true);await ticks(2);key(KEY_C,false);await ticks(16)
-	var before:=reference("common",Vector3(-.62,0,8.65))
-	var now:=spawn("common",Vector3(.62,0,8.65))
-	var old_mouse:=reference("mouse",Vector3(-.62,0,9.42))
-	var mouse:=spawn("mouse",Vector3(.62,0,9.42))
-	# No floating labels obscure the actual silhouettes.
-	for n in [before,now,old_mouse,mouse]:
-		n.rotation.y=-PI*.5
-	caption.text="ANTES izq. | AHORA der. −15% · Común arriba, ratón abajo"
-	Mission.aim(game,Vector3(0,.09,8.98))
-	await ticks(3)
-	check(is_equal_approx(now.model.scale.x/before.scale.x,.70/.82) and is_equal_approx(mouse.model.scale.x/old_mouse.scale.x,.70/.82),"actual paired scale ratio")
-	marker("START","scale_small")
-	await ticks(92)
-	marker("END","scale_small")
-	await clear_rats()
-
-	# Each large class gets its own matching camera shot so one body cannot
-	# obscure another. Only comparison fixtures/camera, never gameplay size.
-	for kind in ["mutant","tank"]:
-		p.global_position=Vector3(0,.06,10.8)
-		var previous:=reference(kind,Vector3(-.92,0,8.65))
-		var current:=spawn(kind,Vector3(.92,0,8.65))
-		for n in [previous,current]:n.rotation.y=-PI*.5
-		caption.text="ANTES izq. | AHORA der. −15% · "+String(RKRules.SPECIES[kind].name)
-		Mission.aim(game,Vector3(0,.17,8.65))
+	# Every variant is an actual mission actor at the same camera distance,
+	# scale and angle. A common rat remains the reference in every shot.
+	for kind in ["mouse","fast","mutant","radio","tank","gold"]:
+		p.global_position=Vector3(0,.06,10.4)
+		var common:=spawn("common",Vector3(-.66,0,8.65))
+		var variant:=spawn(kind,Vector3(.66,0,8.65))
+		for n in [common,variant]:n.rotation.y=-PI*.5
+		caption.text="Común (izq.) | "+String(RKRules.SPECIES[kind].name)+" (der.) · "+("ratón menor" if kind=="mouse" else "mismo tamaño")
+		Mission.aim(game,Vector3(0,.12,8.65))
 		await ticks(4)
-		check(is_equal_approx(current.model.scale.x/previous.scale.x,.70/.82),"large species previous/current comparison "+kind)
-		marker("START","scale_"+kind)
-		await ticks(73)
-		marker("END","scale_"+kind)
+		var ratio:float=variant.model.scale.x/common.model.scale.x
+		check(is_equal_approx(ratio,.37/.72 if kind=="mouse" else 1.0),"same zoom and actual body scale "+kind)
+		marker("START","compare_"+kind)
+		await ticks(58)
+		marker("END","compare_"+kind)
 		await clear_rats()
 
 	# Real interior path, not an animated mockup: command a real route and

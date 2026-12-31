@@ -81,7 +81,7 @@ func run() -> void:
 		if hole.height<0.30:
 			ck(not stage.rat_clear_at(center,float(RKRules.SPECIES.common.size)),"normal rat cannot fit narrow mouse hole")
 		else:
-			ck(stage.rat_clear_at(center,float(RKRules.SPECIES.common.size)) and not stage.rat_clear_at(center,float(RKRules.SPECIES.tank.size)) and not stage.rat_clear_at(center,1.16),"standard rat fits; tank and old mutant dimensions remain blocked")
+			ck(stage.rat_clear_at(center,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(center,float(RKRules.SPECIES.tank.size)) and not stage.rat_clear_at(center,1.16),"all adult variants fit standard opening; old oversized dimensions blocked")
 		ck(not stage.clear_at(center),"generic body/trap map never treats hole as player doorway")
 	# Closed ordinary door forces height-aware route via adjacent wall opening.
 	var door: RKDoor=stage.doors.dormitorio
@@ -180,7 +180,7 @@ func run() -> void:
 				off_axis_rat.queue_free()
 				await ticks(2)
 	var bed: Dictionary=stage.rat_hideouts[0]
-	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.mutant.size)) and not stage.rat_clear_at(bed.point,float(RKRules.SPECIES.tank.size)),"smaller common and mutant fit low bed, tank remains blocked")
+	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.mutant.size)) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.tank.size)),"all current adult variants fit physical bed refuge")
 	ck(ray(Vector3(-5.95,.30,-.80),Vector3(-7.35,.30,-.80)).is_empty() and not ray(Vector3(-5.95,.50,-.80),Vector3(-7.35,.50,-.80)).is_empty(),"actual low bed opening and solid frame")
 	var small:=make_rat("common",Vector3(-5.95,0,-.80))
 	await ticks(2)
@@ -210,7 +210,7 @@ func run() -> void:
 		var point: Vector3=fixture.point
 		ck(ray(start+Vector3.UP*0.30,point+Vector3.UP*0.30).is_empty() and not ray(start+Vector3.UP*0.55,point+Vector3.UP*0.55).is_empty(),"floor remains open beneath actual overhead "+str(fixture.id))
 		var mutant_fits:=stage.rat_clear_at(point,float(RKRules.SPECIES.mutant.size))
-		ck(stage.rat_clear_at(point,float(RKRules.SPECIES.common.size)) and mutant_fits==(fixture.id!="sofa") and not stage.rat_clear_at(point,float(RKRules.SPECIES.tank.size)) and not stage.clear_at(point),"actual smaller classes respect sofa posts and TV cover "+str(fixture.id))
+		ck(stage.rat_clear_at(point,float(RKRules.SPECIES.common.size)) and mutant_fits and stage.rat_clear_at(point,float(RKRules.SPECIES.tank.size)) and not stage.clear_at(point),"same-sized adults fit physical furniture cover "+str(fixture.id))
 		var shelter_rat:=make_rat("common",start)
 		await ticks(2)
 		ck(command_rat(shelter_rat,point,fixture.id,false),"route to new cover "+str(fixture.id))
