@@ -53,6 +53,8 @@ func run()->void:
 		var center:Vector2=(perch.rect as Rect2).get_center()
 		mark_check("elevated furniture",Vector3(center.x,perch.top,center.y),perch.top,1)
 	var id:=die(Vector3(.35,0,8),"pulse_launcher")
+	var anchor:Vector3=game.cleanup.records[id].stain.global_position
+	check(Vector2(anchor.x-.35,anchor.z-8.0).length()>.10,"existing mark has exposed edge on same support")
 	var parts:Array[RigidBody3D]=[]
 	for entry in fx.fragments:
 		if entry.owner==id:parts.append(entry.node)

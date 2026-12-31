@@ -50,7 +50,7 @@ jobs:
             XDG_DATA_HOME="$qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "captures/qa-$test.log"
             if grep -E 'SCRIPT ERROR|Parse Error|FAIL:|^FAIL ' "captures/qa-$test.log"; then exit 1; fi
           done
-          grep -Fx 'RK DAMAGE VISIBILITY 17/17' captures/qa-damage_fx_visibility.log
+          grep -Fx 'RK DAMAGE VISIBILITY 18/18' captures/qa-damage_fx_visibility.log
           grep -Fx 'RK DAMAGE FX 14/14' captures/qa-damage_fx.log
       - name: Grabar resultados reales del juego
         shell: bash

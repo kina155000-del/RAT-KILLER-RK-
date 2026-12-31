@@ -107,7 +107,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_damage_fx_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx.tscn 2>&1 | tee logs/damage-fx.log
           grep -Fx 'RK DAMAGE FX 14/14' logs/damage-fx.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_fx_visibility_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/damage_fx_visibility.tscn 2>&1 | tee logs/damage-visibility.log
-          grep -Fx 'RK DAMAGE VISIBILITY 17/17' logs/damage-visibility.log
+          grep -Fx 'RK DAMAGE VISIBILITY 18/18' logs/damage-visibility.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
           grep -Fx 'RK RAT DENSITY 5/5' logs/rat-density.log
           for difficulty in 0 1; do

@@ -99,6 +99,23 @@ func floor_layer(node:Node3D)->void:
 	if node is VisualInstance3D:node.layers=layer
 	for view in node.find_children("*","VisualInstance3D",true,false):view.layers=layer
 
+func mark_anchor(p:Vector3,impact:Vector3,direction:Vector3,radius:float)->Vector3:
+	# Move the existing small mark toward the contact edge of the body.
+	# Never move it off the actual support or across a height transition.
+	var incoming:=Vector3(-direction.x,0,-direction.z).normalized()
+	var contact:=Vector3(impact.x-p.x,0,impact.z-p.z)
+	if incoming.length_squared()<.01:incoming=contact.normalized()
+	if incoming.length_squared()<.01:return p
+	var axis:=incoming
+	if contact.length_squared()>.0025 and contact.normalized().dot(incoming)>.35:axis=(incoming+contact.normalized()).normalized()
+	var shifted:=p+axis*radius*.95
+	var space:=get_world_3d().direct_space_state
+	var original:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.20,p-Vector3.UP*.28,1))
+	var candidate:=space.intersect_ray(PhysicsRayQueryParameters3D.create(shifted+Vector3.UP*.20,shifted-Vector3.UP*.28,1))
+	if not original.is_empty() and not candidate.is_empty() and candidate.normal.y>.45 and absf(candidate.position.y-original.position.y)<.055:
+		return shifted
+	return p
+
 func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	limit(marks,budget("marks"))
 	var mark:=MeshInstance3D.new()
@@ -248,7 +265,7 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	var count:=int(info.drops)
 	if count>0:spray(owner,position_at+Vector3.UP*.20*size,direction,size,count if Profile.violence==2 else mini(3,count))
 	var radius:=float(info.radius)*size*(.65 if Profile.violence==1 else 1.0)
-	return make_mark(owner,position_at,radius) if radius>0.0 else null
+	return make_mark(owner,mark_anchor(position_at,point,direction,radius),radius) if radius>0.0 else null
 
 func _physics_process(delta:float)->void:
 	for entries in [particles,fragments]:

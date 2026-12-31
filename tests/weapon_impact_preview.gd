@@ -187,8 +187,10 @@ func weapon_demo(id:String,index:int)->void:
 	# the defeated mesh or touch the original effect. The normal camera
 	# reframes the ground slightly away from the collection prompt.
 	await tick(16)
+	# Only this camera fixture hides the contextual prompt for review.
+	game.hud_ui.cargo_action.modulate.a=0.0
 	if is_instance_valid(stain):
-		Mission.aim(game,stain.global_position+Vector3(.16,.035,.12))
+		Mission.aim(game,stain.global_position+Vector3.UP*.035)
 	await tick(33)
 	print_frame("END",id)
 	recorded.append(id)
