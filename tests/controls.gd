@@ -129,7 +129,7 @@ func run() -> void:
 	game.show_shop()
 	await tick(3)
 	var seen: Array[String] = []
-	for i in range(12):
+	for i in range(RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size()+RKRules.TRAP_ORDER.size()+3):
 		var f:=focus_text()
 		if f not in seen: seen.append(f)
 		if f=="ABRIR ARMERÍA": break

@@ -363,7 +363,7 @@ func _refresh() -> void:
 		displayed_level=level
 		var w:=RKRules.weapon_stats(item.id,level)
 		# Display only abstract in-game statistics, not real firearm specifications.
-		description.text="Equipo ficticio de exterminio. "+("Ataque de proximidad." if w.type=="melee" else ("Ataque de dispersión." if w.type=="spread" else "Ataque a distancia."))
+		description.text="Equipo ficticio de exterminio. "+str(w.description)
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
 	elif item.kind=="trap":
 		description.text=item_data.description

@@ -25,10 +25,15 @@ const GOLD_MULTIPLIER = 2
 const GOLD_DURATION = 30.0
 const WEAPONS = {
 	"broom":{"name":"Escoba","description":"Golpe amplio a corta distancia.","price":0,"damage":35,"range":2.4,"cooldown":0.70,"mag":0,"reload":0.0,"color":Color(0.80,0.48,0.18),"type":"melee"},
+	"bat":{"name":"Bate RK","description":"Golpe rápido y enfocado de proximidad.","price":120,"damage":45,"range":2.6,"cooldown":0.48,"mag":0,"reload":0.0,"color":Color(0.56,0.32,0.14),"type":"melee","arc_cos":0.84,"max_targets":1},
 	"pistol":{"name":"Pistola RK-01","description":"Disparo preciso; munición de reserva ilimitada durante el prototipo.","price":250,"damage":48,"range":28.0,"cooldown":0.32,"mag":12,"reload":1.25,"color":Color(0.29,0.35,0.38),"type":"ranged"},
-	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"}
+	"hammer":{"name":"Martillo RK","description":"Golpe pesado; alcanza hasta dos objetivos virtuales cercanos.","price":600,"damage":110,"range":2.2,"cooldown":1.10,"mag":0,"reload":0.0,"color":Color(0.46,0.49,0.52),"type":"melee","arc_cos":0.72,"max_targets":2},
+	"shotgun":{"name":"Escopeta RK-12","description":"Dispersión de cinco proyectiles virtuales.","price":1500,"damage":27,"range":15.0,"cooldown":0.88,"mag":5,"reload":1.75,"color":Color(0.41,0.36,0.29),"type":"spread"},
+	"carbine":{"name":"Carabina RK","description":"Ataque virtual de energía cinética rápida y continua.","price":2800,"damage":62,"range":30.0,"cooldown":0.22,"mag":18,"reload":1.50,"color":Color(0.24,0.34,0.36),"type":"ranged"},
+	"precision":{"name":"Precisión RK","description":"Ataque virtual concentrado; alto daño y pausa prolongada entre impactos.","price":4400,"damage":185,"range":40.0,"cooldown":0.95,"mag":5,"reload":2.05,"color":Color(0.43,0.48,0.50),"type":"ranged"},
+	"pulse_launcher":{"name":"Lanzapulsos RK","description":"Equipo de ciencia ficción: pulso de área, hasta cuatro objetivos visibles por uso.","price":6500,"damage":110,"range":12.0,"cooldown":1.15,"mag":4,"reload":2.10,"color":Color(0.19,0.72,0.79),"type":"pulse","area_radius":2.3,"max_targets":4}
 }
-const WEAPON_ORDER = ["broom", "pistol", "shotgun"]
+const WEAPON_ORDER = ["broom", "bat", "pistol", "hammer", "shotgun", "carbine", "precision", "pulse_launcher"]
 const MAX_WEAPON_LEVEL = 10
 # Price-only progression: the agreed rat payouts and the gold bonus are unchanged.
 const UPGRADE_START_COST = 50

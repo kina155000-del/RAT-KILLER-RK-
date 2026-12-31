@@ -111,7 +111,13 @@ func run() -> void:
 	key(KEY_D,true)
 	mouse(true)
 	mouse(false)
-	await wait_for(0.10)
+	# A wall-clock timer can expire during an overloaded editor/renderer
+	# before the input batch has reached a physics frame. Verify the same
+	# short press against actual native simulation ticks instead.
+	await get_tree().process_frame
+	for i in 8:
+		await get_tree().physics_frame
+	await get_tree().process_frame
 	check(player.position.x>x_before+0.10,"PC strafe continues on quick mouse tap")
 	check(player.ammo==ammo_before-1,"quick mouse down/up before physics fires exactly once")
 	check(target.hp==hp_before-int(player.stats.damage),"real shot reaches rat while strafing")

@@ -1,0 +1,206 @@
+[
+  {
+    "id": "broom",
+    "triangles": 3352,
+    "material_surfaces": 7,
+    "bounds_min_game": [
+      -0.18444,
+      -0.2098,
+      -1.1851
+    ],
+    "bounds_max_game": [
+      0.18444,
+      0.05128,
+      0.3149
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.0,
+      -0.52184
+    ],
+    "bytes": 200748
+  },
+  {
+    "id": "bat",
+    "triangles": 1680,
+    "material_surfaces": 7,
+    "bounds_min_game": [
+      -0.09156,
+      -0.09156,
+      -0.79167
+    ],
+    "bounds_max_game": [
+      0.09156,
+      0.09156,
+      0.15833
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.0,
+      -0.15145
+    ],
+    "bytes": 44796
+  },
+  {
+    "id": "pistol",
+    "triangles": 3948,
+    "material_surfaces": 6,
+    "bounds_min_game": [
+      -0.09623,
+      -0.14832,
+      -0.49803
+    ],
+    "bounds_max_game": [
+      0.09623,
+      0.26092,
+      0.10197
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": null,
+    "bytes": 281916
+  },
+  {
+    "id": "hammer",
+    "triangles": 1720,
+    "material_surfaces": 6,
+    "bounds_min_game": [
+      -0.1544,
+      -0.06123,
+      -0.66173
+    ],
+    "bounds_max_game": [
+      0.1544,
+      0.08362,
+      0.13827
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.0,
+      -0.23045
+    ],
+    "bytes": 78368
+  },
+  {
+    "id": "shotgun",
+    "triangles": 4872,
+    "material_surfaces": 7,
+    "bounds_min_game": [
+      -0.08974,
+      -0.11565,
+      -1.01341
+    ],
+    "bounds_max_game": [
+      0.08974,
+      0.18257,
+      0.48659
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.00774,
+      -0.48736
+    ],
+    "bytes": 346180
+  },
+  {
+    "id": "carbine",
+    "triangles": 4828,
+    "material_surfaces": 7,
+    "bounds_min_game": [
+      -0.08505,
+      -0.09489,
+      -0.7071
+    ],
+    "bounds_max_game": [
+      0.08505,
+      0.19264,
+      0.3929
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.0,
+      -0.3618
+    ],
+    "bytes": 343220
+  },
+  {
+    "id": "precision",
+    "triangles": 4748,
+    "material_surfaces": 8,
+    "bounds_min_game": [
+      -0.08407,
+      -0.10387,
+      -1.07826
+    ],
+    "bounds_max_game": [
+      0.08407,
+      0.28088,
+      0.47174
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      0.00695,
+      -0.4377
+    ],
+    "bytes": 338548
+  },
+  {
+    "id": "pulse_launcher",
+    "triangles": 5020,
+    "material_surfaces": 7,
+    "bounds_min_game": [
+      -0.12588,
+      -0.09802,
+      -0.73104
+    ],
+    "bounds_max_game": [
+      0.12588,
+      0.2557,
+      0.41896
+    ],
+    "grip_primary": [
+      0,
+      0,
+      0
+    ],
+    "grip_support": [
+      0.0,
+      -0.05245,
+      -0.37372
+    ],
+    "bytes": 349912
+  }
+]

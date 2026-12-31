@@ -97,6 +97,20 @@ func axis(which: JoyAxis,value: float) -> void:
 	Input.parse_input_event(event)
 	await tick()
 
+func select_item_by_pad(id: String) -> void:
+	# Maintain actual D-pad navigation, without relying on old fixed indices.
+	if get_viewport().gui_get_focus_owner()!=catalog.cards[catalog.selected_index]:
+		await pad(JOY_BUTTON_DPAD_LEFT)
+	var target: int=-1
+	for i in catalog.entries.size():
+		if catalog.entries[i].id==id:
+			target=i
+			break
+	if target<0: return
+	for i in catalog.entries.size()+2:
+		if catalog.selected_index==target: break
+		await pad(JOY_BUTTON_DPAD_DOWN if catalog.selected_index<target else JOY_BUTTON_DPAD_UP)
+
 func run() -> void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1" or not OS.get_environment("XDG_DATA_HOME").contains("rk_catalog_qa"):
 		get_tree().quit(2)
@@ -118,7 +132,7 @@ func run() -> void:
 	check(is_instance_valid(catalog) and game.state=="menu","lobby keyboard opens real showroom")
 	if not is_instance_valid(catalog):
 		get_tree().quit(1);return
-	check(catalog.entries.size()==10 and catalog.cards.size()==10,"six equipment products and four traps")
+	check(catalog.entries.size()==15 and catalog.cards.size()==RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size()+RKRules.TRAP_ORDER.size(),"eight weapons, three suits and four traps")
 	check(catalog.preview.own_world_3d and catalog.preview_container.stretch_shrink==2,"isolated viewport reduced on low quality")
 	check(not game.world.visible and catalog.turntable.get_child_count()==1,"lobby hidden; exactly one live display model")
 	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled and not catalog.upgrade_action.disabled,"starter equipped with available upgrade")
@@ -163,14 +177,16 @@ func run() -> void:
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	await axis(JOY_AXIS_LEFT_Y,0.85)
 	await axis(JOY_AXIS_LEFT_Y,0.0)
-	check(catalog.selected_index==1 and catalog.display_model.name=="Model_pistol" and catalog.action.text==("COMPRAR · %d" % pistol_cost) and not catalog.upgrade_action.visible,"left stick selects pistol; no upgrades before purchase")
+	var left_stick_selected_next: bool=catalog.entries[catalog.selected_index].id=="bat"
+	await select_item_by_pad("pistol")
+	check(left_stick_selected_next and catalog.entries[catalog.selected_index].id=="pistol" and catalog.display_model.name=="Model_pistol" and catalog.action.text==("COMPRAR · %d" % pistol_cost) and not catalog.upgrade_action.visible,"left stick selects pistol; no upgrades before purchase")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	check(get_viewport().gui_get_focus_owner()==catalog.action,"controller reaches actual purchase")
 	await pad(JOY_BUTTON_A)
 	expected_balance-=pistol_cost
 	check(Profile.coins==expected_balance and Profile.weapons.has("pistol") and Profile.equipped_weapon=="pistol","real pistol purchase and auto-equip")
 	check(catalog.action.disabled and catalog.upgrade_action.visible and not catalog.upgrade_action.disabled,"owns pistol; equip disabled and upgrade active")
-	check(get_viewport().gui_get_focus_owner()==catalog.cards[1],"purchase focus stays on item")
+	check(get_viewport().gui_get_focus_owner()==catalog.cards[catalog.selected_index],"purchase focus stays on item")
 	catalog._buy_or_equip()
 	check(Profile.coins==expected_balance,"repeated purchase cannot charge twice")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
@@ -179,8 +195,8 @@ func run() -> void:
 	await pad(JOY_BUTTON_A)
 	expected_balance-=upgrade_cost
 	check(Profile.weapons.pistol==2 and Profile.coins==expected_balance and catalog.displayed_level==2,"actual pistol upgrade exact cost")
-	await pad(JOY_BUTTON_DPAD_LEFT);await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==2 and catalog.display_model.name=="Model_shotgun","second weapon exact model")
+	await select_item_by_pad("shotgun")
+	check(catalog.entries[catalog.selected_index].id=="shotgun" and catalog.display_model.name=="Model_shotgun","second weapon exact model")
 	await click(catalog.action)
 	expected_balance-=shotgun_cost
 	check(Profile.weapons.has("shotgun") and Profile.coins==expected_balance,"actual mouse purchase shotgun exact")
@@ -197,8 +213,8 @@ func run() -> void:
 	check(Profile.weapons.shotgun==RKRules.MAX_WEAPON_LEVEL and Profile.coins==expected_balance and catalog.upgrade_action.disabled and catalog.upgrade_action.text=="NIVEL MÁXIMO","real final upgrade hits max; no further purchase")
 	catalog._upgrade_weapon()
 	check(Profile.coins==expected_balance,"max level cannot charge again")
-	await pad(JOY_BUTTON_DPAD_UP)
-	check(catalog.selected_index==1,"return to pistol for funds test")
+	await select_item_by_pad("pistol")
+	check(catalog.entries[catalog.selected_index].id=="pistol","return to pistol for funds test")
 	Profile.coins=0
 	catalog._refresh()
 	check(catalog.upgrade_action.disabled and catalog.notice.text.contains("para mejorar"),"upgrade without funds is disabled")
@@ -206,17 +222,17 @@ func run() -> void:
 	check(Profile.coins==0 and Profile.weapons.pistol==2,"insufficient funds do not upgrade")
 	Profile.coins=expected_balance
 	catalog._refresh()
-	await pad(JOY_BUTTON_DPAD_DOWN);await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==3 and catalog.display_model.name=="Model_basic" and not catalog.upgrade_action.visible,"basic suit uses exact GLB and no weapon upgrade")
+	await select_item_by_pad("basic")
+	check(catalog.entries[catalog.selected_index].id=="basic" and catalog.display_model.name=="Model_basic" and not catalog.upgrade_action.visible,"basic suit uses exact GLB and no weapon upgrade")
 	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==4 and catalog.action.text==("COMPRAR · %d" % reinforced_cost),"reinforced price")
+	check(catalog.entries[catalog.selected_index].id=="reinforced" and catalog.action.text==("COMPRAR · %d" % reinforced_cost),"reinforced price")
 	await click(catalog.action)
 	expected_balance-=reinforced_cost
 	check(Profile.coins==expected_balance and Profile.equipped_suit=="reinforced","touch-emulated click completes suit purchase")
 	await pad(JOY_BUTTON_DPAD_DOWN)
-	check(catalog.selected_index==5 and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite exact model and price")
+	check(catalog.entries[catalog.selected_index].id=="elite" and catalog.display_model.name=="Model_elite" and catalog.action.text==("COMPRAR · %d" % elite_cost),"elite exact model and price")
 	check(catalog.scroll.scroll_vertical>0,"TV focus scroll follows last card")
-	check(catalog.turntable.get_child_count()==1,"only one preview model after six products")
+	check(catalog.turntable.get_child_count()==1,"only one preview model after all products")
 	Profile.coins=elite_cost-0.5
 	catalog._refresh()
 	check(catalog.action.disabled and catalog.notice.text.contains("0,5"),"true insufficient suit funds shown")
