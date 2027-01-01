@@ -257,7 +257,8 @@ func header(parent: Control) -> void:
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var warning: String = Profile.save_error if not Profile.save_error.is_empty() else Profile.profile_warning
 	if not warning.is_empty():
-		label(names,warning,13,GOLD)
+		var warning_label:=label(names,warning,13,GOLD)
+		warning_label.name="ProfileWarning"
 
 func page(title_text: String,subtitle: String = "",back:Callable=Callable()) -> VBoxContainer:
 	state = "menu"
@@ -669,6 +670,8 @@ func _submit_secret_code(entry: LineEdit,result: Label) -> void:
 	result.text=str(reply.message)
 	result.add_theme_color_override("font_color",GOLD if reply.ok else Color(1.0,0.61,0.44))
 	if not reply.ok:return
+	var previous_warning:=screen.find_child("ProfileWarning",true,false) as Label
+	if is_instance_valid(previous_warning):previous_warning.hide()
 	var wallet:=screen.find_child("WalletAmount",true,false) as Label
 	if is_instance_valid(wallet):
 		wallet.text="%s MONEDAS" % RKRules.money(Profile.coins)
