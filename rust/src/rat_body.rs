@@ -204,8 +204,18 @@ impl RKRat {
             )
         })
     }
+    // The whole box collider rotates with the body. Never apply a new yaw
+    // merely because it is small or part of an exact navigation alignment.
+    // At a wall that can rotate a corner into solid geometry without a sweep.
     fn set_yaw(this: &mut Gd<Self>, angle: f32) {
         let mut rot = this.get_rotation();
+        if angle_delta(rot.y, angle).abs() < 0.00001 { return; }
+        let proposed = Transform3D::new(
+            Basis::from_axis_angle(Vector3::UP, angle),
+            this.get_global_position(),
+        );
+        if this.test_move_ex(proposed, Vector3::ZERO).safe_margin(0.001)
+            .recovery_as_collision(true).done() { return; }
         rot.y = angle;
         this.set_rotation(rot);
     }
@@ -1320,18 +1330,7 @@ impl ICharacterBody3D for RKRat {
                 Self::set_yaw(&mut this, exact);
             } else {
                 let eased = lerp_angle(this.get_rotation().y, exact, (delta * 9.0).min(1.0) as f32);
-                let proposed = Transform3D::new(
-                    Basis::from_axis_angle(Vector3::UP, eased),
-                    this.get_global_position(),
-                );
-                if !this
-                    .test_move_ex(proposed, Vector3::ZERO)
-                    .safe_margin(0.001)
-                    .recovery_as_collision(true)
-                    .done()
-                {
-                    Self::set_yaw(&mut this, eased);
-                }
+                Self::set_yaw(&mut this, eased);
             }
         }
         this.set_velocity(direction * pace as f32);
@@ -1364,6 +1363,7 @@ impl ICharacterBody3D for RKRat {
                 put!(direction, -get!(direction));
             }
         }
+        let before_ground_step = this.get_transform();
         this.move_and_slide();
         if this.get_slide_collision_count() > 0 {
             put!(recalc, 0.0);
@@ -1376,8 +1376,21 @@ impl ICharacterBody3D for RKRat {
             put!(direction, get!(direction).rotated(Vector3::UP, 1.5));
         }
         let mut pos = this.get_position();
-        pos.y = if get!(basement_level) { -3.25 } else { 0.0 };
-        this.set_position(pos);
+        let floor_y = if get!(basement_level) { -3.25 } else { 0.0 };
+        if (pos.y-floor_y).abs()>0.00001 {
+            pos.y = floor_y;
+            let mut snapped_global=this.get_global_transform();
+            snapped_global.origin.y+=floor_y-this.get_position().y;
+            if !this.test_move_ex(snapped_global,Vector3::ZERO).safe_margin(0.001).recovery_as_collision(true).done(){
+                this.set_position(pos);
+            }else{
+                // Keep the previous same-storey physical pose and replan;
+                // never create a new overlap by forcing the recovered Y down.
+                this.set_transform(before_ground_step);
+                this.set_velocity(Vector3::ZERO);
+                put!(recalc,0.0);
+            }
+        }
         let calm = explore.as_mut().is_some_and(|e| e.bind().calm());
         let direction = get!(direction);
         let rotation = this.get_rotation().y;
@@ -1386,22 +1399,7 @@ impl ICharacterBody3D for RKRat {
             (-direction.x).atan2(-direction.z),
             (delta * if calm { 6.0 } else { 10.0 }).min(1.0) as f32,
         );
-        if angle_delta(rotation, turned).abs() > 0.025 {
-            let proposed = Transform3D::new(
-                Basis::from_axis_angle(Vector3::UP, turned),
-                this.get_global_position(),
-            );
-            if !this
-                .test_move_ex(proposed, Vector3::ZERO)
-                .safe_margin(0.001)
-                .recovery_as_collision(true)
-                .done()
-            {
-                Self::set_yaw(&mut this, turned);
-            }
-        } else {
-            Self::set_yaw(&mut this, turned);
-        }
+        Self::set_yaw(&mut this, turned);
         if esc.bind_mut().movement_probe(delta) {
             Self::leave_refuge(this.clone(), 0.12);
         }
