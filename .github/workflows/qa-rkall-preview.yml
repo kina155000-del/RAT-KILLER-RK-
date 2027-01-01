@@ -23,7 +23,7 @@ jobs:
           godot --version
           timeout -k 15s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
-          qa="$(mktemp -d /tmp/rk_mission_code_qa.XXXXXX)"
+          qa="$(mktemp -d /tmp/rk_economy_qa.XXXXXX)"
           trap 'rm -rf "$qa"' EXIT
           LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/mission_unlock.tscn 2>&1 | tee logs/mission-unlock.log
           grep -Fx 'RK MISSION CODE 26/26' logs/mission-unlock.log
