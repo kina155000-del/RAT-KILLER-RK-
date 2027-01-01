@@ -41,7 +41,7 @@ impl RKVisuals{
   let mut mi=MeshInstance3D::new_alloc();mi.set_mesh(&mesh);mi.set_material_override(&Self::material(color,0.78,emission));mi.set_position(pos);mi.set_scale(size);mi.set_rotation(rotation);mi.set_cast_shadows_setting(if kind=="sphere"{ShadowCastingSetting::OFF}else{ShadowCastingSetting::ON});parent.add_child(&mi);mi
  }
  #[func] pub(crate) fn weapon(mut parent:Gd<Node3D>,id:GString)->Gd<Node3D>{
-  let key=id.to_string();if EXTRA_IDS.contains(&key.as_str()){return asset::<Script>("res://scripts/expanded_arsenal.gd").unwrap().call("build",&[parent.to_variant(),id.to_variant()]).to::<Gd<Node3D>>();}
+  let key=id.to_string();if EXTRA_IDS.contains(&key.as_str()){return crate::expanded_arsenal_native::RKExpandedArsenal::build(parent,id);}
   if PROP_IDS.contains(&key.as_str()){let path=format!("res://assets/arsenal/weapon_{key}.glb");let mut cache=Self::weapon_scenes();if !cache.contains_key(key.as_str())&&ResourceLoader::singleton().exists(&path){if let Some(packed)=asset::<PackedScene>(&path){cache.set(key.as_str(),&packed);}}
    if let Some(scene)=cache.get(key.as_str()){let mut w=Node3D::new_alloc();w.set_name(&format!("Weapon_{key}"));parent.add_child(&w);if let Some(visual)=scene.to::<Gd<PackedScene>>().instantiate().and_then(|n|n.try_cast::<Node3D>().ok()){w.add_child(&visual);w.set_meta("rk_weapon_asset",&path.to_variant());return w;}w.free();}
   }

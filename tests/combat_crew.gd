@@ -61,7 +61,7 @@ func run()->void:
 		await Mission.depart(game)
 	# New items must have unique models, real purchase, stat upgrades and attack.
 	Profile.equipment.erase("combat_assistant")
-	for id in RKExpandedArsenal.IDS:
+	for id in RKExpandedArsenal.ids():
 		check(Profile.buy_weapon(id) and Profile.upgrade_weapon(id,1),"new item purchase and stat improvement "+id)
 		game.mode=0;game.difficulty=0;game.start_match();await Mission.arrival(game);await wipe()
 		var p:RKPlayer=game.player

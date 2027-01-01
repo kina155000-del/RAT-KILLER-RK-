@@ -70,7 +70,7 @@ func run()->void:
 	if not ensure(is_instance_valid(game),"actual startup reaches lobby "+weapon_id):return
 	if not ensure(is_instance_valid(game.lobby_avatar) and game.lobby_avatar.has_node("EquippedWeapon"),"equipped 3D avatar visible"):return
 	var visible: Node3D=game.lobby_avatar.get_node("EquippedWeapon")
-	if weapon_id in RKExpandedArsenal.IDS:
+	if weapon_id in RKExpandedArsenal.ids():
 		if not ensure(visible.get_meta("rk_original_modular",false),"correct procedural equipped model, not placeholder"):return
 	else:
 		if not ensure(visible.get_meta("rk_weapon_asset","")=="res://assets/arsenal/weapon_%s.glb" % weapon_id,"correct imported equipped model"):return

@@ -1265,3 +1265,5 @@ mod basement_native;
 mod hud_native;
 
 mod visuals_native;
+
+mod expanded_arsenal_native;
