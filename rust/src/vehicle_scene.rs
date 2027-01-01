@@ -3,9 +3,9 @@
 use crate::RKRustVehicle;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{
-    BoxShape3D, Camera3D, CollisionShape3D, CylinderMesh, INode3D, Label3D, MeshInstance3D, Node,
-    Node3D, PackedScene, PhysicsRayQueryParameters3D, ResourceLoader, Script, SphereMesh,
-    StandardMaterial3D, StaticBody3D,
+    BoxShape3D, Camera3D, CollisionShape3D, CylinderMesh, Engine, INode3D, Label3D, MeshInstance3D, Node,
+    Node3D, PackedScene, PhysicsRayQueryParameters3D, ResourceLoader, SceneTree, Script, SphereMesh,
+    StandardMaterial3D, StaticBody3D, Window,
 };
 use godot::prelude::*;
 const PARK: Vector3 = Vector3::new(0., 0.075, 18.5);
@@ -16,6 +16,12 @@ const CAB_SEAT: Vector3 = Vector3::new(-0.47, 1.78, -0.02);
 const LOAD_MARK: Vector3 = Vector3::new(-1.25, 0., 2.50);
 const BOARD_MARK: Vector3 = Vector3::new(-1.45, 0., -0.38);
 const REACH: f32 = 1.55;
+const MODEL_PATH: &str = "res://assets/vehicles/rk_extraction_pickup.glb";
+const MODEL_CACHE_KEY: &str = "rk_extraction_pickup_model_cache";
+fn model_cache_root() -> Option<Gd<Window>> {
+    Engine::singleton().get_main_loop().and_then(|m| m.try_cast::<SceneTree>().ok()).and_then(|t| t.get_root())
+}
+
 fn script(path: &str) -> Gd<Script> {
     ResourceLoader::singleton()
         .load(path)
@@ -215,6 +221,15 @@ impl RKExtractionVehicle {
     fn cab_seat() -> Vector3 {
         CAB_SEAT
     }
+    // A native static accessor preserves the former script's lazy static scene
+    // cache. Root metadata owns a strong reference for the lifetime of the game.
+    #[func]
+    fn model_cache() -> Option<Gd<PackedScene>> {
+        model_cache_root().and_then(|r| {
+            if !r.has_meta(MODEL_CACHE_KEY) { return None; }
+            r.get_meta(MODEL_CACHE_KEY).try_to::<Gd<PackedScene>>().ok()
+        }).filter(|scene| scene.is_instance_valid())
+    }
     #[func(gd_self)]
     fn configure(mut this: Gd<Self>, stage: Gd<Node3D>, player: Gd<Node3D>) {
         let initial = {
@@ -227,10 +242,11 @@ impl RKExtractionVehicle {
         truck.set_name("RKPickup");
         this.add_child(&truck);
         truck.set_rotation(Vector3::new(0., YAW, 0.));
-        let scene = ResourceLoader::singleton()
-            .load("res://assets/vehicles/rk_extraction_pickup.glb")
-            .expect("pickup model")
-            .cast::<PackedScene>();
+        let scene = Self::model_cache().unwrap_or_else(|| {
+            let scene = ResourceLoader::singleton().load(MODEL_PATH).expect("pickup model").cast::<PackedScene>();
+            if let Some(mut root) = model_cache_root() { root.set_meta(MODEL_CACHE_KEY, &scene.to_variant()); }
+            scene
+        });
         let mut model = scene
             .instantiate()
             .expect("pickup instance")

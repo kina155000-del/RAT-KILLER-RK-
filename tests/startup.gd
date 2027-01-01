@@ -32,7 +32,7 @@ func run() -> void:
 	check(game.state=="lobby" and game.stage.get_meta("rk_lightweight_preview",false),"fast lobby ready")
 	check(scene_nodes<250 and game.stage.find_children("*","CollisionObject3D",true,false).is_empty(),"bounded exterior shell without gameplay physics")
 	check(game.stage.room_lights.is_empty() and game.stage.rat_navigation==null and game.stage.basement==null,"no indoor circuits, navigation, basement or gameplay processing")
-	check(RKHouseDecor.art_cache.is_empty() and RKExtractionVehicle.model_cache==null and RKVisuals.character_scenes.size()==1,"no room models, pickup or rat assets loaded at boot")
+	check(RKHouseDecor.art_cache.is_empty() and RKExtractionVehicle.model_cache()==null and RKVisuals.character_scenes.size()==1,"no room models, pickup or rat assets loaded at boot")
 	check(is_instance_valid(game.lobby_avatar) and game.lobby_avatar.has_node("EquippedWeapon") and game.lobby_camera.current,"equipped avatar and facade remain live 3D")
 	check(not game.stage.lighting.shadow_enabled,"static lobby does not allocate shadow maps")
 	game.show_match_setup()
@@ -43,7 +43,7 @@ func run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(game.state=="arrival" and game.stage.get_meta("rk_lightweight_preview",false)==false and game.stage.basement!=null,"full map only loaded for actual contract")
-	check(game.stage.find_children("*","CollisionObject3D",true,false).size()>100 and not RKHouseDecor.art_cache.is_empty() and RKExtractionVehicle.model_cache!=null,"mission retains models, collisions and pickup")
+	check(game.stage.find_children("*","CollisionObject3D",true,false).size()>100 and not RKHouseDecor.art_cache.is_empty() and RKExtractionVehicle.model_cache()!=null,"mission retains models, collisions and pickup")
 	await Mission.arrival(game)
 	check(game.state=="playing" and game.active_rats==20 and game.stage.lighting.shadow_enabled,"full mission population and chosen quality")
 	await Mission.depart(game)
