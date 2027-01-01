@@ -30,7 +30,7 @@ func run()->void:
 	player.global_position=Vector3(0,40,0)
 	await ticks(3)
 	var rats:Array[RKRat]=[]
-	var points:Array[Vector3]=[Vector3(-4.7,0,3.6),Vector3(7.25,0,3.4),Vector3(-3.2,0,-.8),Vector3(-7.65,0,-5.4),Vector3(-2.65,0,-6.35),Vector3(4.45,0,-1.9),Vector3(0,0,-2.8),Vector3(4.45,0,-6.95),Vector3(-7.9,0,-3.9),Vector3(9.23,RKBasement.FLOOR_Y,-5.22),Vector3(4.65,RKBasement.FLOOR_Y,-3.9),Vector3(6.5,RKBasement.FLOOR_Y,2.3)]
+	var points:Array[Vector3]=[Vector3(-4.7,0,3.6),Vector3(7.25,0,3.4),Vector3(-3.2,0,-.8),Vector3(-7.65,0,-5.4),Vector3(-2.65,0,-6.35),Vector3(4.45,0,-1.9),Vector3(0,0,-2.8),Vector3(4.45,0,-6.95),Vector3(-7.9,0,-3.9),Vector3(9.23,RKBasement.floor_y(),-5.22),Vector3(4.65,RKBasement.floor_y(),-3.9),Vector3(6.5,RKBasement.floor_y(),2.3)]
 	for i in points.size():
 		var r:=RKRat.new()
 		game.world.add_child(r)

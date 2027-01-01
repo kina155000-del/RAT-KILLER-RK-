@@ -121,7 +121,7 @@ func build(lobby: bool, quality: int) -> void:
 		var ceiling := box(Vector3(0,3.25,-1.4),Vector3(21.2,0.14,15.2),Color(0.61,0.64,0.59),false,false)
 		ceiling.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var decor:=RKHouseDecor.new(self,quality)
-	decor.street(RKBasement.APERTURE if not lobby else Rect2())
+	decor.street(RKBasement.aperture() if not lobby else Rect2())
 	layout.furnishing(decor)
 	layout.exterior_details(decor)
 	decor.finish()
@@ -135,7 +135,7 @@ func build(lobby: bool, quality: int) -> void:
 		RKVisuals.shape(self,"sphere",p+Vector3(0,2.75,0),Vector3(3,2.6,3),Color(0.28,0.43,0.25))
 		collider(p+Vector3(0,.6,0),Vector3(.55,1.2,.55))
 	layout.lights()
-	if not lobby:add_stair_sconce("bodega",Vector3(10.15,1.92,RKBasement.STAIR_Z),1)
+	if not lobby:add_stair_sconce("bodega",Vector3(10.15,1.92,RKBasement.stair_z()),1)
 	if not lobby:
 		basement=RKBasement.new()
 		add_child(basement)
@@ -146,7 +146,7 @@ func build(lobby: bool, quality: int) -> void:
 		picture_records.append_array(cellar_pictures.records)
 		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
 		add_basement_fixture(Vector3(5.3,-.73,2.50))
-		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.STAIR_Z),2)
+		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.stair_z()),2)
 	var mutable:Array=[]
 	for circuit in room_lights.values():mutable.append_array(circuit.fixtures)
 	architecture_batches=RKStaticBatches.new()
@@ -182,11 +182,11 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 
 func floor_section(pos:Vector3,size:Vector3,color:Color,collision:bool,material_key:String="") -> void:
 	var footprint:=Rect2(Vector2(pos.x-size.x*.5,pos.z-size.z*.5),Vector2(size.x,size.z))
-	if is_lobby or not footprint.intersects(RKBasement.APERTURE):
+	if is_lobby or not footprint.intersects(RKBasement.aperture()):
 		var surface:=box(pos,size,color,collision,false)
 		if not material_key.is_empty():surface.material_override=RKHouseMaterials.surface(material_key,.65)
 		return
-	var cut:=footprint.intersection(RKBasement.APERTURE)
+	var cut:=footprint.intersection(RKBasement.aperture())
 	# Exactly subtract stair aperture from each floor surface and its collider.
 	var pieces:Array[Rect2]=[
 		Rect2(footprint.position,Vector2(cut.position.x-footprint.position.x,footprint.size.y)),
@@ -265,8 +265,8 @@ func clear_floor_item(point:Vector3,radius:float,allow_curb:bool=false)->bool:
 	if is_instance_valid(basement) and (basement.is_stair(point,radius) or point.y < -1.60):
 		# A small actual volume on the sampled surface guards shelves and rails;
 		# on a ramp the support is slanted, so leave a small clearance below.
-		if point.y < -1.60 and not RKBasement.ROOM.grow(-radius-.15).has_point(Vector2(point.x,point.z)):return false
-		if point.y < -1.60 and not basement.is_stair(point,radius) and absf(point.y-RKBasement.FLOOR_Y)>.16:return false
+		if point.y < -1.60 and not RKBasement.room().grow(-radius-.15).has_point(Vector2(point.x,point.z)):return false
+		if point.y < -1.60 and not basement.is_stair(point,radius) and absf(point.y-RKBasement.floor_y())>.16:return false
 		var shape:=BoxShape3D.new()
 		shape.size=Vector3(radius*2.0,.26,radius*2.0)
 		var q:=PhysicsShapeQueryParameters3D.new()
@@ -274,7 +274,7 @@ func clear_floor_item(point:Vector3,radius:float,allow_curb:bool=false)->bool:
 		# A level test volume must clear the uphill corner of the steeper tread.
 		var clearance:=.25
 		if basement.on_stair_surface(point):
-			clearance+=maxf(0.0,radius*RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)-.09)
+			clearance+=maxf(0.0,radius*RKBasement.depth()/(RKBasement.stair_x1()-RKBasement.stair_x0())-.09)
 		q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,clearance,0))
 		q.collision_mask=1
 		return get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()

@@ -37,7 +37,7 @@ func roam_shots()->void:
 		["cocina","COCINA · Ratón",Vector3(7.25,0,3.4),"mouse"],
 		["dormitorio","DORMITORIO · Rata veloz",Vector3(-3.2,0,-.8),"fast"],
 		["pasillo","PASILLO · Rata común",Vector3(0,0,-2.8),"common"],
-		["sotano","SÓTANO · Rata común",Vector3(9.23,RKBasement.FLOOR_Y,-5.22),"common"],
+		["sotano","SÓTANO · Rata común",Vector3(9.23,RKBasement.floor_y(),-5.22),"common"],
 		["servicio","LAVANDERÍA · Ratón",Vector3(4.45,0,-1.9),"mouse"]]:
 		var point:Vector3=spec[2]
 		shot("roam_"+str(spec[0]),spec[1],5.8,point,point,point,point,65,"lower" if spec[0]=="sotano" else "ground")
@@ -251,8 +251,8 @@ func build_shots() -> void:
 		var a:=pos+norm*.78+right*.09+Vector3.UP*.12
 		var b:=pos+norm*.68-right*.06+Vector3.UP*.05
 		if rail_clear(a,b):shot("switch_"+name,"ILUMINACIÓN · Interruptor "+name.capitalize(),1.55,a,b,pos+norm*.07,pos+norm*.07,52,"outside" if name=="porche" else "ground")
-	shot("stair_top","SÓTANO · Acceso propio desde el pasillo",3.2,Vector3(3.8,1.55,RKBasement.STAIR_Z),Vector3(4.45,1.45,RKBasement.STAIR_Z),Vector3(7.5,-.8,RKBasement.STAIR_Z),Vector3(8.2,-1.6,RKBasement.STAIR_Z),76)
-	shot("stair_descent","SÓTANO · Descenso real",4.4,Vector3(RKBasement.STAIR_X0-.20,1.40,RKBasement.STAIR_Z),Vector3(RKBasement.STAIR_X1+.30,RKBasement.FLOOR_Y+1.4,RKBasement.STAIR_Z),Vector3(9.1,-1.6,RKBasement.STAIR_Z),Vector3(9.6,-2.15,-5.5),73,"stair")
+	shot("stair_top","SÓTANO · Acceso propio desde el pasillo",3.2,Vector3(3.8,1.55,RKBasement.stair_z()),Vector3(4.45,1.45,RKBasement.stair_z()),Vector3(7.5,-.8,RKBasement.stair_z()),Vector3(8.2,-1.6,RKBasement.stair_z()),76)
+	shot("stair_descent","SÓTANO · Descenso real",4.4,Vector3(RKBasement.stair_x0()-.20,1.40,RKBasement.stair_z()),Vector3(RKBasement.stair_x1()+.30,RKBasement.floor_y()+1.4,RKBasement.stair_z()),Vector3(9.1,-1.6,RKBasement.stair_z()),Vector3(9.6,-2.15,-5.5),73,"stair")
 	for data in [
 		["cellar_wide","Vista general y pasillo central",Vector3(9.5,-1.77,-4.5),Vector3(9.5,-1.77,-3.9),Vector3(3.3,-2.25,-2.8)],
 		["cellar_north","Estantes y cajas",Vector3(5.8,-1.72,-6.55),Vector3(4.5,-1.72,-6.6),Vector3(1.25,-2.15,-7.15)],
@@ -267,7 +267,7 @@ func build_shots() -> void:
 	var sw:Dictionary=stage.switches.sotano
 	var pos:Vector3=sw.pos;var norm:Vector3=sw.normal
 	shot("switch_sotano","SÓTANO · Interruptor independiente",3.0,pos+norm*.86+Vector3.UP*.10,pos+norm*.72+Vector3.UP*.06,pos+norm*.07,pos+norm*.07,52,"lower")
-	shot("cellar_exit","SÓTANO · Regreso por la escalera",3.4,Vector3(RKBasement.STAIR_X1+.30,RKBasement.FLOOR_Y+1.4,RKBasement.STAIR_Z),Vector3(RKBasement.STAIR_X0-.20,1.4,RKBasement.STAIR_Z),Vector3(5.0,.55,RKBasement.STAIR_Z),Vector3(3.5,1.3,RKBasement.STAIR_Z),73,"stair")
+	shot("cellar_exit","SÓTANO · Regreso por la escalera",3.4,Vector3(RKBasement.stair_x1()+.30,RKBasement.floor_y()+1.4,RKBasement.stair_z()),Vector3(RKBasement.stair_x0()-.20,1.4,RKBasement.stair_z()),Vector3(5.0,.55,RKBasement.stair_z()),Vector3(3.5,1.3,RKBasement.stair_z()),73,"stair")
 
 func _ready() -> void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -431,7 +431,7 @@ func _process(_delta: float) -> void:
 	cam.global_position=pos
 	cam.look_at(aim,Vector3.UP)
 	# Follow actual stage lighting state; the spectator itself is invisible.
-	var floor_y:=RKBasement.FLOOR_Y if item.level=="lower" else (stage.basement.stair_surface(pos.x) if item.level=="stair" else 0.0)
+	var floor_y:=RKBasement.floor_y() if item.level=="lower" else (stage.basement.stair_surface(pos.x) if item.level=="stair" else 0.0)
 	p.global_position=Vector3(pos.x,floor_y,pos.z)
 	if cut:stage._process(.8)
 	if item.id=="collector_curtain":

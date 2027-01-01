@@ -46,7 +46,7 @@ func audit(workers:Array[Node3D],stats:Dictionary):
 		if not parked(w):stats.woke[w]=true
 		if w.navigation.on_ramp(p):
 			stats.ramps[w]=true
-			if absf(p.z-RKBasement.STAIR_Z)>.55:stats.bad+=1
+			if absf(p.z-RKBasement.stair_z())>.55:stats.bad+=1
 		for b in range(a+1,workers.size()):
 			var gap:=p.distance_to(workers[b].global_position)
 			stats.min_gap=minf(stats.min_gap,gap)

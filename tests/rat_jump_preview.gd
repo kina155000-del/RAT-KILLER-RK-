@@ -61,7 +61,7 @@ func run()->void:
 	game.mode=1
 	for r in get_tree().get_nodes_in_group("rats"):
 		r.set_physics_process(false)
-		r.position=Vector3(2.5,RKBasement.FLOOR_Y,2) if r.basement_level else Vector3(-12,0,-10)
+		r.position=Vector3(2.5,RKBasement.floor_y(),2) if r.basement_level else Vector3(-12,0,-10)
 	var p:RKPlayer=game.player
 	p.global_position=Vector3(-4.6,0,-1.2)
 	aim(Vector3(-7.35,.66,-1.58))

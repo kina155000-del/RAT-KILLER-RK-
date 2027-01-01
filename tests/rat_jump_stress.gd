@@ -33,10 +33,10 @@ func run()->void:
 			var r:Rect2=surface.rect
 			for s in [Vector2(1.0,0),Vector2(-1.0,0),Vector2(0,1.0),Vector2(0,-1.0)]:
 				var q:Vector2=r.get_center()+s*(r.size*.5+Vector2.ONE*1.3)
-				var v:=Vector3(q.x,RKBasement.FLOOR_Y,q.y)
+				var v:=Vector3(q.x,RKBasement.floor_y(),q.y)
 				if b.clear_at(v,.42,true,1.8):threats.append(v);break
 		if threats.size()>10:threats.resize(10)
-	else:threats.append(Vector3(9.7,RKBasement.FLOOR_Y,-.85))
+	else:threats.append(Vector3(9.7,RKBasement.floor_y(),-.85))
 	var rng:=RandomNumberGenerator.new();rng.seed=125
 	for r in rats:r.rng.seed=rng.randi()
 	var history:Dictionary={}

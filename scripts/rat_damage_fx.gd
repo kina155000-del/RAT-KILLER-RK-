@@ -207,7 +207,7 @@ func make_mark(owner:int,p:Vector3,radius:float)->MeshInstance3D:
 	# Full-size patches on elevated furniture may not overhang the supported
 	# top. Clip the radial extent against nearby same-height collision.
 	var physical_y:=support.y
-	var floor_y:=RKBasement.FLOOR_Y if physical_y < -1.6 else 0.0
+	var floor_y:=RKBasement.floor_y() if physical_y < -1.6 else 0.0
 	if Profile.violence==2 and physical_y-floor_y>.20:
 		var space:=get_world_3d().direct_space_state
 		var clipped:=radius

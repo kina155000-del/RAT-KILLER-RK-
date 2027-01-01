@@ -52,7 +52,7 @@ func run()->void:
 	check(r.escape.alarms==1 and r.escape.awake(),"accepted attack alarm heard in nearby room")
 	check(r.escape.pace_multiplier()>1.1,"panic produces a bounded burst")
 	var remembered:Vector3=r.escape.threat
-	target.position=Vector3(8.5,RKBasement.FLOOR_Y,-6.0)
+	target.position=Vector3(8.5,RKBasement.floor_y(),-6.0)
 	r.escape.awareness_clock=0
 	r.escape.tick(.25)
 	check(r.escape.threat==remembered and not r.escape.visible_threat,"cannot track player crossing storeys")
@@ -82,17 +82,17 @@ func run()->void:
 	await ticks(1)
 	check(r.escape.reserve_route(),"next frame grants a new route token")
 	await release(r)
-	var lower:=make("common",Vector3(2.65,RKBasement.FLOOR_Y,-7.15))
+	var lower:=make("common",Vector3(2.65,RKBasement.floor_y(),-7.15))
 	target.position=Vector3(3.0,0,-7.15)
 	target.set_meta("rk_rat_noise",{"position":target.position,"radius":12.0,"frame":Engine.get_physics_frames()})
 	lower.escape.tick(.3)
 	check(not lower.escape.awake() and lower.escape.alarms==0,"noise is scoped to current floor")
-	target.position=Vector3(3.5,RKBasement.FLOOR_Y,-7.15)
+	target.position=Vector3(3.5,RKBasement.floor_y(),-7.15)
 	lower.escape.awareness_clock=0
 	lower.escape.tick(.3)
 	check(lower.escape.awake() and lower.escape.choose_route(),"lower rat chooses real tactical cellar route")
 	var correct:=true
-	for p in lower.refuge_path:correct=correct and absf(p.y-RKBasement.FLOOR_Y)<.01
+	for p in lower.refuge_path:correct=correct and absf(p.y-RKBasement.floor_y())<.01
 	check(correct,"every cellar waypoint stays on lower floor")
 	await release(lower)
 	var hostile:=make("mutant",Vector3(-5,0,2.6))

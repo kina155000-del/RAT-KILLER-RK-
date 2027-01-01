@@ -46,7 +46,7 @@ func make_decor(optimized:bool)->Dictionary:
 	var root:=Node3D.new()
 	add_child(root)
 	var decor:=RKHouseDecor.new(root,1)
-	decor.street(RKBasement.APERTURE)
+	decor.street(RKBasement.aperture())
 	decor.furnishing_details()
 	decor.garden()
 	var source:Array[String]=[]

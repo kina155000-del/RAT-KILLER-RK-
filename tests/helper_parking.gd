@@ -50,7 +50,7 @@ func audit(history:Dictionary,stats:Dictionary):
 				if gap<.80:stats.park_overlap+=1
 		if bot.navigation.on_ramp(p):
 			stats.ramps[bot]=int(stats.ramps.get(bot,0))+1
-			if absf(p.z-RKBasement.STAIR_Z)>.44:stats.bad+=1
+			if absf(p.z-RKBasement.stair_z())>.44:stats.bad+=1
 func run():
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
 	Profile.quality=0;Profile.violence=0;Profile.coins=100000

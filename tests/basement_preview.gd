@@ -46,7 +46,7 @@ func run()->void:
 	var p:RKPlayer=game.player
 	var stage:RKHouse=game.stage
 	# Set opening shot before the clip start. From here, no position changes.
-	p.global_position=Vector3(0,.10,RKBasement.STAIR_Z)
+	p.global_position=Vector3(0,.10,RKBasement.stair_z())
 	await turn(-PI/2,-.20,1)
 	await frames(8)
 	print("BASEMENT_CLIP_START process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())

@@ -76,7 +76,7 @@ func traverse(robot:Node3D,nav:RefCounted,from:Vector3,to:Vector3)->Dictionary:
 		safe=safe and gap<=float(robot.spec.speed)/60.0*1.65+.06
 		if nav.on_ramp(p):
 			ramp_frames+=1
-			safe=safe and absf(p.z-RKBasement.STAIR_Z)<.44 and absf(p.y-game.stage.basement.stair_surface(p.x))<.14
+			safe=safe and absf(p.z-RKBasement.stair_z())<.44 and absf(p.y-game.stage.basement.stair_surface(p.x))<.14
 			var art:Node3D=robot.art if robot==game.combat_helper else robot.body_art
 			if robot!=game.cleanup.assistant or robot.tier==3:tilt_seen=tilt_seen or absf(art.global_basis.y.x)>.18
 		if gap<.002:stall+=1;longest=maxi(longest,stall)
@@ -197,7 +197,7 @@ func run()->void:
 			var at:Vector3=nav.graph.get_point_position(id)
 			if not nav.on_ramp(at):continue
 			ramp_nodes+=1
-			safe_graph=safe_graph and absf(at.z-RKBasement.STAIR_Z)<.20
+			safe_graph=safe_graph and absf(at.z-RKBasement.stair_z())<.20
 			for other in nav.graph.get_point_connections(id):
 				safe_graph=safe_graph and nav._stair_connection(at,nav.graph.get_point_position(other))
 		check(safe_graph and ramp_nodes==10,"actual ramp graph has one central row and only true end connections tier "+str(tier))
@@ -242,7 +242,7 @@ func run()->void:
 			obstruction=StaticBody3D.new()
 			obstruction.collision_layer=1
 			game.world.add_child(obstruction)
-			obstruction.global_position=Vector3(7.4,game.stage.basement.stair_surface(7.4)+.8,RKBasement.STAIR_Z)
+			obstruction.global_position=Vector3(7.4,game.stage.basement.stair_surface(7.4)+.8,RKBasement.stair_z())
 			var collision:=CollisionShape3D.new()
 			var box:=BoxShape3D.new();box.size=Vector3(.22,1.6,1.15)
 			collision.shape=box;obstruction.add_child(collision)
@@ -316,7 +316,7 @@ func run()->void:
 			if descended[j] and p.y>-.20:ascended[j]=true
 			if nav.on_ramp(p):
 				slope_count+=1
-				step_safe=step_safe and absf(p.z-RKBasement.STAIR_Z)<.44 and absf(p.y-game.stage.basement.stair_surface(p.x))<.14
+				step_safe=step_safe and absf(p.z-RKBasement.stair_z())<.44 and absf(p.y-game.stage.basement.stair_surface(p.x))<.14
 		max_on_ramp=maxi(max_on_ramp,slope_count)
 		max_load=maxi(max_load,carrier.cargo.size())
 		if nav.on_ramp(carrier.global_position) and carrier.cargo.size()==5:
@@ -325,7 +325,7 @@ func run()->void:
 				cargo_samples+=1
 				for mesh:MeshInstance3D in carrier.body_art.find_children("*","MeshInstance3D",true,false):
 					var bounds:AABB=mesh.global_transform*mesh.get_aabb()
-					cargo_art_clear=cargo_art_clear and bounds.position.z>=RKBasement.STAIR_Z-.74 and bounds.end.z<=RKBasement.STAIR_Z+.74
+					cargo_art_clear=cargo_art_clear and bounds.position.z>=RKBasement.stair_z()-.74 and bounds.end.z<=RKBasement.stair_z()+.74
 		for bag in clean.bags.values():
 			if int(bag.units)<clean.capacity and bag.state in ["floor","assistant","delivered"]:partial_seen=true
 		if not added_upper and descended[1] and collector.dropped_bags>0:

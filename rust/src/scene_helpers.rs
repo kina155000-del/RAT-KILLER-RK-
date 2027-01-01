@@ -302,7 +302,7 @@ impl RKSpatialRectIndex {
         self.native.candidates(point, radius, optimized)
     }
     #[func]
-    fn blocks_rect(
+    pub(crate) fn blocks_rect(
         &mut self,
         source: AnyArray,
         point: Vector2,
@@ -330,7 +330,7 @@ impl RKSpatialRectIndex {
         self.native.blocks_height(point, radius, height, optimized)
     }
     #[func]
-    fn blocks_overhead(
+    pub(crate) fn blocks_overhead(
         &mut self,
         source: AnyArray,
         point: Vector2,

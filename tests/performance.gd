@@ -19,14 +19,14 @@ func run()->void:
 	var probes:Array[Vector3]=[]
 	var sizes:Array[float]=[]
 	for i in 10000:
-		probes.append(Vector3(rng.randf_range(-13.2,13.2),0.0 if i%4!=0 else RKBasement.FLOOR_Y,rng.randf_range(-12.4,12.4)))
+		probes.append(Vector3(rng.randf_range(-13.2,13.2),0.0 if i%4!=0 else RKBasement.floor_y(),rng.randf_range(-12.4,12.4)))
 		sizes.append(rng.randf_range(.45,1.51))
 	var reference:Array[bool]=[]
 	var optimized:Array[bool]=[]
 	Profile.performance_mode=false
 	# Prime both caches; the timed comparison covers repeated exact queries.
 	stage.rat_clear_at(Vector3.ZERO,1.0);stage.clear_at(Vector3.ZERO)
-	stage.basement.clear_at(Vector3(5,RKBasement.FLOOR_Y,0))
+	stage.basement.clear_at(Vector3(5,RKBasement.floor_y(),0))
 	var start:=Time.get_ticks_usec()
 	for i in probes.size():
 		reference.append(stage.rat_clear_at(probes[i],sizes[i],i%2==0))

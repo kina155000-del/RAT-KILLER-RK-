@@ -26,7 +26,7 @@ func run()->void:
 	var t:=Time.get_ticks_msec()
 	for i in 360:
 		if i%90==0:
-			game.player.global_position=[Vector3(-7,0,-4),Vector3(-5,0,3),Vector3(4.5,RKBasement.FLOOR_Y,-5),Vector3(5,RKBasement.FLOOR_Y,3.7)][int(i/90)]
+			game.player.global_position=[Vector3(-7,0,-4),Vector3(-5,0,3),Vector3(4.5,RKBasement.floor_y(),-5),Vector3(5,RKBasement.floor_y(),3.7)][int(i/90)]
 			game.player.velocity=Vector3.ZERO
 			game.player.set_meta("rk_rat_noise",{"position":game.player.global_position,"radius":9.5,"frame":Engine.get_physics_frames()})
 		await get_tree().physics_frame

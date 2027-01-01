@@ -66,10 +66,10 @@ func run()->void:
 			var tx:Transform3D=batch.multimesh.get_instance_transform(i)
 			var scale_v:=tx.basis.get_scale()
 			var footprint:=Rect2(Vector2(tx.origin.x-scale_v.x*.5,tx.origin.z-scale_v.z*.5),Vector2(scale_v.x,scale_v.z))
-			visual_aperture_clear=visual_aperture_clear and not footprint.intersects(RKBasement.APERTURE)
+			visual_aperture_clear=visual_aperture_clear and not footprint.intersects(RKBasement.aperture())
 			grass_instances+=1
 	check(visual_aperture_clear and grass_instances==4,"decorative street grass has a real render opening for stairs")
-	check(RKBasement.STAIR_X1-RKBasement.STAIR_X0<4.1 and rad_to_deg(atan(RKBasement.DEPTH/(RKBasement.STAIR_X1-RKBasement.STAIR_X0)))>38.0 and RKBasement.APERTURE.position.x>4.9 and RKBasement.APERTURE.position.y>-8.55 and RKBasement.APERTURE.end.y<-5.8,"compact corner stairs with steep walkable angle")
+	check(RKBasement.stair_x1()-RKBasement.stair_x0()<4.1 and rad_to_deg(atan(RKBasement.depth()/(RKBasement.stair_x1()-RKBasement.stair_x0())))>38.0 and RKBasement.aperture().position.x>4.9 and RKBasement.aperture().position.y>-8.55 and RKBasement.aperture().end.y<-5.8,"compact corner stairs with steep walkable angle")
 	check(b.perches.size()>=19 and b.hideouts.size()>=5,"substantial clutter and genuine open hiding spaces")
 	var low:=0
 	var upper:=0
@@ -78,7 +78,7 @@ func run()->void:
 	for r in get_tree().get_nodes_in_group("rats"):
 		if r.basement_level:
 			low+=1
-			floors_ok=floors_ok and absf(r.position.y-RKBasement.FLOOR_Y)<.05
+			floors_ok=floors_ok and absf(r.position.y-RKBasement.floor_y())<.05
 			lower_move[r.get_instance_id()]=r.position
 		else:
 			upper+=1
@@ -91,7 +91,7 @@ func run()->void:
 		if r.stairs.active:
 			floors_ok=floors_ok and r.stairs.supported(r.position)
 		elif r.basement_level:
-			floors_ok=floors_ok and absf(r.position.y-RKBasement.FLOOR_Y)<.05 and (not b.is_stair(r.position) or b.lower_rat_landing(r.position,0.0))
+			floors_ok=floors_ok and absf(r.position.y-RKBasement.floor_y())<.05 and (not b.is_stair(r.position) or b.lower_rat_landing(r.position,0.0))
 			if lower_move.has(r.get_instance_id()) and r.position.distance_to(lower_move[r.get_instance_id()])>.1:moved+=1
 		else:floors_ok=floors_ok and absf(r.position.y)<.05 and not b.is_stair(r.position)
 		r.set_physics_process(false)
@@ -100,7 +100,7 @@ func run()->void:
 	# population away from this deterministic extraction fixture so an unrelated
 	# randomly spawned mouse cannot be killed/picked instead of its target.
 	for initial in get_tree().get_nodes_in_group("rats"):
-		initial.position=Vector3(2.5,RKBasement.FLOOR_Y,2.0) if initial.basement_level else Vector3(-12.0,0,-10.0)
+		initial.position=Vector3(2.5,RKBasement.floor_y(),2.0) if initial.basement_level else Vector3(-12.0,0,-10.0)
 	# Contract mode avoids random timed replacements during the fixture's
 	# exact one-rodent accounting; actual population was asserted above.
 	game.mode=1
@@ -110,12 +110,12 @@ func run()->void:
 	await walk(-PI/2,30)
 	check(p.is_on_floor() and p.global_position.x>7.6 and absf(p.global_position.y)<.12,"laundry former stair opening is fully walkable")
 	# Enter the rear storage through its ordinary doorway by actual movement.
-	p.global_position=Vector3(0,.10,RKBasement.STAIR_Z)
+	p.global_position=Vector3(0,.10,RKBasement.stair_z())
 	await ticks(6)
 	await walk(-PI/2,68)
 	print("STORAGE_ENTRY ",p.global_position)
 	check(p.global_position.x>3.0 and absf(p.global_position.y)<.12,"walks through storage doorway to basement entrance")
-	p.global_position=Vector3(RKBasement.STAIR_X0-.45,.10,RKBasement.STAIR_Z)
+	p.global_position=Vector3(RKBasement.stair_x0()-.45,.10,RKBasement.stair_z())
 	p.pitch=0.0;p.pivot.rotation.x=0.0
 	await ticks(5)
 	check(p.is_on_floor() and p.global_position.y>-.15,"upper rear storage floor supports player")
@@ -138,7 +138,7 @@ func run()->void:
 	check(not game.cleanup.collect(upper_id),"cannot collect upper corpse through ceiling")
 	# Controlled real lower virtual melee attack and persistent lower corpse.
 	var where:=p.global_position+Vector3(-.95,.02,.05)
-	where.y=RKBasement.FLOOR_Y
+	where.y=RKBasement.floor_y()
 	var target:=rat("common",where)
 	var target_id:=target.get_instance_id()
 	await aim(where+Vector3(0,.16,0))
@@ -166,7 +166,7 @@ func run()->void:
 	check(not trap.reachable(high),"trap cannot trigger or lure across ceiling")
 	high.lure(trap.global_position,1)
 	check(high.lure_time==0,"different-floor bait ignored")
-	var captive:=rat("mouse",Vector3(trap.global_position.x,RKBasement.FLOOR_Y,trap.global_position.z))
+	var captive:=rat("mouse",Vector3(trap.global_position.x,RKBasement.floor_y(),trap.global_position.z))
 	var captive_id:=captive.get_instance_id()
 	await ticks(9)
 	check(captive.dead and game.cleanup.records.has(captive_id) and game.cleanup.records[captive_id].position.y<-3.0,"native lower trap eliminates but pays only if collected")
@@ -185,13 +185,13 @@ func run()->void:
 	check(b.clear_at(shelter,float(RKRules.species().common.size)*.35,true,float(RKRules.species().common.size)*.455) and b.clear_at(shelter,float(RKRules.species().tank.size)*.35,true,float(RKRules.species().tank.size)*.455) and not b.clear_at(shelter,1.52*.35,true,1.52*.455),"smaller common and tank fit shelf; former tank dimensions blocked")
 	var nav:=b.grid_for(float(RKRules.species().common.size))
 	check(not nav.is_point_solid(Vector2i(roundi(shelter.x/b.NAV_CELL),roundi(shelter.z/b.NAV_CELL))) and b.grid_for(float(RKRules.species().common.size))==nav,"independent basement grid cache, shelter on correct floor")
-	var fleeing:=rat("common",Vector3(2.65,RKBasement.FLOOR_Y,-7.15))
+	var fleeing:=rat("common",Vector3(2.65,RKBasement.floor_y(),-7.15))
 	fleeing.set_physics_process(true)
 	check(fleeing.seek_refuge(),"actual lower rodent chooses a cellar refuge")
 	for i in 90:
 		await ticks(1)
 		if fleeing.hiding:break
-	check(fleeing.hiding and is_equal_approx(fleeing.position.y,RKBasement.FLOOR_Y),"actual lower rodent enters shelf and hides without floor change")
+	check(fleeing.hiding and is_equal_approx(fleeing.position.y,RKBasement.floor_y()),"actual lower rodent enters shelf and hides without floor change")
 	fleeing.set_physics_process(false)
 	await walk(-PI/2,13)
 	await walk(0,46)
@@ -209,13 +209,13 @@ func run()->void:
 	check(game.cleanup.carried==1,"same bag picked up on ramp")
 	await walk(PI/2,94)
 	print("UPPER_RETURN ",p.global_position)
-	check(p.global_position.y>-.20 and p.global_position.x<RKBasement.STAIR_X0+.05 and game.cleanup.carried==1,"walks upstairs carrying same bag")
+	check(p.global_position.y>-.20 and p.global_position.x<RKBasement.stair_x0()+.05 and game.cleanup.carried==1,"walks upstairs carrying same bag")
 	check(game.earned==0,"no payout until actual delivery")
 	# Guard rail resists sideways approach from upper utility floor.
-	p.global_position=Vector3(7.0,.08,RKBasement.APERTURE.position.y-.46)
+	p.global_position=Vector3(7.0,.08,RKBasement.aperture().position.y-.46)
 	await ticks(5)
 	await walk(PI,28)
-	check(p.global_position.y>-.18 and p.global_position.z<RKBasement.APERTURE.position.y,"upper corner railing physically blocks lateral fall")
+	check(p.global_position.y>-.18 and p.global_position.z<RKBasement.aperture().position.y,"upper corner railing physically blocks lateral fall")
 	# Separate existing extraction route harness starts at the truck's reach.
 	p.global_position=game.vehicle.load_position()+Vector3(0,.1,0)
 	await ticks(3)

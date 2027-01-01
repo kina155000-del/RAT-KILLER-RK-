@@ -46,7 +46,7 @@ func safe_approach(id:String)->bool:
 	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.body_radius();capsule.height=RKPlayer.standing_height()
 	for dist in [1.25,0.95,1.55,1.85]:
 		for lateral in [0.0,-0.4,0.4,-0.7,0.7]:
-			var where:Vector3=Vector3(target.x,RKBasement.FLOOR_Y+.10 if id=="sotano" else .10,target.z)+sw.normal*float(dist)+tangent*float(lateral)
+			var where:Vector3=Vector3(target.x,RKBasement.floor_y()+.10 if id=="sotano" else .10,target.z)+sw.normal*float(dist)+tangent*float(lateral)
 			var query:=PhysicsShapeQueryParameters3D.new()
 			query.shape=capsule
 			query.transform=Transform3D(Basis.IDENTITY,where+Vector3(0,.86,0))

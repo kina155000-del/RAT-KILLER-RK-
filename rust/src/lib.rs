@@ -1259,3 +1259,5 @@ mod house_geometry_native;
 mod cleanup_native;
 
 mod house_layout_native;
+
+mod basement_native;

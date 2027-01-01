@@ -54,7 +54,7 @@ func run()->void:
 	game.mode=1
 	for r in get_tree().get_nodes_in_group("rats"):
 		r.set_physics_process(false)
-		r.position=Vector3(2.5,RKBasement.FLOOR_Y,2) if r.basement_level else Vector3(-12,0,-10)
+		r.position=Vector3(2.5,RKBasement.floor_y(),2) if r.basement_level else Vector3(-12,0,-10)
 	game.player.global_position=Vector3(-4.6,0,-1.2)
 	await ticks(3)
 	var bed:=await jump_case("common",Vector3(-5.65,0,-.85),"cama")

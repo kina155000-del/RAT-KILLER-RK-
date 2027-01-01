@@ -44,7 +44,7 @@ func run()->void:
 	mark_check("rug",Vector3(-6.8,0,3.5),.065,1)
 	mark_check("garden",Vector3(4.7,0,10.4),-.025,1)
 	mark_check("patio",Vector3(-.45,0,-10.9),.0275,1)
-	mark_check("cellar",Vector3(5.7,RKBasement.FLOOR_Y,0),RKBasement.FLOOR_Y,2)
+	mark_check("cellar",Vector3(5.7,RKBasement.floor_y(),0),RKBasement.floor_y(),2)
 	var perch:Dictionary={}
 	for entry in game.stage.upper_perches:
 		if entry.name=="mesa_sala":perch=entry;break

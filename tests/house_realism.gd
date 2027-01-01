@@ -100,7 +100,7 @@ func run()->void:
 			if not room.grow(.025).encloses(ra):
 				print("OUTSIDE_ROOM ",a.id," ",ra," ",room);bounds_count+=1
 		if a.flat:continue
-		if ra.intersects(RKBasement.APERTURE):print("STAIR_BLOCK ",a.id);bounds_count+=1
+		if ra.intersects(RKBasement.aperture()):print("STAIR_BLOCK ",a.id);bounds_count+=1
 		for j in range(i+1,stage.furniture_geometry.size()):
 			var b:Dictionary=stage.furniture_geometry[j]
 			if b.flat:continue
