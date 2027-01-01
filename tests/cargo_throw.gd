@@ -60,6 +60,8 @@ func run()->void:
 	check(sliders.size()==1,"settings sensitivity slider present")
 	if sliders.size()==1:sliders[0].value=0.9
 	check(Profile.load_profile() and absf(Profile.sensitivity-.9)<.000001,"sensitivity 0.9 survives actual save/reload")
+	check(Profile.upgrade_equipment("carry") and Profile.equipment_value("carry")==2,"two-bag harness via real upgrade")
+	var wallet:=Profile.coins
 	game.mode=0
 	game.duration=600
 	game.start_match()
@@ -74,7 +76,69 @@ func run()->void:
 	for i in trials.size():
 		var id:=await collect_bag()
 		check(await throw_at(trials[i][0],trials[i][1],id),"cargo throw "+str(i))
+	var cleanup:RKCleanup=game.cleanup
+	var vehicle:RKExtractionVehicle=game.vehicle
+	check(vehicle.loaded_bags==5 and vehicle.cargo.get_child_count()==5 and Profile.cargo_delivered==10,"five physical cargo bags and journal count")
+	# Atomic save failure must recover the bag, never classify it as delivered.
+	var id:=await collect_bag()
+	var tmp:=ProjectSettings.globalize_path(Profile.SAVE_PATH+".tmp")
+	check(DirAccess.make_dir_absolute(tmp)==OK,"inject actual storage error")
+	check(not await throw_at(Vector3(-2.0,.06,1.55),Vector3(0,1.32,1.55),id) and cleanup.bags[id].state=="floor" and vehicle.loaded_bags==5 and Profile.cargo_delivered==10,"failed checkpoint leaves recoverable bag and no duplicate cargo")
+	check(DirAccess.remove_absolute(tmp)==OK,"restore writable storage")
+	game.player.global_position=cleanup.bags[id].position+Vector3(0,.12,.5)
+	await ticks(3)
+	check(cleanup.pickup(id),"recover undelivered bag")
+	game.player.toggle_crouch()
+	await ticks(30)
+	check(game.player.is_crouching(),"real crouched posture")
+	check(await throw_at(Vector3(-1.50,.06,1.55),Vector3(0,1.32,1.55),id),"crouched close throw clears side rail")
+	game.player.toggle_crouch()
+	await ticks(30)
+	# A deliberate outside throw remains a physical floor bag, regardless of
+	# proximity of the truck and with two empty cargo slots.
+	var miss:=await collect_bag()
+	check(not await throw_at(Vector3(0,.06,4.4),Vector3(0,.2,8),miss) and cleanup.bags[miss].state=="floor" and vehicle.loaded_bags==6,"missed throw receives no proximity credit")
+	game.player.global_position=cleanup.bags[miss].position+Vector3(0,.12,.5)
+	await ticks(3)
+	check(cleanup.pickup(miss),"missed bag can be retrieved")
+	var second:=await collect_bag()
+	check(cleanup.hand.size()==2 and second!=miss,"two independent bag manifests held")
+	game.player.global_position=vehicle.truck.to_global(Vector3(0,.06,4.4))
+	await ticks(3)
+	Helper.aim(game,vehicle.truck.to_global(Vector3(0,1.32,1.55)))
+	Input.action_press("rk_throw_bag")
+	await ticks(2)
+	Input.action_release("rk_throw_bag")
+	await ticks(2)
+	Input.action_press("rk_throw_bag")
+	await ticks(2)
+	Input.action_release("rk_throw_bag")
+	check(cleanup.flying.has(second) and cleanup.flying.has(miss) and cleanup.hand.is_empty(),"two real simultaneous flights")
+	await ticks(180)
+	check(vehicle.loaded_bags==8 and vehicle.free_bags()==0 and vehicle.cargo.get_child_count()==8 and cleanup.delivered==16 and Profile.cargo_delivered==16,"both flights deliver once; cargo reaches exact capacity")
+	var overflow:=await collect_bag()
+	check(not await throw_at(Vector3(0,.06,3.2),Vector3(0,1.32,1.55),overflow) and cleanup.bags[overflow].state=="floor" and vehicle.loaded_bags==8 and Profile.cargo_delivered==16,"full truck rejects overflow and retains bag")
+	game.player.global_position=cleanup.bags[overflow].position+Vector3(0,.12,.5)
+	await ticks(3)
+	check(cleanup.pickup(overflow),"overflow bag recoverable")
+	game.player.global_position=Vector3(0,.12,8.7)
+	await ticks(3)
+	Helper.aim(game,Vector3(0,.2,7.8))
+	check(cleanup.drop() and cleanup.hand.is_empty(),"leave overflow behind for departure")
+	var expected:=0.0
+	var n:=0
+	for rec:Dictionary in cleanup.records.values():
+		if rec.state=="delivered":expected+=float(rec.reward);n+=1
+	check(n==16 and expected==cleanup.delivered_reward and expected==Profile.cargo_reward and Profile.coins==wallet,"exact manifest sum, no early wallet pay")
+	game.remaining_time=.001
+	game._process(.01)
+	check(game.cleanup_mode,"actual objective completed; no automatic result")
+	var contract:=RKRules.contract_bonus(int(Profile.equipment_value("contract")),game.difficulty)
+	await Helper.depart(game)
+	check(game.state=="result" and game.settled and game.result_success and game.earned==expected+contract,"explicit road departure settles real cargo plus independent contract")
+	check(Profile.coins==wallet+expected+contract and Profile.cargo_session==0 and Profile.cargo_reward==0 and Profile.cargo_delivered==0,"durable result with no duplicate reward")
+	game._on_departed()
+	check(Profile.coins==wallet+expected+contract,"duplicate departure rejected")
+	check(Profile.load_profile() and absf(Profile.sensitivity-.9)<.000001 and Profile.coins==wallet+expected+contract and Profile.cargo_session==0,"reload preserves sensitivity, exact coins and cleared journal")
 	print("RK CARGO THROW ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)
-
-# Regression fixture for real truck throws.
