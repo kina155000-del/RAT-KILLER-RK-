@@ -80,7 +80,7 @@ impl RKInputBindings{
       },_=>"?".into()
     };GString::from(&s)
  }
- #[func] fn label_for(overrides:VarDictionary,id:GString,family:GString)->GString{
+ #[func] pub(crate) fn label_for(overrides:VarDictionary,id:GString,family:GString)->GString{
     let names:Vec<String>=Self::bindings(overrides,id,family).iter_shared().map(|v|Self::spec_label(v.to::<VarDictionary>()).to_string()).collect();
     if names.is_empty(){"Sin asignar".into()}else{GString::from(&names.join(" / "))}
  }

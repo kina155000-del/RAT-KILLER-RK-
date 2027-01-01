@@ -1261,3 +1261,5 @@ mod cleanup_native;
 mod house_layout_native;
 
 mod basement_native;
+
+mod hud_native;

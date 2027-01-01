@@ -136,7 +136,7 @@ impl RKRules{
  }
  #[func] fn next_rank_text(kills:i64)->GString{let rank=Self::rank_index(kills);let ranks=Self::ranks();if rank>=ranks.len() as i64-1{return "Rango máximo".into();}let d=ranks.at((rank+1) as usize).to::<VarDictionary>();GString::from(&format!("{} en {} bajas (+{} monedas)",d.get_or_nil("name").to::<GString>(),read_i(&d,"kills")-kills,read_i(&d,"reward")))}
  #[func] fn roll_species(d:i64,rng:Gd<RandomNumberGenerator>)->GString{RKRustCore::roll_species(d,rng.upcast())}
- #[func] fn target(d:i64,m:i64)->i64{RKRustCore::target(d,m)}
+ #[func] pub(crate) fn target(d:i64,m:i64)->i64{RKRustCore::target(d,m)}
  #[func] fn reward_for(id:GString,active:bool)->f64{RKRustCore::reward_for(id,active)}
- #[func] fn money(amount:f64)->GString{let s=format!("{amount:.1}");GString::from(&s.strip_suffix(".0").unwrap_or(&s).replace('.',","))}
+ #[func] pub(crate) fn money(amount:f64)->GString{let s=format!("{amount:.1}");GString::from(&s.strip_suffix(".0").unwrap_or(&s).replace('.',","))}
 }

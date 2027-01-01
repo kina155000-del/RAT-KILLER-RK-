@@ -40,6 +40,7 @@ pub struct RKBasement {
 }
 #[godot_api]
 impl RKBasement{
+ #[func] fn nav_cell()->f64{CELL}
  #[func] fn depth()->f64{DEPTH}
  #[func] fn floor_y()->f64{FLOOR as f64}
  #[func] fn stair_x0()->f64{X0}

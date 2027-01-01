@@ -414,7 +414,7 @@ pub struct RKCoin {}
 #[godot_api]
 impl RKCoin {
     #[func]
-    fn texture() -> Gd<Texture2D> {
+    pub(crate) fn texture() -> Gd<Texture2D> {
         ResourceLoader::singleton()
             .load("res://assets/ui/rat_coin.svg")
             .expect("coin art")
