@@ -191,9 +191,32 @@ jobs:
           path: logs/
           if-no-files-found: ignore
 
+  windows_native:
+    name: Rust MSVC x64
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and test native Windows library
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup run 1.101.0 cargo test --locked --release --manifest-path rust/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
+          rustup run 1.101.0 cargo build --locked --release --manifest-path rust/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "Rust build failed" }
+          if (-not (Test-Path rust/target/release/rk_native.dll)) { throw "Missing MSVC dll" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK-Rust-msvc-dll
+          path: rust/target/release/rk_native.dll
+          if-no-files-found: error
+
   desktop:
     name: ${{ matrix.platform }}
-    needs: verify
+    needs: [verify, windows_native]
     runs-on: ubuntu-22.04
     container: barichello/godot-ci:4.4.1
     timeout-minutes: 25
@@ -226,7 +249,12 @@ jobs:
           set -euo pipefail
           apt-get update -qq
           apt-get install -y --no-install-recommends build-essential curl ca-certificates
-          if [[ "$KIND" == win ]]; then apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64; bash tools/build_rust_native.sh win; else bash tools/build_rust_native.sh linux; fi
+          bash tools/build_rust_native.sh linux
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'win'
+        with:
+          name: RK-Rust-msvc-dll
+          path: native
       - name: Instalar Python para verificar y empaquetar Windows
         if: matrix.kind == 'win'
         shell: bash
@@ -263,7 +291,9 @@ jobs:
             tar -czf "dist/$PACKAGE" -C build/desktop .
             tar -tzf "dist/$PACKAGE"
           else
-            test -n "$(find build/desktop -name rk_native.dll -print -quit)"
+            test -s build/desktop/rk_native.dll
+            cmp native/rk_native.dll build/desktop/rk_native.dll
+            test -s build/desktop/RK.pck
             python3 -c 'import pathlib, sys; assert pathlib.Path(sys.argv[1]).open("rb").read(2)==b"MZ"' "build/desktop/$EXE"
             python3 -m zipfile -c "dist/$PACKAGE" build/desktop/*
             python3 -m zipfile -t "dist/$PACKAGE"
@@ -345,12 +375,40 @@ jobs:
           Expand-Archive package/RK-Win.zip -DestinationPath extracted
           $exe = Get-ChildItem extracted -Recurse -Filter RK.exe | Select-Object -First 1
           if (-not $exe) { throw "No exported Windows executable" }
+          $dll = Join-Path $exe.Directory.FullName "rk_native.dll"
+          if (-not (Test-Path $dll)) { throw "Missing DLL" }
+          if (-not (Test-Path (Join-Path $exe.Directory.FullName "RK.pck"))) { throw "Missing PCK" }
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DllCheck {
+              [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+              public static extern IntPtr LoadLibraryW(string path);
+              [DllImport("kernel32.dll", CharSet=CharSet.Ansi, ExactSpelling=true, SetLastError=true)]
+              public static extern IntPtr GetProcAddress(IntPtr module, string symbol);
+              [DllImport("kernel32.dll")]
+              public static extern bool FreeLibrary(IntPtr module);
+          }
+          '@
+          $handle = [DllCheck]::LoadLibraryW($dll)
+          if ($handle -eq [IntPtr]::Zero) { throw "Windows loader error: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+          if ([DllCheck]::GetProcAddress($handle, "gdext_rust_init") -eq [IntPtr]::Zero) { throw "Missing entry symbol" }
+          [DllCheck]::FreeLibrary($handle) | Out-Null
+          Write-Host "Windows loader verified native DLL and entry symbol"
           $env:APPDATA = Join-Path $env:RUNNER_TEMP "rk_rust_profile"
           New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
           $log = Join-Path $env:RUNNER_TEMP "rk_rust_windows.log"
-          $process = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.Directory.FullName -ArgumentList @("--headless", "--quit-after", "600", "--log-file", "`"$log`"") -Wait -PassThru
+          $process = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.Directory.FullName -ArgumentList @("--headless", "--verbose", "--quit-after", "600", "--log-file", "`"$log`"") -Wait -PassThru
           Get-Content $log
           if ($process.ExitCode -ne 0) { throw "Windows game failed" }
           if (-not (Select-String -Path $log -SimpleMatch "RK NATIVE ACTIVE rk-native 0.1.0")) { throw "Rust did not load" }
           if (-not (Select-String -Path $log -SimpleMatch "RK LOBBY READY")) { throw "Lobby did not open" }
           if (Select-String -Path $log -Pattern "SCRIPT ERROR|Parse Error") { throw "Script error" }
+
+      - name: Preserve Windows startup diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-diagnostico-windows-boot
+          path: ${{ runner.temp }}/rk_rust_windows.log
+          if-no-files-found: ignore

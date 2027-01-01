@@ -20,7 +20,7 @@ final escrita enteramente en Rust.
   maestría y mejoras.
 - `rust/src/profile.rs`: compras, selección de equipo, tres ayudantes de cada
   rol, códigos secretos, checkpoint de carga y liquidación exactamente una
-  vez. Godot conserva la escritura atómica y recuperación de perfiles.
+  vez. La escritura atómica y la recuperación física se ejecutan en Rust.
 - `rust/src/cargo.rs`: elección de bolsa, capacidad, manifiesto único y
   validación de entrega. La escena sigue siendo responsable de colisiones,
   animaciones y de confirmar el guardado.
@@ -71,8 +71,7 @@ godot --headless --editor --path . --import --quit
 godot --path .
 ```
 
-En Linux se pueden preparar también los destinos de Windows GNU y Android
-con `tools/build_rust_native.sh win` o `tools/build_rust_native.sh android <NDK>`.
+CI genera el DLL de Windows con MSVC en un runner Windows nativo, comprueba la carga del DLL y el arranque real del EXE exportado con PCK separado. Android se prepara con `tools/build_rust_native.sh android <NDK>`; el destino GNU de Windows es sólo una opción local.
 Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 `RK NATIVE ACTIVE rk-native 0.1.0` y `RK LOBBY READY`.
 
