@@ -1,0 +1,59 @@
+name: Preview nine-helper economy and UI
+on:
+  push:
+    branches: [qa/rk-nine-helper-economy]
+permissions:
+  contents: read
+concurrency:
+  group: rk-nine-helper-economy
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native storefront, migration and control regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
+          mkdir -p logs
+          timeout -k 10s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
+          qa="$(mktemp -d /tmp/rk_economy_qa.XXXXXX)"
+          trap 'rm -rf "$qa"' EXIT
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_helper_roster_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/helper_roster.tscn 2>&1 | tee logs/helper-roster.log
+          grep -Fx 'RK HELPER ROSTER 37/37' logs/helper-roster.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_helper_roster_qa" timeout -k 10s 90s godot --headless --path . res://tests/helper_roster.tscn -- verify 2>&1 | tee logs/helper-roster-restart.log
+          grep -Fx 'RK HELPER ROSTER 4/4' logs/helper-roster-restart.log
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret-codes.log
+          grep -Fx 'RK SECRET CODES 38/38' logs/secret-codes.log
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/mission_unlock.tscn 2>&1 | tee logs/mission-unlock.log
+          grep -Fx 'RK MISSION CODE 28/28' logs/mission-unlock.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 90s godot --headless --path . res://tests/mission_unlock.tscn -- verify 2>&1 | tee logs/mission-unlock-restart.log
+          grep -Fx 'RK MISSION CODE 8/8' logs/mission-unlock-restart.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
+          grep -Fx 'RK HUD CHECKS 64/64' logs/hud-ui.log
+          XDG_DATA_HOME="$qa/controls" timeout -k 10s 180s godot --headless --path . res://tests/controls.tscn 2>&1 | tee logs/controls.log
+          grep -Fx 'RK controls: 60/60 passed' logs/controls.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
+          grep -Fx 'RK CATALOG CHECKS 65/65' logs/shop-catalog.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
+          grep -Fx 'RK ARSENAL CHECKS 134/134' logs/arsenal.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/economy" timeout -k 10s 180s godot --headless --path . res://tests/economy.tscn 2>&1 | tee logs/economy.log
+          grep -Fx 'RK ECONOMY CHECKS 112/112' logs/economy.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/mastery" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/mastery.tscn 2>&1 | tee logs/mastery.log
+          grep -Fx 'RK MASTERY 40/40' logs/mastery.log
+          RK_ISOLATED_TEST=1 RK_PROFILE_FIX_QA=1 XDG_DATA_HOME="$qa/rk_profile_precision_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/profile_save_precision.tscn 2>&1 | tee logs/profile-precision.log
+          grep -Fx 'RK PROFILE SAVE PRECISION 27/27' logs/profile-precision.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/*.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-nine-helper-profile-ui-logs
+          path: logs/
