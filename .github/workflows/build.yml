@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri python3
           bash tools/setup_godot_ci.sh
       - name: Importar proyecto y probar
         shell: bash
@@ -40,6 +40,8 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d /tmp/rk_startup_qa.XXXXXX)" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/startup.tscn 2>&1 | tee logs/startup.log
           grep -Fx 'RK STARTUP 14/14' logs/startup.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL' logs/startup.log; then exit 1; fi
+          timeout -k 15s 240s python3 tests/run_forced_close_reopen.py --engine "$(command -v godot)" 2>&1 | tee logs/forced-close-reopen.log
+          grep -Fx 'RK FORCED CLOSE 13/13 STARTUPS AND 4/4 REAL PROCESS KILLS' logs/forced-close-reopen.log
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 180s godot --headless --path . res://tests/smoke.tscn 2>&1 | tee logs/smoke.log
           grep -Fx 'RK smoke tests failures: 0' logs/smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/smoke.log; then exit 1; fi
@@ -72,7 +74,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/pc-performance" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/pc_performance.tscn 2>&1 | tee logs/pc-performance.log
           grep -Fx 'RK PC PERFORMANCE 13/13' logs/pc-performance.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_hud_qa" timeout -k 10s 180s godot --headless --path . res://tests/hud_ui.tscn 2>&1 | tee logs/hud-ui.log
-          grep -Fx 'RK HUD CHECKS 55/55' logs/hud-ui.log
+          grep -Fx 'RK HUD CHECKS 58/58' logs/hud-ui.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_catalog_qa" timeout -k 10s 180s godot --headless --path . res://tests/shop_catalog.tscn 2>&1 | tee logs/shop-catalog.log
           grep -Fx 'RK CATALOG CHECKS 65/65' logs/shop-catalog.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_arsenal_qa" timeout -k 10s 180s godot --headless --path . res://tests/arsenal.tscn 2>&1 | tee logs/arsenal.log
@@ -97,6 +99,10 @@ jobs:
           grep -Fx 'RK LOGISTICS 32/32' logs/logistics.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_logistics_tiers_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/logistics_tiers.tscn 2>&1 | tee logs/logistics-tiers.log
           grep -Fx 'RK LOGISTICS TIERS 23/23' logs/logistics-tiers.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_collector_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/collector_robot.tscn 2>&1 | tee logs/collector-robot.log
+          grep -Fx 'RK COLLECTOR ROBOT 31/31' logs/collector-robot.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_helpers_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/mission_helpers.tscn 2>&1 | tee logs/mission-helpers.log
+          grep -Fx 'RK MISSION HELPERS 25/25' logs/mission-helpers.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
           grep -Fx 'RK VEHICLE CHECKS 28/28' logs/vehicle.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_crouch_qa" timeout -k 10s 180s godot --headless --path . res://tests/crouch.tscn 2>&1 | tee logs/crouch.log
@@ -131,6 +137,10 @@ jobs:
           grep -E '^RK RAT SIZE ([0-9]+)/\1$' logs/rat-size.log
           LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret-codes.log
           grep -Fx 'RK SECRET CODES 38/38' logs/secret-codes.log
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/mission_unlock.tscn 2>&1 | tee logs/mission-unlock.log
+          grep -Fx 'RK MISSION CODE 28/28' logs/mission-unlock.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 90s godot --headless --path . res://tests/mission_unlock.tscn -- verify 2>&1 | tee logs/mission-unlock-restart.log
+          grep -Fx 'RK MISSION CODE 8/8' logs/mission-unlock-restart.log
           RK_ISOLATED_TEST=1 RK_PROFILE_FIX_QA=1 XDG_DATA_HOME="$qa/rk_profile_precision_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/profile_save_precision.tscn 2>&1 | tee logs/profile-precision.log
           grep -Fx 'RK PROFILE SAVE PRECISION 27/27' logs/profile-precision.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
@@ -149,7 +159,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,mastery,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,mastery,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,collector-robot,mission-helpers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,mission-unlock,mission-unlock-restart,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

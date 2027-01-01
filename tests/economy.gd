@@ -70,7 +70,7 @@ func run() -> void:
 	check(Profile.load_profile() and Profile.coins==12000 and Profile.total_kills==24 and Profile.matches==5 and Profile.wins==3,"unversioned v1 preserves balance and stats")
 	check(Profile.weapons=={"broom":2,"pistol":4} and Profile.suits==["basic","reinforced"],"owned inventory normalized, unknowns rejected")
 	check(Profile.equipped_weapon=="pistol" and Profile.equipped_suit=="reinforced" and is_equal_approx(Profile.sensitivity,1.7) and Profile.quality==0,"legacy equipment and settings")
-	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==9,"migration writes schema 9")
+	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(PATH)).schema_version==Profile.SCHEMA_VERSION,"migration writes current schema")
 	check(FileAccess.file_exists(PATH+".bak"),"previous valid copy retained")
 	Profile.total_kills=400 # Rank needed by the items bought below.
 	Mission.certify_qa_licenses()

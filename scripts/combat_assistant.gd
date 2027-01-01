@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## A single visible combat employee, independent of the transport employee.
 ## Decisions are bounded, navigation uses real walkable supports, rewards come
 ## exclusively from the same roder death/collection ledger as player attacks.
+const Art=preload("res://scripts/robot_art.gd")
 const Navigation=preload("res://scripts/logistics_navigation.gd")
 var game:Node
 var stage:RKHouse
@@ -23,7 +24,12 @@ var attacks:=0
 var stopped:=false
 var art:Node3D
 var tool:Node3D
-var rig:Dictionary={}
+var wheels:Array[Node3D]=[]
+var chassis:Node3D
+var turret:Node3D
+var muzzle:Node3D
+var pulse_color:=Color(.30,.92,.85)
+var pulse_count:=0
 var floor_layer:=1
 var retry:Dictionary={}
 
@@ -39,38 +45,45 @@ func setup(owner:Node,level:int)->void:
 	capsule.radius=.22;capsule.height=1.43
 	shape.shape=capsule;shape.position.y=.74
 	add_child(shape)
-	global_position=game.vehicle.load_position()+Vector3(.65,.12,-.60)
+	global_position=game.vehicle.load_position()+Vector3(-.65,.12,.70)
 	# Reuse the transport employee's lazily generated graph, when present.
-	navigation=game.cleanup.assistant.navigation if is_instance_valid(game.cleanup.assistant) else Navigation.new(stage)
+	navigation=game.cleanup.assistant.navigation if is_instance_valid(game.cleanup.assistant) else (game.cleanup.collector.navigation if is_instance_valid(game.cleanup.collector) else Navigation.new(stage))
 	make_model()
 
 func make_model()->void:
 	art=Node3D.new();art.name="FighterArt";add_child(art)
-	if tier<3:
-		var human:=RKVisuals.exterminator(art,"basic" if tier==1 else "reinforced","broom" if tier==1 else "pistol")
-		human.scale=Vector3.ONE*.85
-		RKVisuals.shape(human,"box",Vector3(-.16,1.31,-.22),Vector3(.18,.10,.045),Color(.98,.32,.17),Vector3.ZERO,.2)
-		tool=human.get_node("EquippedWeapon")
-		for key in ["ThighL","ThighR","ShinL","ShinR"]:rig[key]=human.find_child(key,true,false)
-	else:
-		# Armored service automaton, distinct from the wheeled logistics cart.
-		var alloy:=Color(.22,.27,.32)
-		var panel:=Color(.87,.33,.08)
-		var led:=Color(.28,.94,1)
-		RKVisuals.shape(art,"box",Vector3(0,.75,0),Vector3(.52,.55,.32),alloy)
-		RKVisuals.shape(art,"box",Vector3(0,.82,-.19),Vector3(.37,.35,.08),panel)
-		RKVisuals.shape(art,"cylinder",Vector3(0,1.14,0),Vector3(.34,.24,.32),alloy)
-		RKVisuals.shape(art,"box",Vector3(0,1.17,-.18),Vector3(.26,.075,.045),led,Vector3.ZERO,1.2)
-		for side in [-1,1]:
-			var leg:=Node3D.new();leg.position=Vector3(side*.16,.49,0);art.add_child(leg)
-			rig["ThighL" if side<0 else "ThighR"]=leg
-			RKVisuals.shape(leg,"box",Vector3(0,-.16,0),Vector3(.16,.32,.16),alloy)
-			RKVisuals.shape(leg,"box",Vector3(0,-.36,-.045),Vector3(.19,.16,.28),panel)
-			RKVisuals.shape(art,"sphere",Vector3(side*.33,.93,0),Vector3(.24,.23,.24),alloy)
-			RKVisuals.shape(art,"box",Vector3(side*.34,.71,-.035),Vector3(.15,.37,.16),alloy)
-		tool=RKVisuals.weapon(art,"pulse_launcher")
-		tool.position=Vector3(.24,.80,-.24);tool.scale=Vector3.ONE*.47
-	for mesh in art.find_children("*","MeshInstance3D",true,false):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var model:=Art.combat(art,tier)
+	wheels.assign(model.wheels)
+	chassis=model.chassis
+	turret=model.turret
+	tool=model.emitter
+	muzzle=model.muzzle
+	pulse_color=model.color
+
+func point_emitter(point:Vector3)->void:
+	var local:=art.to_local(point)
+	turret.rotation.y=atan2(-local.x,-local.z)
+	var aim:=turret.to_local(point)
+	var horizontal:=Vector2(aim.x,aim.z).length()
+	tool.rotation.x=clampf(atan2(aim.y,horizontal),-.30,.30)
+
+func show_arcade_pulse(point:Vector3)->void:
+	# Purely cosmetic stylized orb, separate from existing game-only attack
+	# accounting. No physical projectile mechanics or extra damage.
+	point_emitter(point)
+	var pulse:=Node3D.new()
+	pulse.name="RKCombatPulse"
+	pulse.set_meta("rk_virtual_only",true)
+	game.world.add_child(pulse)
+	pulse.global_position=muzzle.global_position
+	RKVisuals.shape(pulse,"sphere",Vector3.ZERO,Vector3.ONE*.14,pulse_color,Vector3.ZERO,2.0)
+	RKVisuals.shape(pulse,"sphere",Vector3.ZERO,Vector3.ONE*.085,Color.WHITE,Vector3.ZERO,2.6)
+	for view in pulse.find_children("*","VisualInstance3D",true,false):view.layers=floor_layer
+	pulse_count+=1
+	var tween:=pulse.create_tween()
+	tween.tween_property(pulse,"global_position",point,.13)
+	tween.tween_property(pulse,"scale",Vector3.ONE*.15,.07)
+	tween.tween_callback(pulse.queue_free)
 
 func cease()->void:
 	stopped=true;target=null;path.clear();velocity=Vector3.ZERO
@@ -102,10 +115,7 @@ func attack(rat:RKRat)->bool:
 	if rat.dead:kills+=1
 	elif rat.escape!=null:
 		rat.escape.remember(global_position,3.5,.85)
-	if tier>1:
-		var flash:=RKVisuals.shape(art,"sphere",Vector3(.25,.9,-.57),Vector3(.10,.10,.10),Color(.48,.91,1) if tier==3 else Color(1,.75,.32),Vector3.ZERO,2.0)
-		flash.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		flash.create_tween().tween_callback(flash.queue_free).set_delay(.08)
+	show_arcade_pulse(point)
 	return true
 
 func candidates()->Array[Dictionary]:
@@ -156,14 +166,14 @@ func door_wait(next:Vector3)->bool:
 	return false
 
 func update_art(delta:float,moving:bool)->void:
-	var step:=sin(phase*float(spec.speed)*2.5)*.43 if moving else 0.0
-	for i in 2:
-		var tag:="L" if i==0 else "R"
-		var joint:Node3D=rig.get("Thigh"+tag)
-		if is_instance_valid(joint):joint.rotation.x=lerpf(joint.rotation.x,step*(1 if i==0 else -1),minf(1,delta*12))
-		var shin:Node3D=rig.get("Shin"+tag)
-		if is_instance_valid(shin):shin.rotation.x=lerpf(shin.rotation.x,maxf(0,-step*(1 if i==0 else -1)),minf(1,delta*12))
-	if is_instance_valid(tool):tool.rotation.x=lerpf(tool.rotation.x,-.48 if swing>0 and tier==1 else .20 if swing>0 else -.04,minf(1,delta*16))
+	if moving:
+		for wheel in wheels:wheel.rotation.x=wrapf(wheel.rotation.x-float(spec.speed)*delta/.145,-PI,PI)
+	if is_instance_valid(chassis):chassis.position.y=sin(phase*18.0)*.003 if moving else 0.0
+	if valid_target(target):point_emitter(aim_point(target))
+	else:
+		turret.rotation.y=lerp_angle(turret.rotation.y,0.0,minf(delta*8.0,1.0))
+		tool.rotation.x=lerpf(tool.rotation.x,0.0,minf(delta*8.0,1.0))
+
 	var layer:=2 if global_position.y<-1.6 else 1
 	if layer!=floor_layer:
 		floor_layer=layer

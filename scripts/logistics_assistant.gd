@@ -69,50 +69,13 @@ func build_model()->void:
 		build_robot()
 	for mesh in body_art.find_children("*","MeshInstance3D",true,false):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-# Driverless cargo mini-truck on six wheels: sensor nose with no face, open
-# bed with side walls, spinning lidar-style beacon and five load lamps. Front is -Z.
+# The cargo rover and catalog share exactly the same original detailed model.
 func build_robot()->void:
-	var paint:=Color(.91,.63,.10)
-	var steel:=Color(.34,.40,.46)
-	var dark:=Color(.08,.10,.12)
-	var glow:=Color(.14,.85,.96)
-	chassis=Node3D.new()
-	body_art.add_child(chassis)
-	RKVisuals.shape(chassis,"box",Vector3(0,.30,0),Vector3(.44,.13,1.00),dark)
-	# Low, angular front module: sensor slit, headlights and bumper.
-	RKVisuals.shape(chassis,"box",Vector3(0,.52,-.36),Vector3(.52,.32,.30),paint)
-	RKVisuals.shape(chassis,"box",Vector3(0,.70,-.34),Vector3(.44,.05,.24),steel)
-	RKVisuals.shape(chassis,"box",Vector3(0,.59,-.515),Vector3(.44,.075,.02),dark)
-	RKVisuals.shape(chassis,"box",Vector3(0,.59,-.528),Vector3(.32,.018,.012),glow,Vector3.ZERO,1.8)
-	for x:float in [-.18,.18]:
-		RKVisuals.shape(chassis,"box",Vector3(x,.46,-.52),Vector3(.09,.055,.025),Color(1.0,.96,.80),Vector3.ZERO,2.0)
-	RKVisuals.shape(chassis,"box",Vector3(0,.33,-.54),Vector3(.56,.08,.07),steel)
-	RKVisuals.shape(chassis,"cylinder",Vector3(0,.76,-.34),Vector3(.15,.035,.15),dark)
-	beacon=RKVisuals.shape(chassis,"cylinder",Vector3(0,.815,-.34),Vector3(.08,.022,.08),Color(1.0,.58,.08),Vector3.ZERO,2.0)
-	# Open cargo bed.
-	RKVisuals.shape(chassis,"box",Vector3(0,.445,.17),Vector3(.58,.06,.74),steel)
-	for x:float in [-.30,.30]:
-		RKVisuals.shape(chassis,"box",Vector3(x,.56,.17),Vector3(.04,.19,.76),paint)
-		RKVisuals.shape(chassis,"box",Vector3(x,.665,.17),Vector3(.05,.025,.77),dark)
-	RKVisuals.shape(chassis,"box",Vector3(0,.56,.55),Vector3(.64,.19,.04),paint)
-	RKVisuals.shape(chassis,"box",Vector3(0,.64,-.19),Vector3(.62,.36,.035),dark)
-	for x:float in [-.24,.24]:
-		RKVisuals.shape(chassis,"box",Vector3(x,.50,.575),Vector3(.09,.045,.012),Color(1.0,.12,.08),Vector3.ZERO,1.5)
-	# Load lamps on both flanks of the front module.
-	for i in 5:
-		status_lights.append(RKVisuals.shape(chassis,"box",Vector3((i-2)*.07,.695,-.47),Vector3(.045,.025,.035),steel))
-	# Six wheels with tyres, hubs and spokes.
-	for side:float in [-1.0,1.0]:
-		for z:float in [-.34,.10,.42]:
-			var wheel:=Node3D.new()
-			body_art.add_child(wheel)
-			wheel.position=Vector3(side*.33,.145,z)
-			wheels.append(wheel)
-			RKVisuals.shape(wheel,"cylinder",Vector3.ZERO,Vector3(.29,.06,.29),dark,Vector3(0,0,PI/2))
-			RKVisuals.shape(wheel,"cylinder",Vector3(side*.062,0,0),Vector3(.16,.008,.16),steel,Vector3(0,0,PI/2))
-			RKVisuals.shape(wheel,"box",Vector3(side*.074,0,0),Vector3(.01,.14,.028),dark)
-			RKVisuals.shape(wheel,"box",Vector3(side*.074,0,0),Vector3(.01,.028,.14),dark)
-		RKVisuals.shape(chassis,"box",Vector3(side*.33,.32,.26),Vector3(.13,.03,.62),dark)
+	var model:=preload("res://scripts/robot_art.gd").logistics(body_art)
+	chassis=model.chassis
+	wheels.assign(model.wheels)
+	status_lights.assign(model.status)
+	beacon=model.beacon
 	var lamp:=SpotLight3D.new()
 	lamp.position=Vector3(0,.55,-.56)
 	lamp.light_color=Color(.82,.95,1.0)
@@ -149,7 +112,7 @@ func refresh_cargo()->void:
 		if tier==3:
 			# Two rows of two in the bed and the fifth on top.
 			bag.scale=Vector3.ONE*.66
-			bag.position=Vector3(0,.74,.18) if i==4 else Vector3(-.13 if i%2==0 else .13,.46,.02+.31*float(i/2))
+			bag.position=Vector3(0,.81,.18) if i==4 else Vector3(-.13 if i%2==0 else .13,.49,.02+.31*float(i/2))
 	for view in carry_art.find_children("*","VisualInstance3D",true,false):view.layers=floor_layer
 	for i in status_lights.size():
 		var lit:=i<cargo.size()

@@ -13,6 +13,10 @@ var trap_kit: RKTrapKit
 var cleanup: RKCleanup
 var vehicle: RKExtractionVehicle
 var combat_helper:RKCombatAssistant
+# Choices belong to the current contract preparation, never the save file.
+const MISSION_HELPER_IDS=["combat_assistant","collector","assistant"]
+var helper_selection:Dictionary={}
+var mission_helpers:Dictionary={}
 var cleanup_mode:=false
 var mission_defeat:=false
 var departure_confirmed:=false
@@ -343,6 +347,7 @@ func focus_menu(list: VBoxContainer) -> void:
 		target.grab_focus()
 
 func show_lobby() -> void:
+	helper_selection.clear()
 	state = "lobby"
 	if not is_instance_valid(lobby_avatar):
 		build_lobby()
@@ -352,7 +357,7 @@ func show_lobby() -> void:
 	label(nav,"TU PRÓXIMO CONTRATO",14,MUTED)
 	label(nav,"LA CASA",32,GOLD)
 	label(nav,"Mapa 01 · Residencial",15,MUTED)
-	var first := button(nav,"JUGAR  →",show_match_setup,true)
+	var first := button(nav,"JUGAR  →",open_match_setup,true)
 	button(nav,"ARMERÍA",show_armory)
 	button(nav,"TIENDA",show_shop)
 	button(nav,"CARRERA / ESTADÍSTICAS",show_stats)
@@ -373,18 +378,64 @@ func options(parent: Node,items: Array,selected: int,change: Callable) -> Option
 	parent.add_child(opt)
 	return opt
 
+func helper_available(id:String)->bool:
+	return id in MISSION_HELPER_IDS and int(Profile.equipment_value(id))>0
+
+func helper_selected(id:String)->bool:
+	return helper_available(id) and bool(helper_selection.get(id,true))
+
+func set_helper_selection(id:String,enabled:bool)->bool:
+	if not helper_available(id):return false
+	helper_selection[id]=enabled
+	return true
+
+func open_match_setup()->void:
+	# Every new contract defaults to all purchased helpers, even after a solo
+	# mission. Rebuilding the same setup (mode/difficulty/duration) preserves edits.
+	helper_selection.clear()
+	show_match_setup()
+
+func repeat_match_setup()->void:
+	if state!="result" or not settled:return
+	build_lobby()
+	open_match_setup()
+
+func build_helper_chooser(list:VBoxContainer)->void:
+	label(list,"AYUDANTES PARA ESTA MISIÓN",18,GOLD)
+	var hint:=label(list,"Activa solo los que quieras llevar. No afecta tus compras ni mejoras.",15,MUTED)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var data:Dictionary={
+		"combat_assistant":{"name":"Ayudante de combate","tiers":RKRules.COMBAT_ASSISTANTS},
+		"collector":{"name":"Robot recolector","tiers":RKRules.COLLECTORS},
+		"assistant":{"name":"Asistente de transporte","tiers":RKRules.ASSISTANTS}
+	}
+	for id:String in MISSION_HELPER_IDS:
+		var tier:=int(Profile.equipment_value(id))
+		var toggle:=CheckButton.new()
+		toggle.name="MissionHelper_"+id
+		toggle.text="%s  ·  %s" % [data[id].name,data[id].tiers[tier].name if tier>0 else "NO CONTRATADO"]
+		toggle.custom_minimum_size.y=48
+		toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		toggle.disabled=not helper_available(id)
+		toggle.focus_mode=Control.FOCUS_NONE if toggle.disabled else Control.FOCUS_ALL
+		toggle.button_pressed=helper_selected(id)
+		toggle.toggled.connect(func(value:bool):set_helper_selection(id,value))
+		list.add_child(toggle)
+
 func show_match_setup() -> void:
 	var list := page("PREPARAR CONTRATO","La casa · Cocina, sala, dormitorio, cuarto de servicio y jardín")
 	label(list,"Dificultad",18,MUTED)
-	var highest:=Profile.unlocked_difficulty()
+	var highest:=Profile.available_difficulty()
 	difficulty=clampi(difficulty,0,highest)
 	mode=clampi(mode,0,2)
 	var names: Array = []
 	for i in RKRules.DIFFICULTIES.size():
 		names.append(RKRules.DIFFICULTIES[i].name+(" · BLOQUEADO" if i>highest else ""))
 	var diff_select:=options(list,names,difficulty,func(i: int): difficulty=i; show_match_setup())
-	for i in range(highest+1,5):diff_select.set_item_disabled(i,true)
-	if highest<4:
+	for i in range(highest+1,RKRules.DIFFICULTIES.size()):diff_select.set_item_disabled(i,true)
+	if Profile.all_missions_unlocked and Profile.unlocked_difficulty()<RKRules.DIFFICULTIES.size()-1:
+		label(list,"Acceso por código: todas las misiones. Las licencias del equipo se consiguen jugando.",16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	elif highest<RKRules.DIFFICULTIES.size()-1:
 		var career_text:=label(list,RKRules.difficulty_requirement(Profile.career,highest+1),16,GOLD)
 		career_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	else:label(list,"Licencia máxima: Infestación",16,GOLD)
@@ -411,7 +462,8 @@ func show_match_setup() -> void:
 	label(list,"%s: %s. Para un sello nuevo: %d bajas personales con esta arma y certificación." % [RKRules.WEAPONS[Profile.equipped_weapon].name,RKMastery.field_text(mask),RKMastery.required_personal(difficulty,mode)],15,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
-	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name],15,MUTED)
+	label(list,"%d bolsas en mano · camioneta %d bolsas" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck"))],15,MUTED)
+	build_helper_chooser(list)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"EXPEDIENTE DE MAESTRÍA",show_mastery)
 	button(list,"INICIAR MISIÓN",request_match,true)
@@ -463,7 +515,7 @@ func equipment_upgrade_row(list:Node,id:String,refresh:Callable)->void:
 	var level:=Profile.equipment_level(id)
 	var maximum: int=data.values.size()
 	var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
-	if id in ["assistant","combat_assistant"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
+	if id in ["assistant","combat_assistant","collector"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
 	var price: int=0
 	if level<maximum:
 		price=data.costs[level-1]
@@ -471,7 +523,7 @@ func equipment_upgrade_row(list:Node,id:String,refresh:Callable)->void:
 	var lock:=Profile.equipment_lock(id,level) if level<maximum else ""
 	if not lock.is_empty():desc+=" · "+lock
 	var row:=item_row(list,data.name,desc)
-	var verb:="CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant"] else "MEJORAR")
+	var verb:="ADQUIRIR" if id=="collector" and level==1 else ("CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant","collector"] else "MEJORAR"))
 	var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); refresh.call(),true)
 	upgrade.name="Equipment_"+id
 	RKCoin.mark_button(upgrade,level<maximum)
@@ -501,7 +553,7 @@ func show_mastery()->void:
 	button(list,"ACADEMIA RK · 6 ESPECIALIZACIONES",show_specializations,true)
 	label(list,"Cada medalla exige completar una misión y entregar la carga. El récord nunca retrocede. Repetir una medalla no suma estrellas.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for d in 5:
-		var available:=d<=Profile.unlocked_difficulty()
+		var available:=d<=Profile.available_difficulty()
 		label(list,RKRules.DIFFICULTIES[d].name+(" · DISPONIBLE" if available else " · BLOQUEADA"),21,GOLD)
 		for m in 3:
 			var amount:int=Profile.mastery[d][m]
@@ -509,7 +561,7 @@ func show_mastery()->void:
 			var goals:=RKMastery.goals(d,m)
 			var desc:="%s · %d entregados acreditados · %d/3 estrellas\nBronce %d · Plata %d · Oro %d" % [RKMastery.MEDAL_NAMES[level],amount,level,goals[0],goals[1],goals[2]]
 			var row:=item_row(list,RKRules.MODES[m],desc)
-			var select_contract:=button(row,"PREPARAR" if available else "BLOQUEADO",func(): difficulty=d;mode=m;show_match_setup())
+			var select_contract:=button(row,"PREPARAR" if available else "BLOQUEADO",func(): difficulty=d;mode=m;open_match_setup())
 			select_contract.disabled=not available
 	label(list,"DOMINIO DEL ARSENAL",21,GOLD)
 	label(list,"Consigue un sello único por dificultad y modo con cada arma: elimina personalmente al menos el 35% del objetivo, certifica y entrega. Los sellos desbloquean cinco niveles de eficacia; no se compran.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -569,6 +621,8 @@ func show_stats() -> void:
 		row.custom_minimum_size.y = 55
 	button(list,"EXPEDIENTE DE MAESTRÍA · %d/45 ESTRELLAS" % Profile.mastery_stars(),show_mastery,true)
 	label(list,"LICENCIAS DE CARRERA",19,GOLD)
+	if Profile.all_missions_unlocked:
+		label(list,"Todas las misiones disponibles por código. Estas licencias reflejan tu progreso real.",16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for d in 5:
 		var total:=RKRules.career_total(Profile.career,d)
 		var progress:="%d misiones certificadas" % total
@@ -816,6 +870,9 @@ func start_match() -> void:
 		show_match_setup()
 		return
 	mission_id=new_id
+	mission_helpers.clear()
+	for id:String in MISSION_HELPER_IDS:mission_helpers[id]=helper_selected(id)
+	helper_selection.clear()
 	credited_rats.clear()
 	pending_success=false
 	cleanup_mode=false
@@ -876,9 +933,10 @@ func _on_arrived() -> void:
 	if state!="arrival":return
 	state="playing"
 	player.resume_inputs()
-	cleanup.start_assistant()
+	if mission_helpers.get("assistant",false):cleanup.start_assistant()
+	if mission_helpers.get("collector",false):cleanup.start_collector()
 	var fighter_tier:=int(Profile.equipment_value("combat_assistant"))
-	if fighter_tier>0:
+	if mission_helpers.get("combat_assistant",false) and fighter_tier>0:
 		combat_helper=RKCombatAssistant.new()
 		world.add_child(combat_helper)
 		combat_helper.setup(self,fighter_tier)
@@ -1141,7 +1199,7 @@ func finish_match(success: bool, reason: String) -> void:
 	if settled:
 		coin_label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
 		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
-		button(p,"REPETIR MISIÓN",request_match)
+		button(p,"REPETIR MISIÓN",repeat_match_setup)
 	else:
 		coin_label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()

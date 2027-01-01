@@ -84,7 +84,7 @@ func run()->void:
 	DirAccess.remove_absolute(blocked_path)
 	check(Profile.settle(0.0,30,true,session,1,1,"broom",11) and Profile.mastery[1][1]==30 and not Profile.settle(0.0,30,true,session,1,1,"broom",11),"retry commits both exactly once")
 	var saved:=Profile._snapshot()
-	check(Profile.save_profile() and Profile.load_profile() and Profile._snapshot()==saved,"schema nine fully persists academy, medals and weapon seals")
+	check(Profile.save_profile() and Profile.load_profile() and Profile._snapshot()==saved,"current schema fully persists academy, medals and weapon seals")
 	var full:=RKMastery.empty()
 	for d in 5:
 		for m in 3:full[d][m]=RKMastery.goals(d,m)[2]
@@ -102,7 +102,7 @@ func run()->void:
 	f.store_string(JSON.stringify(legacy));f.close()
 	check(Profile.load_profile() and Profile.coins==1234.5 and Profile.weapons.broom==3 and Profile.unlocked_difficulty()==1,"version eight migration preserves coins, purchases, rank and licence")
 	check(Profile.mastery_stars()==2 and Profile.mastery[0]==[10,10,0] and Profile.weapon_seals.is_empty(),"old certifications establish only guaranteed bronze, not invented weapon seals")
-	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(Profile.SAVE_PATH)).schema_version==9,"migration saves current schema")
+	check(Profile.save_profile() and JSON.parse_string(FileAccess.get_file_as_string(Profile.SAVE_PATH)).schema_version==Profile.SCHEMA_VERSION,"migration saves current schema")
 	# Actual mission, actual player kill method, actual bags and actual exit.
 	Profile._apply(Profile._defaults())
 	Profile.coins=500;Profile.quality=0;Profile.touch=false

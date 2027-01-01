@@ -19,6 +19,9 @@ var carried:int:
 var carry_limit:=1
 var reach:=REACH
 var assistant:Node3D
+var collector:Node3D
+const Collector=preload("res://scripts/collector_robot.gd")
+const LogisticsNavigation=preload("res://scripts/logistics_navigation.gd")
 var assisted_bags:=0
 const Transporter=preload("res://scripts/logistics_assistant.gd")
 var next_bag:=1
@@ -163,6 +166,14 @@ func start_assistant()->void:
 	add_child(assistant)
 	assistant.setup(self,stage,vehicle,tier)
 
+func start_collector()->void:
+	var tier:=int(Profile.equipment_value("collector"))
+	if tier<=0 or is_instance_valid(collector):return
+	collector=Collector.new()
+	add_child(collector)
+	var graph:LogisticsNavigation=assistant.navigation if is_instance_valid(assistant) else LogisticsNavigation.new(stage)
+	collector.setup(self,stage,vehicle,tier,graph)
+
 func assistant_busy()->bool:
 	return is_instance_valid(assistant) and not assistant.cargo.is_empty()
 
@@ -221,16 +232,133 @@ func collect(id: int, require_aim: bool=false) -> bool:
 		notice.emit("Todas las bolsas están llenas. Déjalas o cárgalas.")
 		return false
 	if hand.size()!=previous_count:refresh_hand()
+	_collect_record_into(id,id_bag)
+	notice.emit("Recogido: "+str(RKRules.SPECIES[rec.species].name))
+	changed.emit()
+	return true
+
+func _collect_record_into(id:int,bag_id:int)->void:
+	var rec:Dictionary=records[id]
 	rec.state="bag"
-	bags[id_bag].ids.append(id)
-	bags[id_bag].units+=int(rec.volume)
+	bags[bag_id].ids.append(id)
+	bags[bag_id].units+=int(rec.volume)
 	if is_instance_valid(rec.rat):rec.rat.queue_free()
 	effects.remove_owner(id)
 	rec.rat=null
 	rec.stain=null
-	notice.emit("Recogido: "+str(RKRules.SPECIES[rec.species].name))
+
+func collector_reachable(id:int,who:Node3D)->bool:
+	if who!=collector or not is_instance_valid(who) or not records.has(id) or records[id].state!="floor" or vehicle.state!="parked":return false
+	var point:Vector3=records[id].position
+	var offset:=point-who.global_position
+	if offset.length()>float(who.spec.reach) or absf(offset.y)>.9:return false
+	var query:=PhysicsRayQueryParameters3D.create(who.global_position+Vector3.UP*.45,point+Vector3.UP*.13,1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func collector_pickup(id:int,who:Node3D)->int:
+	if not collector_reachable(id,who) or int(who.pending_bag)!=0:return 0
+	var volume:int=records[id].volume
+	var bag_id:int=who.active_bag
+	if bag_id==0:
+		if volume>capacity:return 0
+		bag_id=next_bag
+		next_bag+=1
+		bags[bag_id]={"ids":[],"units":0,"state":"collector","object":null,"position":Vector3.ZERO}
+	elif not bags.has(bag_id) or bags[bag_id].state!="collector" or int(bags[bag_id].units)+volume>capacity:
+		return 0
+	_collect_record_into(id,bag_id)
+	changed.emit()
+	return bag_id
+
+func collector_drop_safe(point:Vector3,ignore:int)->bool:
+	if not point.is_finite():return false
+	if not stage.clear_floor_item(point,.29,true) or not bag_space_clear(point,ignore):return false
+	var volume:=SphereShape3D.new()
+	volume.radius=.265
+	var query:=PhysicsShapeQueryParameters3D.new()
+	query.shape=volume
+	query.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*.29)
+	query.collision_mask=1|64
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func collector_throw(id:int,who:Node3D)->bool:
+	if who!=collector or not bags.has(id) or bags[id].state!="collector" or who.pending_bag!=0 or vehicle.state!="parked":return false
+	# Short low arc onto nearby walkable ground, never into the cargo ledger.
+	# Use the actual physical floor, check the entire swept arc before releasing.
+	var position:Vector3=who.global_position
+	var start:Vector3=position+Vector3.UP*.77
+	var direction:Vector3=-who.global_basis.z
+	var space:=get_world_3d().direct_space_state
+	var ball:=SphereShape3D.new()
+	ball.radius=.26
+	var scan:=PhysicsShapeQueryParameters3D.new()
+	scan.shape=ball
+	scan.collision_mask=1|64
+	var chosen:=Vector3.INF
+	var launch:=Vector3.ZERO
+	for distance:float in [.85,1.15,1.45,.58]:
+		for angle:float in [0.0,PI*.5,-PI*.5,PI,PI*.25,-PI*.25,PI*.75,-PI*.75]:
+			var point:=stage.ground_support(position+direction.rotated(Vector3.UP,angle)*distance,position.y,position)
+			if not collector_drop_safe(point,id):continue
+			var end:=point+Vector3.UP*.29
+			var time:=.54
+			var velocity:=(end-start)/time+Vector3.UP*4.9*time
+			var prev:=start
+			var clear:=true
+			for step in range(1,8):
+				var t:=time*float(step)/7.0
+				var at:=start+velocity*t-Vector3.UP*4.9*t*t
+				scan.transform=Transform3D(Basis.IDENTITY,prev)
+				scan.motion=at-prev
+				var sweep:=space.cast_motion(scan)
+				if sweep.is_empty() or sweep[0]<.999:
+					clear=false
+					break
+				prev=at
+			if clear:
+				chosen=point
+				launch=velocity
+				break
+		if chosen.is_finite():break
+	if not chosen.is_finite():return false
+	var body:=CharacterBody3D.new()
+	body.collision_layer=0
+	body.collision_mask=1|64
+	add_child(body)
+	var shape:=CollisionShape3D.new()
+	shape.shape=ball;body.add_child(shape)
+	var view:=bag_mesh(body)
+	view.position.y=-.27
+	body.global_position=start
+	body.velocity=launch
+	var visuals:=body.find_children("*","VisualInstance3D",true,false)
+	var floor_layer:=2 if start.y<-1.60 else 1
+	for node in visuals:node.layers=floor_layer
+	bags[id].state="collector_flying"
+	bags[id].object=body
+	flying[id]={"body":body,"age":0.0,"fallback":position,"visuals":visuals,"floor_layer":floor_layer,"collector":true,"target":chosen}
 	changed.emit()
 	return true
+
+func _land_collector(id:int,point:Vector3)->void:
+	var flight:Dictionary=flying[id]
+	var body:CharacterBody3D=flight.body
+	var grounded:=stage.ground_support(point,point.y,point) if point.is_finite() else Vector3.INF
+	var safe:=collector_drop_safe(grounded,id)
+	body.queue_free()
+	flying.erase(id)
+	if safe:
+		place_floor_bag(id,grounded)
+		collector.dropped_bags+=1
+	else:
+		# New obstacles or competing bag placement can spoil a throw.
+		# Retain the manifest in the robot rather than teleport or lose it.
+		bags[id].state="collector"
+		bags[id].object=null
+		collector.active_bag=id
+		collector.refresh_bag()
+	collector.pending_bag=0
+	changed.emit()
 
 func drop() -> bool:
 	if carried==0 or not player.enabled:return false
@@ -257,6 +385,8 @@ func drop() -> bool:
 func bag_space_clear(point:Vector3,ignore:int=0)->bool:
 	for id in bags:
 		if id!=ignore and bags[id].state=="floor" and point.distance_to(bags[id].position)<.48:return false
+	for id in flying:
+		if id!=ignore and flying[id].get("collector",false) and point.distance_to(flying[id].target)<.48:return false
 	return true
 
 func place_floor_bag(id:int,point:Vector3)->void:
@@ -400,6 +530,12 @@ func _physics_process(delta: float) -> void:
 			flight.floor_layer=floor_layer
 			for node in flight.visuals:
 				if is_instance_valid(node):node.layers=floor_layer
+		if flight.get("collector",false):
+			if contact and contact.get_normal().y>.55 and body.velocity.y<0:
+				_land_collector(id,at-Vector3.UP*.26)
+			elif contact or flight.age>1.3:
+				_land_collector(id,Vector3.INF)
+			continue
 		if is_instance_valid(vehicle) and vehicle.accepts_thrown_segment(previous,at,body.velocity):
 			if _deposit_bag(id):
 				body.queue_free()

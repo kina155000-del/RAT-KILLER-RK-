@@ -134,7 +134,7 @@ func run() -> void:
 	check(is_instance_valid(catalog) and game.state=="menu","lobby keyboard opens real showroom")
 	if not is_instance_valid(catalog):
 		get_tree().quit(1);return
-	check(catalog.entries.size()==24 and catalog.cards.size()==24,"thirteen weapons, three suits, seven traps and extra trap")
+	check(catalog.entries.size()==27 and catalog.cards.size()==27,"thirteen weapons, three suits, seven traps, extra trap and three service robots")
 	check(catalog.preview.own_world_3d and catalog.preview_container.stretch_shrink==2,"isolated viewport reduced on low quality")
 	check(not game.world.visible and catalog.turntable.get_child_count()==1,"lobby hidden; exactly one live display model")
 	check(catalog.display_model.name=="Model_broom" and catalog.action.disabled and not catalog.upgrade_action.disabled,"starter equipped with available upgrade")

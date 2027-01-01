@@ -30,7 +30,7 @@ func run()->void:
 		check(Profile.upgrade_equipment("combat_assistant",tier),"purchase fighter evolution "+str(tier))
 		game.mode=0;game.difficulty=0;game.duration=600;game.start_match();await Mission.arrival(game)
 		var helper:RKCombatAssistant=game.combat_helper
-		check(is_instance_valid(helper) and helper.tier==tier and helper.art.get_child_count()>0 and helper.spec.speed>previous_speed and helper.spec.damage>previous_damage,"visible evolution and improved stats "+str(tier))
+		check(is_instance_valid(helper) and helper.tier==tier and helper.art.get_meta("rk_robot_art","")=="combat" and int(helper.art.get_meta("rk_robot_tier",0))==tier and helper.wheels.size()==(4 if tier==1 else 6) and helper.spec.speed>previous_speed and helper.spec.damage>previous_damage,"visible evolution and improved stats "+str(tier))
 		previous_speed=helper.spec.speed;previous_damage=helper.spec.damage
 		helper.set_physics_process(false);await wipe()
 		helper.global_position=Vector3(0,.12,10.5)
@@ -45,7 +45,7 @@ func run()->void:
 			if helper.kills>0:break
 		check(helper.kills==1 and target.dead and game.kills==1 and game.cleanup.records.has(target.get_instance_id()),"autonomous attack credited exactly once "+str(tier))
 		check(Profile.coins==wallet and game.cleanup.delivered==0,"combat employee does not bypass bag delivery "+str(tier))
-		if tier==1:check(helper.global_position.distance_to(from)>.2 and helper.navigation.prepared,"human physically routes into melee reach")
+		if tier==1:check(helper.global_position.distance_to(from)>.2 and helper.navigation.prepared,"wheeled tier-one robot physically routes into close-range reach")
 		helper.set_physics_process(false)
 		helper.global_position=Vector3(0,.05,10.5)
 		helper.attack_clock=0
@@ -54,7 +54,7 @@ func run()->void:
 		await ticks(3)
 		check(not helper.attack(protected) and protected.hp==1000,"physical wall blocks crew damage "+str(tier))
 		wall.queue_free();await ticks(3)
-		check(helper.attack(protected) and protected.hp==1000-int(helper.spec.damage) and not helper.attack(protected),"exact damage and cooldown "+str(tier))
+		check(helper.attack(protected) and protected.hp==1000-int(helper.spec.damage) and helper.pulse_count==helper.attacks and game.world.find_child("RKCombatPulse",true,false)!=null and not helper.attack(protected), "exact damage, visible fictional pulse and cooldown "+str(tier))
 		var before:=helper.attacks
 		game.enter_cleanup(false,"QA cleanup")
 		check(helper.stopped and not helper.attack(protected) and helper.attacks==before,"cleanup stops combat helper "+str(tier))
