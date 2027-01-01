@@ -747,7 +747,7 @@ impl RKRustCore {
     }
 }
 
-#[derive(GodotClass)]
+#[derive(Default, GodotClass)]
 #[class(base=RefCounted, init)]
 struct RKRustSpatialIndex {
     index: spatial::Index,
@@ -1225,3 +1225,5 @@ impl RKRustVehicle {
 mod rat_body;
 
 mod scene_helpers;
+
+mod curtain;

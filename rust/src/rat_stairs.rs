@@ -38,7 +38,7 @@ fn set<T: ToGodot>(object: &mut Gd<Object>, key: &str, value: T) {
 pub struct RKRustRatStairs {
     rat: Option<Gd<Node3D>>,
     #[var]
-    active: bool,
+    pub(crate) active: bool,
     #[var]
     aligned: bool,
     #[var]
@@ -188,7 +188,7 @@ impl RKRustRatStairs {
             .to::<Vector3>()
     }
     #[func]
-    fn is_alignment(&self) -> bool {
+    pub(crate) fn is_alignment(&self) -> bool {
         let Some(rat) = self.owner() else {
             return false;
         };
@@ -206,7 +206,7 @@ impl RKRustRatStairs {
         call_bool(&mut nav, "portal_pair", &args) || call_bool(&mut nav, "landing_alignment", &args)
     }
     #[func]
-    fn begin_if_needed(&mut self) -> bool {
+    pub(crate) fn begin_if_needed(&mut self) -> bool {
         if self.active {
             return true;
         }
@@ -292,7 +292,7 @@ impl RKRustRatStairs {
         }
     }
     #[func]
-    fn tick(&mut self, delta: f64) -> bool {
+    pub(crate) fn tick(&mut self, delta: f64) -> bool {
         self.cooldown = (self.cooldown - delta).max(0.0);
         if !self.active {
             return false;

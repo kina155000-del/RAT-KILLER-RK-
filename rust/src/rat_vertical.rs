@@ -165,9 +165,9 @@ pub struct RKRustRatVertical {
     #[var]
     State: VarDictionary,
     #[var]
-    state: i64,
+    pub(crate) state: i64,
     #[var]
-    cooldown: f64,
+    pub(crate) cooldown: f64,
     #[var]
     approach: Vector3,
     #[var]
@@ -414,7 +414,7 @@ impl RKRustRatVertical {
         })
     }
     #[func]
-    fn reserve_plan(&self) -> bool {
+    pub(crate) fn reserve_plan(&self) -> bool {
         let Some(mut house) = self.owner().and_then(|r| child(&r, "house")) else {
             return false;
         };
@@ -434,7 +434,7 @@ impl RKRustRatVertical {
         true
     }
     #[func]
-    fn choose(&mut self, threat: Vector3, only_name: GString) -> bool {
+    pub(crate) fn choose(&mut self, threat: Vector3, only_name: GString) -> bool {
         if self.state != GROUND {
             return false;
         }
@@ -516,7 +516,7 @@ impl RKRustRatVertical {
         self.owner().is_some_and(|mut r| self.descend(&mut r))
     }
     #[func]
-    fn tick(&mut self, delta: f64, _threat: Vector3, distance: f64, held: bool) -> bool {
+    pub(crate) fn tick(&mut self, delta: f64, _threat: Vector3, distance: f64, held: bool) -> bool {
         self.cooldown = (self.cooldown - delta).max(0.0);
         if self.state == GROUND {
             return false;
@@ -681,7 +681,7 @@ impl RKRustRatVertical {
         true
     }
     #[func]
-    fn corpse_support(&self) -> Vector3 {
+    pub(crate) fn corpse_support(&self) -> Vector3 {
         let mut p = self.position();
         if self.state != AIR && self.state != PERCH {
             return p;

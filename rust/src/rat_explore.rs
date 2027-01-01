@@ -54,11 +54,11 @@ pub struct RKRustRatExplore {
     #[var]
     planning_clock: f64,
     #[var]
-    active_route: bool,
+    pub(crate) active_route: bool,
     #[var]
-    pause: f64,
+    pub(crate) pause: f64,
     #[var]
-    pause_phase: f64,
+    pub(crate) pause_phase: f64,
     #[var]
     goal: Vector3,
     #[var]
@@ -462,7 +462,7 @@ impl RKRustRatExplore {
         }
     }
     #[func]
-    fn calm(&self) -> bool {
+    pub(crate) fn calm(&self) -> bool {
         self.owner().is_some_and(|r| Self::calm_impl(&r))
     }
     #[func]
@@ -498,7 +498,7 @@ impl RKRustRatExplore {
         self.pick(&mut rat, &mut rng)
     }
     #[func]
-    fn tick(&mut self, delta: f64, performance_mode: bool) {
+    pub(crate) fn tick(&mut self, delta: f64, performance_mode: bool) {
         self.performance_mode = performance_mode;
         self.planning_clock = (self.planning_clock - delta).max(0.0);
         self.pause = (self.pause - delta).max(0.0);
@@ -557,7 +557,7 @@ impl RKRustRatExplore {
         };
     }
     #[func]
-    fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         if let Some(rat) = self.owner() {
             if let Some(mut rng) = child(&rat, "rng") {
                 self.finish_impl(&rat, &mut rng);
@@ -565,7 +565,7 @@ impl RKRustRatExplore {
         }
     }
     #[func]
-    fn pace(&mut self, delta: f64, normal: f64) -> f64 {
+    pub(crate) fn pace(&mut self, delta: f64, normal: f64) -> f64 {
         if let Some(rat) = self.owner() {
             let species: GString = prop(&rat, "species");
             let data: VarDictionary = prop(&rat, "data");

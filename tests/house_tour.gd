@@ -232,7 +232,7 @@ func build_shots() -> void:
 	var curtain:RKCurtain=stage.curtains["dormitorio_lateral"]
 	var ca:=curtain.to_global(Vector3(-.08,curtain.height*.55,2.35))
 	var cb:=curtain.to_global(Vector3(.08,curtain.height*.55,2.35))
-	var look:=curtain.to_global(Vector3(0,curtain.height*.55,RKCurtain.AIM_PLANE))
+	var look:=curtain.to_global(Vector3(0,curtain.height*.55,RKCurtain.aim_plane()))
 	if rail_clear(ca,cb):shot("collector_curtain","CORTINAS · Abierta / cerrada / abierta",8.6,ca,cb,look,look,63.0)
 	else:print("HOUSE_TOUR_CURTAIN_BLOCK");problems+=1
 	# Both real species and genuine hiding locations shown clearly at floor height.

@@ -526,7 +526,7 @@ impl RKRat {
     fn leave_refuge(this: Gd<Self>, #[opt(default = 3.2)] cooldown: f64) {
         let explore = this.bind().explore.clone();
         if let Some(mut explore) = explore {
-            explore.call("finish", &[]);
+            explore.bind_mut().finish();
         }
         Self::leave_refuge_after_explore(this, cooldown);
     }
@@ -534,7 +534,7 @@ impl RKRat {
     fn leave_refuge_after_explore(mut this: Gd<Self>, cooldown: f64) {
         let escape = this.bind().escape.clone();
         if let Some(mut e) = escape {
-            e.call("record_goal", &[]);
+            e.bind_mut().record_goal();
         }
         let mut s = this.bind_mut();
         s.hiding = false;
@@ -566,8 +566,8 @@ impl RKRat {
             let s = this.bind();
             (s.explore.clone(), s.escape.clone())
         };
-        let pause = explore.as_ref().map_or(0.0, |e| number(e.get("pause")));
-        let awake = escape.map_or(false, |mut e| flag(e.call("awake", &[])));
+        let pause = explore.as_ref().map_or(0.0, |e| e.bind().pause);
+        let awake = escape.map_or(false, |e| e.bind().awake());
         let peaceful = pause > 0.0 && !awake;
         let (phase, legs, head, tail_base, tail_tip, model) = {
             let mut s = this.bind_mut();
@@ -596,9 +596,7 @@ impl RKRat {
             }
             if let Some(mut head) = head.filter(|n| n.is_instance_valid()) {
                 Self::turn_model_axis(&mut head, 0, ((phase * 2.3).sin() * 0.065) as f32);
-                let pause_phase = explore
-                    .as_ref()
-                    .map_or(0.0, |e| number(e.get("pause_phase")));
+                let pause_phase = explore.as_ref().map_or(0.0, |e| e.bind().pause_phase);
                 Self::turn_model_axis(
                     &mut head,
                     1,
@@ -862,7 +860,7 @@ impl RKRat {
         }
         let escape = this.bind().escape.clone();
         if let Some(mut escape) = escape {
-            escape.call("alert_from_hit", &[]);
+            escape.bind_mut().alert_from_hit();
         }
         let defeated = { this.bind().hp <= 0 };
         if defeated {
@@ -870,11 +868,7 @@ impl RKRat {
             if distant {
                 Self::set_visual_lod(this.clone(), 1);
             }
-            let stair_active = this
-                .bind()
-                .stairs
-                .as_ref()
-                .is_some_and(|s| flag(s.get("active")));
+            let stair_active = this.bind().stairs.as_ref().is_some_and(|s| s.bind().active);
             let lower = this.get_global_position().y < -1.60;
             let (status, vertical) = {
                 let mut s = this.bind_mut();
@@ -889,8 +883,8 @@ impl RKRat {
                 badge.hide();
                 badge.queue_free();
             }
-            if let Some(mut v) = vertical {
-                let p = v.call("corpse_support", &[]).to::<Vector3>();
+            if let Some(v) = vertical {
+                let p = v.bind().corpse_support();
                 this.set_global_position(p);
             }
             this.set_physics_process(false);
@@ -973,11 +967,11 @@ impl ICharacterBody3D for RKRat {
         let Some(mut esc) = get!(escape) else {
             return;
         };
-        esc.call("tick", &[delta.to_variant()]);
+        esc.bind_mut().tick(delta);
         let Some(mut stairs) = get!(stairs) else {
             return;
         };
-        if flag(stairs.call("tick", &[delta.to_variant()])) {
+        if stairs.bind_mut().tick(delta) {
             return;
         }
         let pos = this.get_global_position();
@@ -987,22 +981,18 @@ impl ICharacterBody3D for RKRat {
         let Some(mut vertical) = get!(vertical) else {
             return;
         };
-        if flag(
-            vertical.call(
-                "tick",
-                &[
-                    delta.to_variant(),
-                    target.to_variant(),
-                    (if visible_level {
-                        flat_threat
-                    } else {
-                        f64::INFINITY
-                    })
-                    .to_variant(),
-                    (get!(held_time) > 0.0).to_variant(),
-                ],
-            ),
-        ) {
+        let held = get!(held_time) > 0.0;
+        let vertical_active = vertical.bind_mut().tick(
+            delta,
+            target,
+            if visible_level {
+                flat_threat
+            } else {
+                f64::INFINITY
+            },
+            held,
+        );
+        if vertical_active {
             if get!(held_time) > 0.0 {
                 put!(held_time, (get!(held_time) - delta).max(0.0));
             }
@@ -1063,10 +1053,8 @@ impl ICharacterBody3D for RKRat {
             put!(hide_time, timer);
             if timer <= 0.0
                 || get!(lure_time) > 0.0
-                || (distance > 9.0 && !flag(esc.call("awake", &[])))
-                || (flag(esc.get("managed_route"))
-                    && distance < 0.95
-                    && flag(esc.get("visible_threat")))
+                || (distance > 9.0 && !esc.bind().awake())
+                || (esc.bind().managed_route && distance < 0.95 && esc.bind().visible_threat)
             {
                 Self::leave_refuge(this.clone(), 3.2);
             } else {
@@ -1082,67 +1070,61 @@ impl ICharacterBody3D for RKRat {
         let performance = Self::profile_bool(&this, "performance_mode");
         let mut explore = get!(explore);
         if let Some(e) = explore.as_mut() {
-            e.call("tick", &[delta.to_variant(), performance.to_variant()]);
+            e.bind_mut().tick(delta, performance);
         }
-        if flag(esc.call("route_unsafe", &[])) {
+        if esc.bind().route_unsafe() {
             Self::leave_refuge(this.clone(), 0.12);
             put!(route_clock, 0.0);
         }
         let damage = Self::damage(&this);
-        if number(vertical.get("cooldown")) <= 0.0
+        if vertical.bind().cooldown <= 0.0
             && !get!(hiding)
             && get!(lure_time) <= 0.0
             && distance < 5.2
-            && flag(esc.call("awake", &[]))
+            && esc.bind().awake()
             && get!(route_clock) <= 0.0
             && get!(refuge_path).is_empty()
         {
-            vertical.set(
-                "cooldown",
-                &(2.0 + Self::rng_range(&this, 0.0, 1.2)).to_variant(),
-            );
+            vertical.bind_mut().cooldown = 2.0 + Self::rng_range(&this, 0.0, 1.2);
             let rand = get!(rng).randf();
             if rand < 0.62 {
-                if flag(vertical.call("reserve_plan", &[])) {
-                    if flag(vertical.call("choose", &[target.to_variant(), "".to_variant()])) {
+                if vertical.bind().reserve_plan() {
+                    if vertical.bind_mut().choose(target, "".into()) {
                         return;
                     }
                 } else {
-                    vertical.set(
-                        "cooldown",
-                        &(0.12 + Self::rng_range(&this, 0.0, 0.08)).to_variant(),
-                    );
+                    vertical.bind_mut().cooldown = 0.12 + Self::rng_range(&this, 0.0, 0.08);
                 }
             }
         }
         if damage == 0
             && get!(lure_time) <= 0.0
-            && flag(esc.call("awake", &[]))
+            && esc.bind().awake()
             && get!(hide_cooldown) <= 0.0
             && get!(route_clock) <= 0.0
             && get!(refuge_path).is_empty()
         {
-            if flag(esc.call("reserve_route", &[])) {
+            if esc.bind().reserve_route() {
                 put!(route_clock, 0.85 + Self::rng_range(&this, 0.0, 0.55));
-                esc.call("choose_route", &[]);
+                esc.bind_mut().choose_route();
             } else {
                 put!(route_clock, 0.07 + Self::rng_range(&this, 0.0, 0.07));
             }
         }
         if damage > 0
             && get!(lure_time) <= 0.0
-            && flag(esc.call("awake", &[]))
+            && esc.bind().awake()
             && {
-                let p = esc.call("predicted_threat", &[]);
-                number(esc.call("separation", &[this.get_global_position().to_variant(), p])) < 12.0
+                let p = esc.bind().predicted_threat();
+                esc.bind().separation(this.get_global_position(), p) < 12.0
             }
-            && (!flag(esc.get("visible_threat")) || flag(esc.call("cross_floor_threat", &[])))
+            && (!esc.bind().visible_threat || esc.bind().cross_floor_threat())
             && get!(route_clock) <= 0.0
             && get!(refuge_path).is_empty()
         {
-            if flag(esc.call("reserve_route", &[])) {
+            if esc.bind().reserve_route() {
                 put!(route_clock, 1.1 + Self::rng_range(&this, 0.0, 0.6));
-                esc.call("choose_hunt", &[]);
+                esc.bind_mut().choose_hunt();
             } else {
                 put!(route_clock, 0.09);
             }
@@ -1154,31 +1136,28 @@ impl ICharacterBody3D for RKRat {
         let mut following = !route.is_empty();
         if following {
             while let Some(point) = route.get(0) {
-                let tolerance = if Self::is_passage_alignment(this.clone())
-                    || flag(stairs.call("is_alignment", &[]))
-                {
-                    0.045
-                } else {
-                    0.22
-                };
+                let tolerance =
+                    if Self::is_passage_alignment(this.clone()) || stairs.bind().is_alignment() {
+                        0.045
+                    } else {
+                        0.22
+                    };
                 if this.get_global_position().distance_to(point) >= tolerance {
                     break;
                 }
                 route.pop_front();
             }
             if route.is_empty() {
-                let active = explore
-                    .as_ref()
-                    .is_some_and(|e| flag(e.get("active_route")));
-                let kind = esc.get("escape_kind").to::<GString>().to_string();
+                let active = explore.as_ref().is_some_and(|e| e.bind().active_route);
+                let kind = esc.bind().escape_kind.to_string();
                 if active
                     || get!(refuge_is_passage)
-                    || (flag(esc.get("managed_route"))
+                    || (esc.bind().managed_route
                         && ["run", "hunt", "stairs"].contains(&kind.as_str()))
                 {
                     Self::leave_refuge(this.clone(), 0.2);
                 } else if this.get_global_position().distance_to(get!(refuge_point)) < 0.38 {
-                    let timer = if !flag(esc.get("managed_route")) {
+                    let timer = if !esc.bind().managed_route {
                         Self::rng_range(&this, 2.0, 4.2)
                     } else {
                         Self::rng_range(&this, 2.2, 4.8)
@@ -1192,8 +1171,8 @@ impl ICharacterBody3D for RKRat {
                 }
                 following = false;
             } else {
-                if flag(stairs.call("begin_if_needed", &[])) {
-                    stairs.call("tick", &[delta.to_variant()]);
+                if stairs.bind_mut().begin_if_needed() {
+                    stairs.bind_mut().tick(delta);
                     return;
                 }
                 if !performance || get!(shortcut_clock) <= 0.0 {
@@ -1208,7 +1187,7 @@ impl ICharacterBody3D for RKRat {
                     for _ in 0..3 {
                         if route.len() < 2
                             || Self::is_passage_alignment(this.clone())
-                            || flag(stairs.call("is_alignment", &[]))
+                            || stairs.bind().is_alignment()
                             || !Self::refuge_segment_clear(
                                 this.clone(),
                                 this.get_global_position(),
@@ -1231,18 +1210,16 @@ impl ICharacterBody3D for RKRat {
             put!(recalc, Self::rng_range(&this, 0.20, 0.50));
             let mut desired =
                 get!(direction).rotated(Vector3::UP, Self::rng_range(&this, -0.85, 0.85) as f32);
-            if flag(esc.call("frantic", &[])) {
-                let mut away =
-                    this.get_global_position() - esc.call("predicted_threat", &[]).to::<Vector3>();
+            if esc.bind().frantic() {
+                let mut away = this.get_global_position() - esc.bind().predicted_threat();
                 away.y = 0.0;
                 if away.length() > 0.01 {
                     desired = away
                         .normalized()
                         .rotated(Vector3::UP, Self::rng_range(&this, -0.25, 0.25) as f32);
                 }
-            } else if flag(esc.call("awake", &[])) {
-                let mut remembered =
-                    esc.call("predicted_threat", &[]).to::<Vector3>() - this.get_global_position();
+            } else if esc.bind().awake() {
+                let mut remembered = esc.bind().predicted_threat() - this.get_global_position();
                 remembered.y = 0.0;
                 if remembered.length() > 0.05 {
                     desired = (if damage > 0 {
@@ -1261,12 +1238,8 @@ impl ICharacterBody3D for RKRat {
                 }
             }
             let mut viable = false;
-            if flag(esc.call("frantic", &[])) && (get!(lure_time) <= 0.0 || distance <= 3.0) {
-                put!(
-                    direction,
-                    esc.call("local_direction", &[desired.to_variant()])
-                        .to::<Vector3>()
-                );
+            if esc.bind().frantic() && (get!(lure_time) <= 0.0 || distance <= 3.0) {
+                put!(direction, esc.bind().local_direction(desired));
                 viable = true;
             }
             for offset in [
@@ -1284,7 +1257,7 @@ impl ICharacterBody3D for RKRat {
                 }
                 let candidate = desired.rotated(Vector3::UP, offset);
                 if Self::clear_at(&this, this.get_global_position() + candidate * 0.85) {
-                    if explore.as_mut().is_some_and(|e| flag(e.call("calm", &[]))) {
+                    if explore.as_mut().is_some_and(|e| e.bind().calm()) {
                         let bend = get!(direction).lerp(candidate, 0.58).normalized();
                         put!(
                             direction,
@@ -1310,17 +1283,15 @@ impl ICharacterBody3D for RKRat {
         let mut pace = number(get!(data).get_or_nil("speed"))
             * get!(speed_factor)
             * if get!(lure_time) <= 0.0 && !Self::is_passage_alignment(this.clone()) {
-                number(esc.call("pace_multiplier", &[]))
+                esc.bind().pace_multiplier()
             } else {
                 1.0
             };
         if let Some(e) = explore.as_mut() {
-            if flag(e.call("calm", &[]))
-                && !flag(esc.get("managed_route"))
-                && (!following || flag(e.get("active_route")))
+            if e.bind().calm() && !esc.bind().managed_route && (!following || e.bind().active_route)
             {
-                pace = number(e.call("pace", &[delta.to_variant(), pace.to_variant()]));
-                if number(e.get("pause")) > 0.0 {
+                pace = e.bind_mut().pace(delta, pace);
+                if e.bind().pause > 0.0 {
                     pace = 0.0;
                 }
             }
@@ -1341,12 +1312,10 @@ impl ICharacterBody3D for RKRat {
         let direction = get!(direction);
         let exact = (-direction.x).atan2(-direction.z);
         if following {
-            if explore
-                .as_ref()
-                .is_none_or(|e| !flag(e.get("active_route")))
+            if explore.as_ref().is_none_or(|e| !e.bind().active_route)
                 || get!(refuge_is_passage)
                 || Self::is_passage_alignment(this.clone())
-                || flag(stairs.call("is_alignment", &[]))
+                || stairs.bind().is_alignment()
             {
                 Self::set_yaw(&mut this, exact);
             } else {
@@ -1401,11 +1370,7 @@ impl ICharacterBody3D for RKRat {
             if following {
                 Self::leave_refuge(
                     this.clone(),
-                    if flag(esc.get("managed_route")) {
-                        0.32
-                    } else {
-                        0.7
-                    },
+                    if esc.bind().managed_route { 0.32 } else { 0.7 },
                 );
             }
             put!(direction, get!(direction).rotated(Vector3::UP, 1.5));
@@ -1413,7 +1378,7 @@ impl ICharacterBody3D for RKRat {
         let mut pos = this.get_position();
         pos.y = if get!(basement_level) { -3.25 } else { 0.0 };
         this.set_position(pos);
-        let calm = explore.as_mut().is_some_and(|e| flag(e.call("calm", &[])));
+        let calm = explore.as_mut().is_some_and(|e| e.bind().calm());
         let direction = get!(direction);
         let rotation = this.get_rotation().y;
         let turned = lerp_angle(
@@ -1437,7 +1402,7 @@ impl ICharacterBody3D for RKRat {
         } else {
             Self::set_yaw(&mut this, turned);
         }
-        if flag(esc.call("movement_probe", &[delta.to_variant()])) {
+        if esc.bind_mut().movement_probe(delta) {
             Self::leave_refuge(this.clone(), 0.12);
         }
         let elapsed = get!(gait_elapsed) + delta;

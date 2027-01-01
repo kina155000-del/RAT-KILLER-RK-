@@ -1,5 +1,6 @@
 //! Native house door, spatial obstacle adapter and shared UI primitives.
 use crate::RKRustSpatialIndex;
+use godot::builtin::AnyArray;
 use godot::classes::control::{FocusMode, MouseFilter, SizeFlags};
 use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
@@ -236,36 +237,8 @@ pub struct RKSpatialRectIndex {
     #[var]
     #[init(val=-1)]
     count: i64,
-    #[init(val=RKRustSpatialIndex::new_gd())]
-    native: Gd<RKRustSpatialIndex>,
+    native: RKRustSpatialIndex,
     profile: Option<Gd<godot::classes::Node>>,
-}
-fn source_count(source: &Variant) -> i64 {
-    if let Ok(a) = source.try_to::<Array<Rect2>>() {
-        a.len() as i64
-    } else if let Ok(a) = source.try_to::<Array<VarDictionary>>() {
-        a.len() as i64
-    } else if let Ok(a) = source.try_to::<VarArray>() {
-        a.len() as i64
-    } else {
-        -1
-    }
-}
-fn source_items(source: &Variant) -> VarArray {
-    if let Ok(a) = source.try_to::<VarArray>() {
-        return a;
-    }
-    let mut result = VarArray::new();
-    if let Ok(a) = source.try_to::<Array<Rect2>>() {
-        for r in a.iter_shared() {
-            result.push(r);
-        }
-    } else if let Ok(a) = source.try_to::<Array<VarDictionary>>() {
-        for d in a.iter_shared() {
-            result.push(&d);
-        }
-    }
-    result
 }
 impl RKSpatialRectIndex {
     fn optimized(&mut self) -> bool {
@@ -280,12 +253,12 @@ impl RKSpatialRectIndex {
 #[godot_api]
 impl RKSpatialRectIndex {
     #[func]
-    fn rebuild(&mut self, source: Variant, field: GString) {
-        self.count = source_count(&source);
+    fn rebuild(&mut self, source: AnyArray, field: GString) {
+        self.count = source.len() as i64;
         let mut rects = Array::<Rect2>::new();
         let mut bottoms = PackedFloat64Array::new();
         let mut tops = PackedFloat64Array::new();
-        for item in source_items(&source).iter_shared() {
+        for item in source.iter_shared() {
             if field.is_empty() {
                 rects.push(item.to::<Rect2>());
             } else {
@@ -312,60 +285,63 @@ impl RKSpatialRectIndex {
                 );
             }
         }
-        self.native.bind_mut().rebuild(rects, bottoms, tops);
+        self.native.rebuild(rects, bottoms, tops);
     }
     #[func]
     fn candidates(
         &mut self,
-        source: Variant,
+        source: AnyArray,
         point: Vector2,
         radius: f64,
         #[opt(default = "")] field: GString,
     ) -> Array<i64> {
-        if self.count != source_count(&source) {
+        if self.count != source.len() as i64 {
             self.rebuild(source, field);
         }
         let optimized = self.optimized();
-        self.native.bind().candidates(point, radius, optimized)
+        self.native.candidates(point, radius, optimized)
     }
     #[func]
     fn blocks_rect(
         &mut self,
-        source: Variant,
+        source: AnyArray,
         point: Vector2,
         radius: f64,
         #[opt(default = "")] field: GString,
     ) -> bool {
-        if self.count != source_count(&source) {
+        if self.count != source.len() as i64 {
             self.rebuild(source, field);
         }
         let optimized = self.optimized();
-        self.native.bind().blocks_rect(point, radius, optimized)
+        self.native.blocks_rect(point, radius, optimized)
     }
     #[func]
-    fn blocks_height(&mut self, source: Variant, point: Vector2, radius: f64, height: f64) -> bool {
-        if self.count != source_count(&source) {
-            self.rebuild(source, "rect".into());
-        }
-        let optimized = self.optimized();
-        self.native
-            .bind()
-            .blocks_height(point, radius, height, optimized)
-    }
-    #[func]
-    fn blocks_overhead(
+    fn blocks_height(
         &mut self,
-        source: Variant,
+        source: AnyArray,
         point: Vector2,
         radius: f64,
         height: f64,
     ) -> bool {
-        if self.count != source_count(&source) {
+        if self.count != source.len() as i64 {
+            self.rebuild(source, "rect".into());
+        }
+        let optimized = self.optimized();
+        self.native.blocks_height(point, radius, height, optimized)
+    }
+    #[func]
+    fn blocks_overhead(
+        &mut self,
+        source: AnyArray,
+        point: Vector2,
+        radius: f64,
+        height: f64,
+    ) -> bool {
+        if self.count != source.len() as i64 {
             self.rebuild(source, "rect".into());
         }
         let optimized = self.optimized();
         self.native
-            .bind()
             .blocks_overhead(point, radius, height, optimized)
     }
 }

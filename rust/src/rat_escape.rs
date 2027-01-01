@@ -121,19 +121,19 @@ pub struct RKRustRatEscape {
     #[var]
     awareness_clock: f64,
     #[var]
-    memory: f64,
+    pub(crate) memory: f64,
     #[var]
-    panic: f64,
+    pub(crate) panic: f64,
     #[var]
-    threat: Vector3,
+    pub(crate) threat: Vector3,
     #[var]
-    threat_motion: Vector3,
+    pub(crate) threat_motion: Vector3,
     #[var]
     heard_frame: i64,
     #[var]
-    visible_threat: bool,
+    pub(crate) visible_threat: bool,
     #[var]
-    managed_route: bool,
+    pub(crate) managed_route: bool,
     #[var]
     route_age: f64,
     #[var]
@@ -155,7 +155,7 @@ pub struct RKRustRatEscape {
     #[var]
     detours: i64,
     #[var]
-    escape_kind: GString,
+    pub(crate) escape_kind: GString,
 }
 impl RKRustRatEscape {
     fn owner(&self) -> Option<Gd<Object>> {
@@ -393,7 +393,7 @@ impl RKRustRatEscape {
         self.owner().map_or(p, |r| flat(&r, p))
     }
     #[func]
-    fn separation(&self, a: Vector3, b: Vector3) -> f64 {
+    pub(crate) fn separation(&self, a: Vector3, b: Vector3) -> f64 {
         distance(a, b)
     }
     #[func]
@@ -401,11 +401,11 @@ impl RKRustRatEscape {
         self.owner().is_some_and(|r| coward(&r))
     }
     #[func]
-    fn awake(&self) -> bool {
+    pub(crate) fn awake(&self) -> bool {
         self.memory > 0.0
     }
     #[func]
-    fn frantic(&self) -> bool {
+    pub(crate) fn frantic(&self) -> bool {
         self.owner().is_some_and(|r| self.frantic_impl(&r))
     }
     #[func]
@@ -413,7 +413,7 @@ impl RKRustRatEscape {
         self.remember_impl(point, seconds, intensity, Vector3::ZERO);
     }
     #[func]
-    fn alert_from_hit(&mut self) {
+    pub(crate) fn alert_from_hit(&mut self) {
         if let Some(mut rat) = self.owner() {
             if let Some(player) = child(&rat, "player") {
                 self.remember_impl(position_of(&player), 4.8, 1.0, Vector3::ZERO);
@@ -428,7 +428,7 @@ impl RKRustRatEscape {
             .is_none_or(|rat| Self::occluded_impl(&rat, from, to))
     }
     #[func]
-    fn tick(&mut self, delta: f64) {
+    pub(crate) fn tick(&mut self, delta: f64) {
         self.memory = (self.memory - delta).max(0.0);
         self.panic = (self.panic - delta * 0.22).max(0.0);
         self.route_age += delta;
@@ -527,15 +527,15 @@ impl RKRustRatEscape {
         }
     }
     #[func]
-    fn predicted_threat(&self) -> Vector3 {
+    pub(crate) fn predicted_threat(&self) -> Vector3 {
         self.threat + self.threat_motion * 0.32
     }
     #[func]
-    fn cross_floor_threat(&self) -> bool {
+    pub(crate) fn cross_floor_threat(&self) -> bool {
         self.owner().is_some_and(|r| self.cross(&r))
     }
     #[func]
-    fn reserve_route(&self) -> bool {
+    pub(crate) fn reserve_route(&self) -> bool {
         let Some(mut house) = self.owner().and_then(|r| child(&r, "house")) else {
             return false;
         };
@@ -571,7 +571,7 @@ impl RKRustRatEscape {
         })
     }
     #[func]
-    fn choose_route(&mut self) -> bool {
+    pub(crate) fn choose_route(&mut self) -> bool {
         let Some(mut rat) = self.owner() else {
             return false;
         };
@@ -637,7 +637,7 @@ impl RKRustRatEscape {
         true
     }
     #[func]
-    fn record_goal(&mut self) {
+    pub(crate) fn record_goal(&mut self) {
         if self.managed_route {
             if let Some(rat) = self.owner() {
                 let id: GString = prop(&rat, "refuge_id");
@@ -658,7 +658,7 @@ impl RKRustRatEscape {
         self.route_age = 0.0;
     }
     #[func]
-    fn route_unsafe(&self) -> bool {
+    pub(crate) fn route_unsafe(&self) -> bool {
         if !self.managed_route || self.route_age < 0.65 || !self.awake() {
             return false;
         }
@@ -688,7 +688,7 @@ impl RKRustRatEscape {
         risk < 1.12 && distance(self.position(), self.predicted_threat()) > risk + 0.45
     }
     #[func]
-    fn choose_hunt(&mut self) -> bool {
+    pub(crate) fn choose_hunt(&mut self) -> bool {
         let Some(mut rat) = self.owner() else {
             return false;
         };
@@ -743,7 +743,7 @@ impl RKRustRatEscape {
         false
     }
     #[func]
-    fn local_direction(&self, desired: Vector3) -> Vector3 {
+    pub(crate) fn local_direction(&self, desired: Vector3) -> Vector3 {
         let Some(rat) = self.owner() else {
             return desired;
         };
@@ -763,7 +763,7 @@ impl RKRustRatEscape {
         )
     }
     #[func]
-    fn movement_probe(&mut self, delta: f64) -> bool {
+    pub(crate) fn movement_probe(&mut self, delta: f64) -> bool {
         self.stuck_clock += delta;
         if self.stuck_clock < 0.68 {
             return false;
@@ -795,7 +795,7 @@ impl RKRustRatEscape {
         self.managed_route
     }
     #[func]
-    fn pace_multiplier(&self) -> f64 {
+    pub(crate) fn pace_multiplier(&self) -> f64 {
         self.owner().map_or(1.0, |rat| {
             brain::pace_multiplier(
                 self.frantic_impl(&rat),

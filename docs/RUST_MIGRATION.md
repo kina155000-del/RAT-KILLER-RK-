@@ -29,8 +29,9 @@ final escrita enteramente en Rust.
   física y A* del motor conservan su comportamiento original.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
 - `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los controladores completos y el cuerpo de los roedores son también nativos. Las reservas y estados de los ayudantes siguen por migrar.
+- `rust/src/curtain.rs`: cortinas nativas con malla plegada, textura tejida, animación de apertura ajustada a la original, puntero y caché compartida de recursos del escenario.
 - `rust/src/scene_helpers.rs`: puertas físicas animadas, índice de rectángulos del escenario, barra de salud y botones del HUD, icono común de moneda y su integración visual nativos. Se retiraron sus cinco scripts de runtime.
-- `rust/src/rat_body.rs`: clase RKRat nativa de CharacterBody3D; configuración del cuerpo, movimiento físico, animación, refugios, LOD, estado de efectos virtuales y ciclo de retirada. Se eliminó rat.gd. Mantiene los modelos originales del catálogo visual.
+- `rust/src/rat_body.rs`: clase RKRat nativa de CharacterBody3D; configuración del cuerpo, movimiento físico, animación, refugios, LOD, estado de efectos virtuales y ciclo de retirada. Se eliminó rat.gd. Mantiene los modelos originales del catálogo visual. Las llamadas a los cuatro controladores Rust son directas y el índice usa AnyArray sin reconstrucción por consulta.
 - `rust/src/rat_vertical.rs`: controlador completo de salto y descenso de muebles, selección de apoyos, arco físico con barridos, pose, caída y soporte de recogida. Se retiró GDScript.
 - `rust/src/rat_escape.rs`: controlador táctico completo con percepción localizada, memoria temporal, consultas físicas del entorno, rutas limitadas por fotograma y selección de refugios. Se retiró GDScript.
 - `rust/src/rat_explore.rs`: exploración completa de roedores, selección de destinos, memoria, límite de planificación compartido, pausas naturales y reacción de interrupción. Se retiró el controlador GDScript.

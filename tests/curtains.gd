@@ -48,7 +48,7 @@ func find_approach(id:String)->bool:
 	for dist in [.78,1.1,1.4,1.7,1.94,2.2,2.45,2.65]:
 		for lateral in [0.0,-.35,.35,-.7,.7,-1.0,1.0,-1.25,1.25,-1.55,1.55]:
 			for y in [.70,.50]:
-				var target:=c.to_global(Vector3(clampf(float(lateral)*.42,-c.width*.5+.07,c.width*.5-.07),c.height*float(y),RKCurtain.AIM_PLANE))
+				var target:=c.to_global(Vector3(clampf(float(lateral)*.42,-c.width*.5+.07,c.width*.5-.07),c.height*float(y),RKCurtain.aim_plane()))
 				var where:=c.to_global(Vector3(float(lateral),0.0,float(dist)))
 				# Reject impossible approaches including standing on furniture, the
 				# stair hole and thin ledges: must fit player, with accessible floor.
@@ -124,13 +124,13 @@ func run()->void:
 		# of player positioning (actual physics queries, real window plane).
 		var probe:=Camera3D.new();stage.add_child(probe)
 		probe.global_position=c.to_global(Vector3(0,c.height*.6,5.5))
-		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.AIM_PLANE)))
+		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.aim_plane())))
 		check(stage.nearby_curtain(probe)!=c.curtain_id,"cannot interact from outside reach")
 		probe.global_position=c.to_global(Vector3(0,c.height*.6,-1.1))
-		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.AIM_PLANE)))
+		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.aim_plane())))
 		check(stage.nearby_curtain(probe)!=c.curtain_id,"cannot interact through exterior wall or glazing")
 		probe.global_position=c.to_global(Vector3(0,c.height*.6,1.4))
-		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.AIM_PLANE)))
+		probe.look_at(c.to_global(Vector3(0,c.height*.6,RKCurtain.aim_plane())))
 		var body:=StaticBody3D.new();body.collision_layer=1;body.collision_mask=0;stage.add_child(body)
 		body.global_position=c.to_global(Vector3(0,c.height*.6,.7))
 		var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(.4,.4,.4);shape.shape=box;body.add_child(shape)
@@ -140,7 +140,7 @@ func run()->void:
 		await tick()
 		var a:=c.to_global(Vector3(-.08,c.height*.55,2.35))
 		var b:=c.to_global(Vector3(.08,c.height*.55,2.35))
-		var center:=c.to_global(Vector3(0,c.height*.55,RKCurtain.AIM_PLANE))
+		var center:=c.to_global(Vector3(0,c.height*.55,RKCurtain.aim_plane()))
 		var space:=stage.get_world_3d().direct_space_state
 		var clear:=space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1)).is_empty()
 		for at in [a,(a+b)*.5,b]:
