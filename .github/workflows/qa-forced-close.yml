@@ -1,0 +1,56 @@
+name: QA cierre forzado Windows
+on:
+  push:
+    branches: [qa/rk-forced-close-0101]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Godot 4.4.1 y plantilla de Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          $base="https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable"
+          curl.exe --fail --location --retry 3 "$base/Godot_v4.4.1-stable_win64.exe.zip" -o "$env:RUNNER_TEMP/godot.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
+          $engine=(Get-ChildItem "$env:RUNNER_TEMP/godot" -Recurse -Filter "*console.exe" | Select-Object -First 1).FullName
+          if (-not $engine) { $engine=(Get-ChildItem "$env:RUNNER_TEMP/godot" -Recurse -Filter "*win64.exe" | Select-Object -First 1).FullName }
+          "RK_GODOT=$engine" >> $env:GITHUB_ENV
+          curl.exe --fail --location --retry 3 "$base/Godot_v4.4.1-stable_export_templates.tpz" -o "$env:RUNNER_TEMP/templates.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dest="$env:APPDATA/Godot/export_templates/4.4.1.stable"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          7z e "$env:RUNNER_TEMP/templates.zip" windows_release_x86_64.exe "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item "$dest/windows_release_x86_64.exe"
+      - name: Ejecutar arranque y cierres reales con Godot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          & $env:RK_GODOT --version
+          & $env:RK_GODOT --headless --editor --path . --import --quit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/run_forced_close_reopen.py --engine "$env:RK_GODOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exportar EXE release con verificador temporal y arranque real
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          $project=(Get-Content project.godot -Raw).Replace('run/main_scene="res://startup.tscn"','run/main_scene="res://tests/forced_close_reopen.tscn"')
+          [IO.File]::WriteAllText("$PWD/project.godot",$project)
+          $preset=(Get-Content export_presets.cfg -Raw).Replace('tests/*,tests/**,','')
+          [IO.File]::WriteAllText("$PWD/export_presets.cfg",$preset)
+          $out="$env:RUNNER_TEMP/RK-QA.exe"
+          & $env:RK_GODOT --headless --path . --export-release "Windows Desktop" $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item $out
+          python tests/run_forced_close_reopen.py --engine $out --exported
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
