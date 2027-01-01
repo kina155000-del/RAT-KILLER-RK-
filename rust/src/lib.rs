@@ -12,6 +12,7 @@ pub mod nav;
 pub mod player;
 pub mod profile;
 mod profile_json;
+mod rat_explore;
 mod rat_stairs;
 pub mod save_normalize;
 pub mod spatial;

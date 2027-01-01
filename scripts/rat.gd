@@ -94,8 +94,7 @@ var vertical:Vertical
 var ground_probe_clock:=0.0
 const Escape=preload("res://scripts/rat_escape.gd")
 var escape:Escape
-const Explore=preload("res://scripts/rat_explore.gd")
-var explore:Explore
+var explore:RKRustRatExplore
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:bool=false) -> void:
 	species = id
@@ -111,7 +110,8 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:b
 	speed_factor = factor
 	rng.randomize()
 	escape=Escape.new(self)
-	explore=Explore.new(self)
+	explore=RKRustRatExplore.new()
+	explore.bind_owner(self,RKHouseLayout.ROOMS,RKHouseLayout.GOALS,Profile.performance_mode)
 	vertical.cooldown=rng.randf_range(2.0,4.0)
 	ground_probe_clock=rng.randf_range(0,.4)
 	shortcut_clock=rng.randf_range(0,.12)
@@ -252,7 +252,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(head):head.rotation.x=sin(phase)*0.025
 			return
 	if explore!=null:
-		explore.tick(delta)
+		explore.tick(delta,Profile.performance_mode)
 	if escape.route_unsafe():
 		leave_refuge(.12)
 		route_clock=0.0
@@ -449,6 +449,10 @@ func seek_refuge() -> bool:
 
 func leave_refuge(cooldown: float=3.2) -> void:
 	if explore!=null:explore.finish()
+	leave_refuge_after_explore(cooldown)
+
+# Native exploration has already finished its own state before calling this.
+func leave_refuge_after_explore(cooldown:float)->void:
 	if escape!=null:escape.record_goal()
 	hiding=false
 	hide_time=0.0
