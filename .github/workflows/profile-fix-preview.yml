@@ -123,7 +123,8 @@ jobs:
           $env:RK_ISOLATED_TEST="1"
           $env:RK_PROFILE_FIX_QA="1"
           $log=Join-Path $env:GITHUB_WORKSPACE "logs/windows-release.log"
-          $p=Start-Process -FilePath (Resolve-Path "fixture/RK_QA.exe") -ArgumentList @("--headless","--fixed-fps","60","--log-file",`"$log`") -PassThru -Wait
+          $logArg='"'+$log+'"'
+          $p=Start-Process -FilePath (Resolve-Path "fixture/RK_QA.exe") -ArgumentList @("--headless","--fixed-fps","60","--log-file",$logArg) -PassThru -Wait
           if (Test-Path $log) { Get-Content $log }
           if ($p.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'RK PROFILE SAVE PRECISION 27/27')) { throw "Windows release fixture failed" }
       - uses: actions/upload-artifact@v4
