@@ -144,7 +144,7 @@ func run() -> void:
 				robot_cards.append(str(showroom.entries[index].id))
 		if f=="ABRIR ARMERÍA": break
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
-	check("ABRIR ARMERÍA" in seen and seen.size()>=4 and "collector" in robot_cards and "assistant" in robot_cards,"TV traverses both service robots and reaches armory link")
+	check("ABRIR ARMERÍA" in seen and seen.size()>=4 and "collector" in robot_cards and "assistant" in robot_cards and "combat_assistant" in robot_cards,"TV traverses all three service robots and reaches armory link")
 	var shop_scroll: ScrollContainer
 	for node in game.screen.find_children("*","ScrollContainer",true,false):
 		if node.name=="CatalogScroll": shop_scroll=node
@@ -153,7 +153,14 @@ func run() -> void:
 	# Navigate to actual mission via setup controls.
 	game.show_match_setup()
 	await tick()
-	for i in range(6):
+	var setup_limit:=0
+	for node in game.screen.find_children("*","Control",true,false):
+		var control:=node as Control
+		if is_instance_valid(control) and control.focus_mode!=Control.FOCUS_NONE and not (control is BaseButton and control.disabled):
+			setup_limit+=1
+	# The setup now has three per-mission helper choices; traverse the real
+	# enabled focus chain rather than the former fixed six key presses.
+	for i in range(setup_limit+1):
 		if focus_text()=="INICIAR MISIÓN": break
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check(focus_text()=="INICIAR MISIÓN","TV D-pad reaches start through setup options")

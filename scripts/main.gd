@@ -13,6 +13,10 @@ var trap_kit: RKTrapKit
 var cleanup: RKCleanup
 var vehicle: RKExtractionVehicle
 var combat_helper:RKCombatAssistant
+# Choices belong to the current contract preparation, never the save file.
+const MISSION_HELPER_IDS=["combat_assistant","collector","assistant"]
+var helper_selection:Dictionary={}
+var mission_helpers:Dictionary={}
 var cleanup_mode:=false
 var mission_defeat:=false
 var departure_confirmed:=false
@@ -343,6 +347,7 @@ func focus_menu(list: VBoxContainer) -> void:
 		target.grab_focus()
 
 func show_lobby() -> void:
+	helper_selection.clear()
 	state = "lobby"
 	if not is_instance_valid(lobby_avatar):
 		build_lobby()
@@ -352,7 +357,7 @@ func show_lobby() -> void:
 	label(nav,"TU PRÓXIMO CONTRATO",14,MUTED)
 	label(nav,"LA CASA",32,GOLD)
 	label(nav,"Mapa 01 · Residencial",15,MUTED)
-	var first := button(nav,"JUGAR  →",show_match_setup,true)
+	var first := button(nav,"JUGAR  →",open_match_setup,true)
 	button(nav,"ARMERÍA",show_armory)
 	button(nav,"TIENDA",show_shop)
 	button(nav,"ESTADÍSTICAS",show_stats)
@@ -372,6 +377,50 @@ func options(parent: Node,items: Array,selected: int,change: Callable) -> Option
 	opt.item_selected.connect(change)
 	parent.add_child(opt)
 	return opt
+
+func helper_available(id:String)->bool:
+	return id in MISSION_HELPER_IDS and int(Profile.equipment_value(id))>0
+
+func helper_selected(id:String)->bool:
+	return helper_available(id) and bool(helper_selection.get(id,true))
+
+func set_helper_selection(id:String,enabled:bool)->bool:
+	if not helper_available(id):return false
+	helper_selection[id]=enabled
+	return true
+
+func open_match_setup()->void:
+	# Every new contract defaults to all purchased helpers, even after a solo
+	# mission. Rebuilding the same setup (mode/difficulty/duration) preserves edits.
+	helper_selection.clear()
+	show_match_setup()
+
+func repeat_match_setup()->void:
+	if state!="result" or not settled:return
+	build_lobby()
+	open_match_setup()
+
+func build_helper_chooser(list:VBoxContainer)->void:
+	label(list,"AYUDANTES PARA ESTA MISIÓN",18,GOLD)
+	var hint:=label(list,"Activa solo los que quieras llevar. No afecta tus compras ni mejoras.",15,MUTED)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var data:Dictionary={
+		"combat_assistant":{"name":"Ayudante de combate","tiers":RKRules.COMBAT_ASSISTANTS},
+		"collector":{"name":"Robot recolector","tiers":RKRules.COLLECTORS},
+		"assistant":{"name":"Asistente de transporte","tiers":RKRules.ASSISTANTS}
+	}
+	for id:String in MISSION_HELPER_IDS:
+		var tier:=int(Profile.equipment_value(id))
+		var toggle:=CheckButton.new()
+		toggle.name="MissionHelper_"+id
+		toggle.text="%s  ·  %s" % [data[id].name,data[id].tiers[tier].name if tier>0 else "NO CONTRATADO"]
+		toggle.custom_minimum_size.y=48
+		toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		toggle.disabled=not helper_available(id)
+		toggle.focus_mode=Control.FOCUS_NONE if toggle.disabled else Control.FOCUS_ALL
+		toggle.button_pressed=helper_selected(id)
+		toggle.toggled.connect(func(value:bool):set_helper_selection(id,value))
+		list.add_child(toggle)
 
 func show_match_setup() -> void:
 	var list := page("PREPARAR CONTRATO","La casa · Cocina, sala, dormitorio, cuarto de servicio y jardín")
@@ -407,7 +456,8 @@ func show_match_setup() -> void:
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
-	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s\n%s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name,RKRules.COLLECTORS[int(Profile.equipment_value("collector"))].name],15,MUTED)
+	label(list,"%d bolsas en mano · camioneta %d bolsas" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck"))],15,MUTED)
+	build_helper_chooser(list)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
@@ -762,6 +812,9 @@ func start_match() -> void:
 		show_match_setup()
 		return
 	mission_id=new_id
+	mission_helpers.clear()
+	for id:String in MISSION_HELPER_IDS:mission_helpers[id]=helper_selected(id)
+	helper_selection.clear()
 	credited_rats.clear()
 	pending_success=false
 	cleanup_mode=false
@@ -822,10 +875,10 @@ func _on_arrived() -> void:
 	if state!="arrival":return
 	state="playing"
 	player.resume_inputs()
-	cleanup.start_assistant()
-	cleanup.start_collector()
+	if mission_helpers.get("assistant",false):cleanup.start_assistant()
+	if mission_helpers.get("collector",false):cleanup.start_collector()
 	var fighter_tier:=int(Profile.equipment_value("combat_assistant"))
-	if fighter_tier>0:
+	if mission_helpers.get("combat_assistant",false) and fighter_tier>0:
 		combat_helper=RKCombatAssistant.new()
 		world.add_child(combat_helper)
 		combat_helper.setup(self,fighter_tier)
@@ -1074,7 +1127,7 @@ func finish_match(success: bool, reason: String) -> void:
 	if settled:
 		coin_label(p,"Saldo guardado: %s" % RKRules.money(Profile.coins),18,MUTED)
 		button(p,"VOLVER AL LOBBY",func(): build_lobby(); show_lobby(),true).grab_focus()
-		button(p,"REPETIR MISIÓN",request_match)
+		button(p,"REPETIR MISIÓN",repeat_match_setup)
 	else:
 		coin_label(p,"No se guardó el resultado. Tus ganancias siguen pendientes.",18,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()

@@ -63,7 +63,7 @@ func open(owner: Node, previous_id: String = "") -> void:
 	for id in RKRules.TRAP_ORDER:
 		entries.append({"id":id,"kind":"trap"})
 	entries.append({"id":"slot","kind":"slot"})
-	for id in ["collector","assistant"]:
+	for id in ["collector","assistant","combat_assistant"]:
 		entries.append({"id":id,"kind":"robot"})
 	for i in entries.size():
 		if entries[i].id==previous_id:
@@ -302,6 +302,7 @@ func _lock(item: Dictionary) -> String:
 
 func _entry_data(item: Dictionary) -> Dictionary:
 	if item.kind=="robot":
+		if item.id=="combat_assistant":return {"name":"Robot de combate RK-T","price":_robot_price(item.id),"description":"Tanque robot ficticio: avanza sobre ruedas y emite pulsos de energía contra roedores activos. No recoge ni entrega bolsas."}
 		return {"name":"Robot recolector RK-C" if item.id=="collector" else "Robot logístico RK-L3","price":_robot_price(item.id),"description":"Recoge los roedores ya abatidos, llena bolsas y las deja en el suelo. No genera monedas sin entrega." if item.id=="collector" else "Evolución final del asistente de logística. Recoge bolsas del suelo y las transporta a la camioneta. No recoge roedores."}
 	if item.kind=="slot":
 		return {"name":"Trampa adicional","price":_slot_price(),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
@@ -353,6 +354,7 @@ func _show_model(item: Dictionary) -> void:
 		display_model.add_child(product)
 		var art=preload("res://scripts/robot_art.gd")
 		if item.id=="collector":art.collector(product)
+		elif item.id=="combat_assistant":art.combat(product,mini(Profile.equipment_level(item.id),3))
 		else:art.logistics(product)
 		product.rotation.y=PI*.78
 	elif item.kind in ["trap","slot"]:
@@ -436,10 +438,12 @@ func _refresh() -> void:
 		description.text=item_data.description
 		var tier:=Profile.equipment_level(item.id)-1
 		var display_tier:=mini(tier+1,3)
-		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.id=="collector" else RKRules.ASSISTANTS[display_tier]
+		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.id=="collector" else (RKRules.COMBAT_ASSISTANTS[display_tier] if item.id=="combat_assistant" else RKRules.ASSISTANTS[display_tier])
 		stats.text="EVOLUCIÓN    %d / 3\n%s    %s\nVELOCIDAD    %.2f m/s" % [tier,"ACTUAL" if tier==3 else "SIGUIENTE",worker.name,worker.speed]
 		if item.id=="collector":
 			stats.text+="\nRECOGIDA    %.2f s\nBOLSAS    AL SUELO" % worker.delay
+		elif item.id=="combat_assistant":
+			stats.text+="\nDAÑO    %d\nINTERVALO    %.2f s" % [worker.damage,worker.interval]
 		else:
 			stats.text+="\nCARGA    %d bolsas" % worker.bags
 			if tier<3:stats.text+="\nVISTA    ROBOT FINAL"
@@ -519,6 +523,7 @@ func _buy_or_equip() -> void:
 		result=Profile.equip_suit(item.id) if _owned(item) else Profile.buy_suit(item.id)
 	if result:
 		game.refresh_avatar()
+		if item.kind=="robot" and item.id=="combat_assistant":_show_model(item)
 	_refresh()
 	if result:
 		notice.text="Equipo listo. Guardado en tu perfil."
