@@ -146,12 +146,27 @@ func aimed_cargo_target(view: Camera3D, strength: float) -> Vector3:
 	if hit.get("collider")!=collision:return Vector3.INF
 	var local:=truck.to_local(hit.position)
 	if local.z<.45:return Vector3.INF
-	return truck.to_global(Vector3(0,1.30,clampf(local.z,.85,2.15)))
+	# The broad vehicle collider is struck on its outer rail, not at the
+	# intended landing point. Aim a loft into the unobstructed bed centre
+	# so it clears the tailgate even when the player throws from farther back.
+	return truck.to_global(Vector3(0,1.38,clampf(local.z,1.25,1.55)))
 
 func accepts_thrown(point: Vector3, velocity: Vector3) -> bool:
 	if state!="parked" or velocity.y>=0:return false
 	var local:=truck.to_local(point)
-	return absf(local.x)<.78 and local.z>.62 and local.z<2.35 and local.y>=1.23 and local.y<1.55
+	return absf(local.x)<.69 and local.z>.63 and local.z<2.30 and local.y>=1.23 and local.y<=1.60
+
+# Only inspect the segment the collision solver actually moved through.
+# At low frame rates or after a bounce the bag may cross the bed opening
+# between two samples. Never count a segment stopped outside a rail.
+func accepts_thrown_segment(previous:Vector3,point:Vector3,velocity:Vector3)->bool:
+	if state!="parked" or velocity.y>=0.0:return false
+	if accepts_thrown(point,velocity):return true
+	var a:=truck.to_local(previous)
+	var b:=truck.to_local(point)
+	if a.y<1.60 or b.y>1.60 or a.y<=b.y:return false
+	var at:=a.lerp(b,(a.y-1.60)/(a.y-b.y))
+	return absf(at.x)<.69 and at.z>.63 and at.z<2.30
 
 func begin_arrival() -> bool:
 	if state!="idle" or not is_instance_valid(player):return false

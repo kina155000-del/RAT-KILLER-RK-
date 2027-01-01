@@ -314,8 +314,13 @@ func throw_bag() -> bool:
 	var strength:=float(Profile.equipment_value("throw"))
 	var target:=vehicle.aimed_cargo_target(player.camera,strength) if is_instance_valid(vehicle) else Vector3.INF
 	# Raise release point when lobbing over a cargo rail. A wall/ceiling still blocks it.
-	var start:=origin+Vector3.UP*.30 if target.is_finite() else origin+direction*.15
-	var query:=PhysicsRayQueryParameters3D.create(origin,start,1,[player.get_rid()])
+	var start:=origin+direction*.15
+	if target.is_finite():
+		# An overhead release clears the near rail even when crouched.
+		# A real obstacle between the hand and that point still prevents it.
+		var above_rail:=vehicle.truck.to_global(Vector3(0,2.08,0)).y
+		start=origin+Vector3.UP*maxf(.30,above_rail-origin.y)
+	var query:=PhysicsRayQueryParameters3D.create(origin,start,1|64,[player.get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():return false
 	var body:=CharacterBody3D.new()
 	body.collision_layer=0
@@ -333,7 +338,7 @@ func throw_bag() -> bool:
 	body.velocity=direction*strength+Vector3.UP*1.6
 	# Aimed cargo throws use a ballistic arc toward the open bed, never teleport.
 	if target.is_finite():
-		var time:=clampf(start.distance_to(target)/strength,1.10,1.65)
+		var time:=clampf(start.distance_to(target)/strength,1.10,1.80)
 		body.velocity=(target-start)/time+Vector3.UP*4.9*time
 	var id:=carried
 	var bag: Dictionary=bags[id]
@@ -383,15 +388,19 @@ func _physics_process(delta: float) -> void:
 		var flight: Dictionary=flying[id]
 		var body: CharacterBody3D=flight.body
 		flight.age+=delta
-		body.velocity.y-=9.8*delta
+		var previous:=body.global_position
+		# Integrate constant gravity at the half step; the calculated
+		# ballistic target is independent of physics step size.
+		body.velocity.y-=4.9*delta
 		var contact:=body.move_and_collide(body.velocity*delta)
+		body.velocity.y-=4.9*delta
 		var at:=body.global_position
 		var floor_layer:=2 if at.y < -1.60 else 1
 		if floor_layer!=flight.floor_layer:
 			flight.floor_layer=floor_layer
 			for node in flight.visuals:
 				if is_instance_valid(node):node.layers=floor_layer
-		if is_instance_valid(vehicle) and vehicle.accepts_thrown(at,body.velocity):
+		if is_instance_valid(vehicle) and vehicle.accepts_thrown_segment(previous,at,body.velocity):
 			if _deposit_bag(id):
 				body.queue_free()
 				flying.erase(id)
