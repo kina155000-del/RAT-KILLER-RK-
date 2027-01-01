@@ -83,6 +83,8 @@ jobs:
           grep -Fx 'RK ECONOMY CHECKS 112/112' logs/economy.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/career" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/career.tscn 2>&1 | tee logs/career.log
           grep -Fx 'RK CAREER 51/51' logs/career.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/mastery" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/mastery.tscn 2>&1 | tee logs/mastery.log
+          grep -Fx 'RK MASTERY 40/40' logs/mastery.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/combat-crew" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/combat_crew.tscn 2>&1 | tee logs/combat-crew.log
           grep -Fx 'RK COMBAT CREW 42/42' logs/combat-crew.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_cleanup_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/cleanup.tscn 2>&1 | tee logs/cleanup.log
@@ -147,7 +149,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,mastery,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

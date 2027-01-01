@@ -79,7 +79,14 @@ const EQUIPMENT_UPGRADES = {
 	"handling":{"name":"Soporte ergonómico de carga","values":[0.07,0.055,0.04,0.025,0.01],"costs":[100,250,550,1200]},
 	"reach":{"name":"Pinza telescópica de recogida","values":[2.5,2.75,3.0,3.25,3.5],"costs":[85,210,480,1000]},
 	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
-	"mobility":{"name":"Movilidad del exterminador","values":[1.0,1.035,1.07,1.11,1.15],"costs":[80,180,400,900]}
+	"mobility":{"name":"Movilidad del exterminador","values":[1.0,1.035,1.07,1.11,1.15],"costs":[80,180,400,900]},
+	# Academy training: medals are credentials, not spendable money.
+	"armor_padding":{"name":"Refuerzo de protección","values":[0,8,16,26,40],"costs":[180,420,950,2200],"licenses":[0,1,2,3],"stars":[1,5,12,24],"academy":true},
+	"bite_resistance":{"name":"Protección contra mordidas","values":[0.0,.08,.15,.23,.32],"costs":[280,650,1500,3500],"licenses":[0,1,3,4],"stars":[3,9,18,33],"academy":true},
+	"reload_training":{"name":"Recarga táctica","values":[1.0,.94,.87,.80,.72],"costs":[220,520,1250,2900],"licenses":[0,1,2,3],"stars":[1,5,12,24],"academy":true},
+	"melee_training":{"name":"Técnica de combate cercano","values":[1.0,.95,.90,.84,.78],"costs":[200,480,1100,2700],"licenses":[0,1,2,4],"stars":[2,6,14,30],"academy":true},
+	"crouch_training":{"name":"Desplazamiento sigiloso","values":[1.0,1.08,1.16,1.25,1.32],"costs":[150,360,850,1900],"licenses":[0,1,2,3],"stars":[1,5,12,24],"academy":true},
+	"lure_training":{"name":"Atracción de trampas","values":[1.0,1.08,1.16,1.24,1.35],"costs":[200,480,1100,2500],"licenses":[0,1,2,4],"stars":[2,6,14,30],"academy":true}
 }
 
 # Transport staff tiers; one assistant is replaced by the next evolution.
@@ -180,6 +187,12 @@ static func equipment_description(id: String, level: int) -> String:
 		"reach":return "%.2f m de alcance apuntado" % value
 		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)
 		"mobility":return "%d%% velocidad de movimiento" % roundi(value*100.0)
+		"armor_padding":return "+%d puntos de salud máxima" % int(value)
+		"bite_resistance":return "%d%% menos daño de mordida" % roundi(value*100)
+		"reload_training":return "%d%% menos tiempo de recarga" % roundi((1-value)*100)
+		"melee_training":return "%d%% menos espera entre golpes" % roundi((1-value)*100)
+		"crouch_training":return "+%d%% velocidad agachado" % roundi((value-1)*100)
+		"lure_training":return "+%d%% radio de atracción (no daño ni alcance de captura)" % roundi((value-1)*100)
 	return ""
 const SUITS = {
 	"basic":{"name":"Traje básico","price":0,"rank":0,"health":100,"color":Color(0.92,0.65,0.13)},

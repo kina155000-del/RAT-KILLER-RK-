@@ -1,13 +1,15 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 8
+const SCHEMA_VERSION = 9
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
 var career:Array=RKRules.career_empty()
+var mastery:Array=RKMastery.empty() # best certified deliveries per difficulty/mode
+var weapon_seals:Dictionary={} # 15 distinct field endorsements per owned weapon
 var equipment: Dictionary = {}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
@@ -38,7 +40,7 @@ func _ready() -> void:
 	load_profile()
 
 func _defaults() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),
+	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),"mastery":RKMastery.empty(),"weapon_seals":{},
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap","equipment":{},
 		"controls":{},"performance_mode":true,"fps_limit":60,"render_percent":0,"performance_overlay":false,"vsync_enabled":true,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
@@ -56,7 +58,7 @@ func _half(value: float) -> float:
 	return floorf(clampf(value,0.0,float(MAX_COUNTER))*2.0)*0.5
 
 func _snapshot() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),
+	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),"mastery":mastery.duplicate(true),"weapon_seals":weapon_seals.duplicate(true),
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
 		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"render_percent":render_percent,"performance_overlay":performance_overlay,"vsync_enabled":vsync_enabled,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
@@ -67,6 +69,8 @@ func _apply(data: Dictionary) -> void:
 	matches=data.matches
 	wins=data.wins
 	career=data.get("career",RKRules.career_empty()).duplicate(true)
+	mastery=data.get("mastery",RKMastery.empty()).duplicate(true)
+	weapon_seals=data.get("weapon_seals",{}).duplicate(true)
 	weapons=data.weapons.duplicate(true)
 	suits=data.suits.duplicate(true)
 	equipped_weapon=data.equipped_weapon
@@ -128,11 +132,28 @@ func _read_candidate(path: String) -> Dictionary:
 			if not saved_career[d] is Array:continue
 			for m in mini(3,saved_career[d].size()):
 				data.career[d][m]=_whole(saved_career[d][m],0,0,1000000)
+	var saved_mastery:Variant=raw.get("mastery",[])
+	if version>=9 and saved_mastery is Array:
+		for d in mini(5,saved_mastery.size()):
+			if not saved_mastery[d] is Array:continue
+			for m in mini(3,saved_mastery[d].size()):
+				data.mastery[d][m]=_whole(saved_mastery[d][m],0,0,MAX_COUNTER)
+	elif version<9:
+		for d in 5:
+			for m in 3:
+				if data.career[d][m]>0:data.mastery[d][m]=RKRules.career_goal(d)
 	var loaded: Variant=raw.get("weapons",{})
 	if loaded is Dictionary:
 		for id in RKRules.WEAPON_ORDER:
 			if loaded.has(id) and (loaded[id] is int or loaded[id] is float) and is_finite(float(loaded[id])):
 				data.weapons[id]=_whole(loaded[id],1,1,RKRules.MAX_WEAPON_LEVEL)
+	var saved_seals:Variant=raw.get("weapon_seals",{})
+	if version>=9 and saved_seals is Dictionary:
+		for id in data.weapons:
+			if saved_seals.has(id):
+				var saved_mask:Variant=saved_seals[id]
+				if (saved_mask is int or saved_mask is float) and is_finite(float(saved_mask)) and floorf(float(saved_mask))==float(saved_mask) and float(saved_mask)>0 and float(saved_mask)<=RKMastery.MAX_FIELD_MASK:
+					data.weapon_seals[id]=int(saved_mask)
 	var saved_equipment: Variant=raw.get("equipment",{})
 	if saved_equipment is Dictionary:
 		for id in RKRules.EQUIPMENT_UPGRADES:
@@ -349,7 +370,26 @@ func can_play(difficulty:int,mode:int)->bool:
 
 func equipment_lock(id:String,level:int)->String:
 	var target:=RKRules.equipment_license(id,level)
-	return "Requiere licencia "+RKRules.DIFFICULTIES[target].name if unlocked_difficulty()<target else ""
+	if unlocked_difficulty()<target:return "Requiere licencia "+RKRules.DIFFICULTIES[target].name
+	var requirements:Array=RKRules.EQUIPMENT_UPGRADES.get(id,{}).get("stars",[])
+	if level>0 and level<=requirements.size() and mastery_stars()<int(requirements[level-1]):
+		return "Requiere %d estrellas de maestría (%d/%d)" % [requirements[level-1],mastery_stars(),requirements[level-1]]
+	return ""
+
+func mastery_stars()->int:
+	return RKMastery.stars(mastery)
+
+func field_mask(id:String)->int:
+	return int(weapon_seals.get(id,0))
+
+func effective_weapon_stats(id:String,level:int)->Dictionary:
+	var stats:=RKMastery.apply_field(RKRules.weapon_stats(id,level),field_mask(id))
+	if stats.type=="melee":stats.cooldown*=float(equipment_value("melee_training"))
+	elif stats.mag>0:stats.reload*=float(equipment_value("reload_training"))
+	return stats
+
+func effective_health(id:String)->int:
+	return int(RKRules.SUITS[id].health)+int(equipment_value("armor_padding"))
 
 func equipment_level(id: String) -> int:
 	return int(equipment.get(id,1))
@@ -458,7 +498,7 @@ func checkpoint_cargo(session_id: int, reward: float, delivered: int) -> bool:
 	cargo_delivered=delivered
 	return _commit(before)
 
-func settle(earned: float, kills: int, success: bool, session_id: int, difficulty:int=-1, mode:int=-1) -> bool:
+func settle(earned: float, kills: int, success: bool, session_id: int, difficulty:int=-1, mode:int=-1, mission_weapon:String="", personal_kills:int=0) -> bool:
 	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
 		return false
 	var before:=_snapshot()
@@ -472,7 +512,11 @@ func settle(earned: float, kills: int, success: bool, session_id: int, difficult
 	# cargo and a meaningful objective. A close/crash does not certify.
 	if success and can_play(difficulty,mode) and cargo_session==session_id and cargo_delivered>=RKRules.career_goal(difficulty) and cargo_delivered<=kills:
 		var objective:=RKRules.career_goal(difficulty) if mode==0 else RKRules.target(difficulty,mode)
-		if kills>=objective:career[difficulty][mode]=mini(1000000,int(career[difficulty][mode])+1)
+		if kills>=objective:
+			career[difficulty][mode]=mini(1000000,int(career[difficulty][mode])+1)
+			mastery[difficulty][mode]=maxi(int(mastery[difficulty][mode]),cargo_delivered)
+			if weapons.has(mission_weapon) and mission_weapon==equipped_weapon and personal_kills<=kills and personal_kills>=RKMastery.required_personal(difficulty,mode):
+				weapon_seals[mission_weapon]=field_mask(mission_weapon)|RKMastery.seal_bit(difficulty,mode)
 	last_settled_session=session_id
 	cargo_session=0
 	cargo_reward=0.0

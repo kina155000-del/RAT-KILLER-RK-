@@ -355,7 +355,7 @@ func show_lobby() -> void:
 	var first := button(nav,"JUGAR  →",show_match_setup,true)
 	button(nav,"ARMERÍA",show_armory)
 	button(nav,"TIENDA",show_shop)
-	button(nav,"ESTADÍSTICAS",show_stats)
+	button(nav,"CARRERA / ESTADÍSTICAS",show_stats)
 	button(nav,"CONFIGURACIÓN",show_settings)
 	first.grab_focus()
 	var equipment := panel(r,Vector4(0.66,1,1,1),Vector4(0,-116,-22,-20),true)
@@ -403,10 +403,17 @@ func show_match_setup() -> void:
 	var detail := label(list,description,20)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
+	var medal_goals:=RKMastery.goals(difficulty,mode)
+	var record:int=Profile.mastery[difficulty][mode]
+	label(list,"Maestría: %s · Récord acreditado: %d entregados" % [RKMastery.MEDAL_NAMES[RKMastery.medal(difficulty,mode,record)],record],17,GOLD)
+	label(list,"Entrega para medallas: Bronce %d · Plata %d · Oro %d. Cumple el objetivo y sal con la carga." % medal_goals,15,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var mask:=Profile.field_mask(Profile.equipped_weapon)
+	label(list,"%s: %s. Para un sello nuevo: %d bajas personales con esta arma y certificación." % [RKRules.WEAPONS[Profile.equipped_weapon].name,RKMastery.field_text(mask),RKMastery.required_personal(difficulty,mode)],15,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
 	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name],15,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
+	button(list,"EXPEDIENTE DE MAESTRÍA",show_mastery)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
 
@@ -425,8 +432,8 @@ func show_armory() -> void:
 		if not Profile.weapons.has(id):
 			continue
 		var level: int = Profile.weapons[id]
-		var w := RKRules.weapon_stats(id,level)
-		var row := item_row(list,w.name,"Nivel %d/%d · Daño %d%s · Intervalo %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,(" → %d" % RKRules.weapon_stats(id,level+1).damage) if level<RKRules.MAX_WEAPON_LEVEL else "",w.cooldown])
+		var w := Profile.effective_weapon_stats(id,level)
+		var row := item_row(list,w.name,"Nivel %d/%d · Daño %d%s · Intervalo %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,(" → %d" % Profile.effective_weapon_stats(id,level+1).damage) if level<RKRules.MAX_WEAPON_LEVEL else "",w.cooldown]+"\n"+RKMastery.field_text(Profile.field_mask(id)))
 		var equip := button(row,"EQUIPADA" if Profile.equipped_weapon==id else "EQUIPAR",func(): Profile.equip_weapon(id); refresh_avatar(); show_armory())
 		equip.disabled = Profile.equipped_weapon==id
 		var price := RKRules.upgrade_price(id,level)
@@ -444,24 +451,74 @@ func show_armory() -> void:
 
 func show_equipment_upgrades() -> void:
 	var list:=page("MEJORAS DE EQUIPO","Compras permanentes: ganancias, logística, trampas y equipo.")
+	button(list,"ACADEMIA RK · ESPECIALIZACIONES",show_specializations,true)
 	for id in RKRules.EQUIPMENT_UPGRADES:
-		var data: Dictionary=RKRules.EQUIPMENT_UPGRADES[id]
-		var level:=Profile.equipment_level(id)
-		var maximum: int=data.values.size()
-		var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
-		if id in ["assistant","combat_assistant"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
-		var price: int=0
-		if level<maximum:
-			price=data.costs[level-1]
-			desc+=" → "+RKRules.equipment_description(id,level+1)
-		var lock:=Profile.equipment_lock(id,level) if level<maximum else ""
-		if not lock.is_empty():desc+=" · "+lock
-		var row:=item_row(list,data.name,desc)
-		var verb:="CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant"] else "MEJORAR")
-		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
-		RKCoin.mark_button(upgrade,level<maximum)
-		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked or not lock.is_empty()
+		if RKRules.EQUIPMENT_UPGRADES[id].get("academy",false):continue
+		equipment_upgrade_row(list,id,show_equipment_upgrades)
 	button(list,"VOLVER A ARMERÍA",show_armory)
+	focus_menu(list)
+
+func equipment_upgrade_row(list:Node,id:String,refresh:Callable)->void:
+	var data: Dictionary=RKRules.EQUIPMENT_UPGRADES[id]
+	var level:=Profile.equipment_level(id)
+	var maximum: int=data.values.size()
+	var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
+	if id in ["assistant","combat_assistant"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
+	var price: int=0
+	if level<maximum:
+		price=data.costs[level-1]
+		desc+=" → "+RKRules.equipment_description(id,level+1)
+	var lock:=Profile.equipment_lock(id,level) if level<maximum else ""
+	if not lock.is_empty():desc+=" · "+lock
+	var row:=item_row(list,data.name,desc)
+	var verb:="CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant"] else "MEJORAR")
+	var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); refresh.call(),true)
+	upgrade.name="Equipment_"+id
+	RKCoin.mark_button(upgrade,level<maximum)
+	upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked or not lock.is_empty()
+
+func show_specializations()->void:
+	var list:=page("ACADEMIA RK","Entrenamiento permanente · licencias, estrellas y monedas.",show_mastery)
+	var stars:=Profile.mastery_stars()
+	label(list,"%s · %d/45 estrellas de maestría" % [RKMastery.title(stars),stars],24,GOLD)
+	label(list,"Las estrellas acreditan experiencia y no se gastan. Cada nivel cuesta monedas y exige demostrar dominio.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for i in RKMastery.SKILL_ORDER.size():
+		if i%2==0:label(list,RKMastery.GROUPS[int(i/2.0)],20,GOLD)
+		equipment_upgrade_row(list,RKMastery.SKILL_ORDER[i],show_specializations)
+	button(list,"VER MEDALLAS Y CONTRATOS",show_mastery)
+	button(list,"MEJORAS GENERALES",show_equipment_upgrades)
+	focus_menu(list)
+
+func show_mastery()->void:
+	var list:=page("CARRERA · MAESTRÍA","Expediente de campo · 15 desafíos y dominio del arsenal.",show_stats)
+	var stars:=Profile.mastery_stars()
+	label(list,"%s · %d / 45 estrellas" % [RKMastery.title(stars),stars],25,GOLD)
+	var bar:=ProgressBar.new()
+	bar.max_value=45
+	bar.value=stars
+	bar.custom_minimum_size.y=27
+	list.add_child(bar)
+	button(list,"ACADEMIA RK · 6 ESPECIALIZACIONES",show_specializations,true)
+	label(list,"Cada medalla exige completar una misión y entregar la carga. El récord nunca retrocede. Repetir una medalla no suma estrellas.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for d in 5:
+		var available:=d<=Profile.unlocked_difficulty()
+		label(list,RKRules.DIFFICULTIES[d].name+(" · DISPONIBLE" if available else " · BLOQUEADA"),21,GOLD)
+		for m in 3:
+			var amount:int=Profile.mastery[d][m]
+			var level:=RKMastery.medal(d,m,amount)
+			var goals:=RKMastery.goals(d,m)
+			var desc:="%s · %d entregados acreditados · %d/3 estrellas\nBronce %d · Plata %d · Oro %d" % [RKMastery.MEDAL_NAMES[level],amount,level,goals[0],goals[1],goals[2]]
+			var row:=item_row(list,RKRules.MODES[m],desc)
+			var select_contract:=button(row,"PREPARAR" if available else "BLOQUEADO",func(): difficulty=d;mode=m;show_match_setup())
+			select_contract.disabled=not available
+	label(list,"DOMINIO DEL ARSENAL",21,GOLD)
+	label(list,"Consigue un sello único por dificultad y modo con cada arma: elimina personalmente al menos el 35% del objetivo, certifica y entrega. Los sellos desbloquean cinco niveles de eficacia; no se compran.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for id in RKRules.WEAPON_ORDER:
+		if not Profile.weapons.has(id):continue
+		var mask:=Profile.field_mask(id)
+		var rank:=RKMastery.field_rank(mask)
+		item_row(list,RKRules.WEAPONS[id].name,RKMastery.field_text(mask)+" · +%d%% daño · -%.1f%% intervalo" % [2*rank,2.5*rank])
+	button(list,"ARMERÍA",show_armory)
 	focus_menu(list)
 
 func trap_icon(id: String) -> Texture2D:
@@ -510,6 +567,7 @@ func show_stats() -> void:
 	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
 		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
+	button(list,"EXPEDIENTE DE MAESTRÍA · %d/45 ESTRELLAS" % Profile.mastery_stars(),show_mastery,true)
 	label(list,"LICENCIAS DE CARRERA",19,GOLD)
 	for d in 5:
 		var total:=RKRules.career_total(Profile.career,d)
@@ -1045,11 +1103,22 @@ func finish_match(success: bool, reason: String) -> void:
 	var rank_before:=RKRules.rank_index(Profile.total_kills)
 	var license_before:=Profile.unlocked_difficulty()
 	var completed_before:=RKRules.career_total(Profile.career,difficulty)
-	settled=Profile.settle(earned,kills,success,mission_id,difficulty,mode)
+	var mastery_before:=RKMastery.medal(difficulty,mode,int(Profile.mastery[difficulty][mode]))
+	var marks_before:=Profile.field_mask(player.weapon_id)
+	settled=Profile.settle(earned,kills,success,mission_id,difficulty,mode,player.weapon_id,player.personal_kills)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var r := new_screen()
 	header(r)
-	var p := panel(r,Vector4(0.22,0.21,0.78,0.83),Vector4(0,0,0,0))
+	# The result now reports certificates as well as payment. Give it a
+	# scrollable body so the exit buttons remain reachable on every screen.
+	var outer:=panel(r,Vector4(0.18,0.16,0.82,0.94),Vector4(0,0,0,0))
+	var result_scroll:=ScrollContainer.new()
+	result_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	result_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	result_scroll.follow_focus=true
+	outer.add_child(result_scroll)
+	var p:=vbox(result_scroll,8)
+	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(p,reason,30,GOLD)
 	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
 	if cleanup.assisted_bags>0 or is_instance_valid(combat_helper):
@@ -1062,6 +1131,9 @@ func finish_match(success: bool, reason: String) -> void:
 		if Profile.unlocked_difficulty()>license_before:career_result="NUEVA LICENCIA: "+RKRules.DIFFICULTIES[Profile.unlocked_difficulty()].name
 		elif RKRules.career_total(Profile.career,difficulty)>completed_before:career_result="Misión certificada · "+str(RKRules.career_total(Profile.career,difficulty))+" completadas en "+RKRules.DIFFICULTIES[difficulty].name
 		elif success:career_result="Sin certificación: entrega al menos %d roedores y cumple el objetivo." % RKRules.career_goal(difficulty)
+		var medal_now:=RKMastery.medal(difficulty,mode,int(Profile.mastery[difficulty][mode]))
+		if medal_now>mastery_before:career_result+="\nNueva medalla: %s · +%d estrellas" % [RKMastery.MEDAL_NAMES[medal_now],medal_now-mastery_before]
+		if Profile.field_mask(player.weapon_id)!=marks_before:career_result+="\nNuevo sello de arma · "+RKMastery.field_text(Profile.field_mask(player.weapon_id))
 		label(p,career_result,16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if settled and RKRules.rank_index(Profile.total_kills)>rank_before:
 		var rank: Dictionary=RKRules.RANKS[RKRules.rank_index(Profile.total_kills)]

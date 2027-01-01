@@ -396,10 +396,10 @@ func _refresh() -> void:
 	if item.kind=="weapon":
 		var level: int=Profile.weapons.get(item.id,1)
 		displayed_level=level
-		var w:=RKRules.weapon_stats(item.id,level)
+		var w:=Profile.effective_weapon_stats(item.id,level)
 		# Display only abstract in-game statistics, not real firearm specifications.
 		description.text="Equipo ficticio de exterminio. "+str(w.description)
-		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown]
+		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs\n%s" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown,RKMastery.field_text(Profile.field_mask(item.id))]
 	elif item.kind=="trap":
 		description.text=item_data.description
 		stats.text="LLEVAS    %d TRAMPAS" % _slots()
@@ -411,7 +411,7 @@ func _refresh() -> void:
 		stats.text="LLEVAS    %d\nLÍMITE    %d" % [_slots(),_slot_limit()]
 	else:
 		description.text="Traje de protección del exterminador."
-		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
+		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [Profile.effective_health(item.id),item_data.name.replace("Traje ","").to_upper()]
 	price_label.text="ADQUIRIDO" if owned else "%d MONEDAS" % item_data.price
 	price_coin.visible=not owned
 	RKCoin.mark_button(action,not owned)
