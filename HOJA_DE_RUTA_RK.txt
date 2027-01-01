@@ -246,23 +246,20 @@ El guardado de esta hoja de ruta en main también puede disparar Actions según
 el workflow vigente. Consultar el run más reciente; no tomar la instantánea
 anterior como afirmación del estado actual.
 
-ESTRUCTURA EXISTENTE
-  project.godot: configuración de Godot y autoload Profile.
-  main.tscn: escena raíz.
-  scripts/main.gd: lobby, menús, selector, HUD, misiones y resultados.
-  scripts/rules.gd: especies, dificultad, economía, equipo y mejoras.
-  scripts/profile.gd: perfil persistente, saldo, compras y equipamiento.
-  scripts/house.gd: casa, geometría, colisión y puntos de aparición.
-  scripts/visuals.gd: modelos originales procedurales.
-  scripts/player.gd: jugador, cámara, acciones y combate.
-  scripts/rat.gd: navegación y combate básico de las ratas.
-  tests/smoke.tscn / smoke.gd: prueba integrada.
-  export_presets.cfg: presets Win, Linux, Android, Android TV, Fire TV.
-  .github/workflows/build.yml: pruebas, compilación y Releases.
-  tools/setup_godot_ci.sh, build_android_ci.sh, prepare_android_tv.py:
-    herramientas de compilación y del lanzador TV.
-  docs/COMPILACIONES.md: instalación, firma, paquetes y diagnóstico.
-  README.md: resumen del prototipo y ejecución.
+ESTRUCTURA DE LA RAMA RUST
+  project.godot: Godot 4.4.1 y autoload RKProfile nativo.
+  main.tscn: raíz RKGame nativa.
+  rust/src/main_native.rs: lobby, menús, selector, HUD y coordinación.
+  rust/src/rules_native.rs: especies, economía, equipo y progresión.
+  rust/src/profile_native.rs: perfil persistente, saldo y compras.
+  rust/src/house_native.rs: casa, geometría, luces y colisiones.
+  rust/src/visuals_native.rs: modelos originales y variantes.
+  rust/src/player_scene.rs: jugador, cámara, acciones y combate.
+  rust/src/rat_body.rs: IA y navegación física.
+  tests/: regresiones y capturas con perfil aislado.
+  export_presets.cfg: Windows, Linux, Android, Android TV y Fire TV.
+  .github/workflows/build.yml: pruebas y artefactos experimentales.
+  docs/RUST_MIGRATION.md: alcance de migración y validación.
 
 =============================================================================
 05. CICLO DE JUEGO, LOBBY Y PROGRESIÓN
@@ -648,7 +645,7 @@ AUDIO (P1/P2)
 =============================================================================
 
 No reemplazar Godot ni reescribir la base sin un problema demostrado y permiso.
-Modularizar gradualmente la lógica de main.gd cuando crezca, manteniendo pruebas.
+Mantener modular el controlador Rust y las pruebas de paridad.
 
 Sistemas objetivo (nombres propuestos, respetar nombres existentes):
   RKRules/Data: catálogo y balance de juego.

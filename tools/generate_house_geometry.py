@@ -25,5 +25,5 @@ for q in groups:
   q['hide']['height']=round(p[1]-d[1]*.85-.05,3)
  # Drop empty metadata array only where necessary.
 s=json.dumps(groups,ensure_ascii=False,separators=(',',':'))
-# JSON arrays/dicts/numbers/bools have the same literal syntax in GDScript.
-(root/'scripts/house_geometry.gd').write_text('class_name RKHouseGeometry\nextends RefCounted\n# Generated from actual evaluated Blender mesh vertices.\nconst GROUPS:Array = '+s+'\n')
+# Runtime geometry is embedded by RKHouseGeometry in Rust.
+(root/'rust/src/house_geometry.json').write_text(s+'\n',encoding='utf-8')

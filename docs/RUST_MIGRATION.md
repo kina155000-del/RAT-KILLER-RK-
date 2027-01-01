@@ -10,12 +10,11 @@ de renderizado, colisiones, edición de escenarios, sonido y exportación.
 Así se conservan todos los GLB, texturas, mapas, controles, iluminación y
 la experiencia existente mientras se reemplazan los sistemas en GDScript.
 No se trata de un juego 2D de demostración ni de un cambio de extensión de
-archivo. La rama es **una migración parcial y verificable**, no una versión
-final escrita enteramente en Rust.
+archivo. La lógica de ejecución se ha trasladado a clases nativas Rust; la validación
+final de paridad y exportaciones se realiza sobre esta rama experimental.
 
 - `rust/src/catalog.rs`: parámetros de progresión de la referencia, sin
-  dependencia del motor. Los registros visuales en GDScript son la vista de
-  compatibilidad hasta migrar los consumidores restantes.
+  dependencia del motor. Los registros visuales utilizan recursos de arte originales y catálogos nativos.
 - `rust/src/domain.rs`: objetivos, RNG, monedas, rangos, licencias, costes,
   maestría y mejoras.
 - `rust/src/profile.rs`: compras, selección de equipo, tres ayudantes de cada
@@ -28,7 +27,7 @@ final escrita enteramente en Rust.
   de ocupación y altura en el puente nativo. Las puertas móviles, escaleras,
   física y A* del motor conservan su comportamiento original.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
-- `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los controladores completos y el cuerpo de los roedores son también nativos. Las reservas y estados de los ayudantes siguen por migrar.
+- `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los controladores completos y el cuerpo de los roedores son también nativos. Las reservas y estados de los ayudantes se ejecutan en Rust.
 - `rust/src/collector.rs`, `transport.rs` y `combat.rs`: los tres ayudantes de escena nativos, reservas de trabajo, locomoción y espera física, estados, carga y recogida con manifiestos reales. Mantienen el grafo de navegación y las vistas de arte del motor.
 - `rust/src/vehicle_scene.rs`: camioneta de extracción nativa, carga física, cámara, llegada, embarque y salida con señales. Las reglas del ciclo siguen en vehicle.rs.
 - `rust/src/traps_native.rs`: trampas virtuales y mochila nativas; selección/colocación/retirada, alcance de la escena, activación, estados y efectos estilizados, audio original preservado. Se retiraron trap.gd y trap_kit.gd.
@@ -85,16 +84,23 @@ CI genera el DLL de Windows con MSVC en un runner Windows nativo, comprueba la c
 Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 `RK NATIVE ACTIVE rk-native 0.1.0` y `RK LOBBY READY`.
 
-## Hoja de ruta y criterio de cierre
+## Implementación y criterio de cierre
 
-| Etapa | Sistemas | Estado |
+| Etapa | Sistemas | Estado del código |
 | --- | --- | --- |
-| 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
-| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; cuerpo RKRat y controladores completos de escaleras, exploración, percepción/huida y saltos nativos; los tres ayudantes, su estado y locomoción físicos también nativos; navegación compartida y generadores de arte por migrar |
-| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, camioneta física, ciclo de carga y trampas con mochila nativos; controlador principal, recogida, jugador e interfaz restantes |
-| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, codec JSON, selección/recuperación, transacciones/IO/rotación atómica, instalación/captura y validación de controles nativas; tienda y menús pendientes |
-| 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
-| 6 | Eliminar GDScript de runtime restante, pruebas de paridad, builds nativos de todas las plataformas | Pendiente |
+| 1 | Reglas, economía, progresión, almacenamiento, índice espacial | Nativo Rust |
+| 2 | IA de roedores y ayudantes, navegación, movimiento, animación | Nativo Rust |
+| 3 | Misiones, jugador, vehículo, trampas, interacción, HUD | Nativo Rust |
+| 4 | Controles, tienda y catálogo, perfil, selección, menús | Nativo Rust |
+| 5 | Mapa, recursos de render y efectos estilizados | Nativo Rust; arte original conservado |
+| 6 | Escena raíz y arranque | RKGame y RKStartup nativos; validación final de plataforma |
+
+No se incluyen scripts GDScript en las escenas ni en la lógica del juego distribuido.
+Las escenas de prueba conservan sus scripts GDScript para ejecutar la misma
+regresión independiente sobre la interfaz de clases nativas. Los datos
+`house_geometry.json`, `house_decor_authored.json` y
+`neighborhood_authored.json.zlib` conservan las mediciones y recursos originales.
+La ausencia de scripts de runtime se comprueba explícitamente antes de exportar.
 
 Cada etapa conserva los tests originales. Las pruebas de paridad comparan
 25.000 selecciones de especie con semilla idéntica, curvas de progresión,

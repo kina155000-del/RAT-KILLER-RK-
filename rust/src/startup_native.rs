@@ -34,7 +34,8 @@ impl IControl for RKStartup{
         if !get!(this,pending){return;}
         let paths=get!(this,paths);let mut warm=get!(this,warm_assets);let mut total=0.;
         let mut loader=ResourceLoader::singleton();
-        for path in paths.iter_shared(){
+        for (index,path) in paths.iter_shared().enumerate(){
+            if index>warm.len(){break;}
             if warm.contains_key(&path){total+=1.;continue;}
             let values=VarArray::new();
             let result=loader.call("load_threaded_get_status",&[path.to_variant(),values.to_variant()]).to::<i64>();
@@ -45,6 +46,14 @@ impl IControl for RKStartup{
             if result!=3{Self::_failed(this);return;}
             let Ok(packed)=loader.call("load_threaded_get",&[path.to_variant()]).try_to::<Gd<PackedScene>>() else{Self::_failed(this);return;};
             warm.set(&path,&packed);total+=1.;
+            // Compatibility renderer resources can share RID storage. Keep
+            // one asynchronous import active at a time instead of racing two
+            // GLB material initializations on worker threads.
+            if index+1<paths.len(){
+                let next=paths.at(index+1);
+                if !warm.contains_key(&next)&&loader.call("load_threaded_request",&[next.to_variant(),"PackedScene".to_variant()]).to::<i64>()!=0{Self::_failed(this);return;}
+                break;
+            }
         }
         let ready=warm.len()==paths.len();
         this.bind_mut().warm_assets=warm;
@@ -70,9 +79,8 @@ impl RKStartup{
         for p in paths.iter_shared(){
             if !loader.exists_ex(&p).type_hint("PackedScene").done(){Self::_failed(this);return;}
         }
-        for p in paths.iter_shared(){
-            if loader.call("load_threaded_request",&[p.to_variant(),"PackedScene".to_variant()]).to::<i64>()!=0{Self::_failed(this);return;}
-        }
+        let first=paths.at(0);
+        if loader.call("load_threaded_request",&[first.to_variant(),"PackedScene".to_variant()]).to::<i64>()!=0{Self::_failed(this);return;}
         this.bind_mut().pending=true;this.set_process(true);
     }
     fn finish(mut this:Gd<Self>){

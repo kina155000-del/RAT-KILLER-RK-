@@ -180,20 +180,27 @@ En Configuración → Personalizar controles (también desde pausa), elige tecla
 
 La opción **Optimización de hordas y escenario** reduce las consultas geométricas repetidas con un índice de celdas conservador (sin retirar obstáculos ni cambiar las recompensas), escalona los atajos de rutas y las animaciones lejanas, y limita sombras locales al área relevante. Con ella desactivada se recupera el presupuesto de sombras original. La calidad gráfica y el límite de 30/60/90/120/144 FPS o sin límite se configuran por separado; los FPS reales dependen del dispositivo. El test de rendimiento ejecuta las mismas 20.000 consultas con y sin índice y verifica equivalencia, no mide la GPU ni promete FPS.
 
-## Estructura modular
+## Estructura modular (rama Rust)
 
-- `scripts/rules.gd`: especies, dificultad, economía y armas.
-- `scripts/profile.gd`: perfil persistente, compras y mejoras.
-- `scripts/house.gd`: geometría y colisiones del mapa, circuitos de luz, interruptores, vestíbulo con pared central y neblina de distancia.
-- `scripts/door.gd`: seis puertas con bisagras, colisión y detención temporal si hay un personaje en el recorrido.
-- `scripts/house_decor.gd`: mobiliario y exterior originales, geometría estática agrupada por área/material (MultiMesh), sin colisiones adicionales.
-- `scripts/visuals.gd`: instanciación de los modelos GLB y color del traje equipado; armas de prototipo procedurales.
-- `assets/characters/`: modelos GLB originales de RK (1 exterminador, 7 especies, 7 variantes ligeras).
-- `tools/art/build_rk_characters.py`: fuente reproducible en Blender 4.3.2, solo necesaria para regenerar el arte, no para ejecutar ni exportar el juego.
-- `scripts/rat.gd`: IA y animación de ratas.
-- `scripts/player.gd`: movimiento, puntería y combate.
-- `scripts/main.gd`: lobby, pantallas, reglas de misión y coordinación.
-- `tests/smoke.tscn`: prueba integrada.
+La lógica del juego en ejecución vive en la biblioteca nativa `rk_native` (Rust).
+Godot 4.4.1 sigue siendo el motor 3D, la API de física, audio y exportación.
+Los GLB, PNG, escenas declarativas y configuraciones conservan sus formatos.
+Los scripts GDScript restantes pertenecen exclusivamente a las pruebas y capturas.
+
+- `rust/src/main_native.rs`: controlador de lobby, pantallas, misiones, resultados y coordinación.
+- `rust/src/rules_native.rs`, `domain.rs`, `catalog.rs`: especies, dificultad, economía, armas y progresión.
+- `rust/src/profile_native.rs`, `profile.rs`, `storage.rs`: perfil aislado, compras, mejoras y guardado recuperable.
+- `rust/src/house_native.rs`, `house_layout_native.rs`, `basement_native.rs`: casa, geometría y colisiones, luces, sótano y escaleras.
+- `rust/src/house_decor_native.rs`, `neighborhood_native.rs`, `render_batches.rs`: decoración original y lotes de renderizado.
+- `rust/src/scene_helpers.rs`, `curtain.rs`: puertas, cortinas, interacción e iconos.
+- `rust/src/visuals_native.rs`, `expanded_arsenal_native.rs`, `robot_art_native.rs`: modelos y variantes originales.
+- `rust/src/rat_body.rs`, `rat_navigation_native.rs`, `rat_vertical.rs`, `rat_stairs.rs`, `rat_explore.rs`, `rat_escape.rs`: IA, navegación física y animación de roedores.
+- `rust/src/player_scene.rs`, `traps_native.rs`, `damage_fx_native.rs`: controles, juego y efectos virtuales.
+- `rust/src/cleanup_native.rs`, `collector.rs`, `transport.rs`, `combat.rs`, `vehicle_scene.rs`: logística y extracción.
+- `rust/src/hud_native.rs`, `shop_native.rs`, `startup_native.rs`: HUD, catálogo 3D y arranque.
+- `assets/characters/`: GLB originales de RK.
+- `tools/art/build_rk_characters.py`: arte regenerable en Blender 4.3.2.
+- `tests/`: pruebas de paridad, regresión y escenas de captura.
 
 ## Validación
 
@@ -201,6 +208,7 @@ Ejecutar una importación inicial y las pruebas integradas con un perfil de prue
 
 ```sh
 godot --version # debe indicar 4.4.1.stable
+bash tools/build_rust_native.sh verify
 godot --headless --editor --path . --import --quit
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/smoke.tscn
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/atmosphere.tscn
