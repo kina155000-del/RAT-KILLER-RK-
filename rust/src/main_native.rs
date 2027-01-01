@@ -229,5 +229,5 @@ impl godot::classes::INode3D for RKGame{
  #[func(gd_self)] fn process(this:Gd<Self>,delta:f64){Self::process_tick(this,delta);}
  #[func(gd_self)] fn input(this:Gd<Self>,event:Gd<InputEvent>){Self::route_input(this,event);}
  #[func(gd_self)] fn unhandled_input(this:Gd<Self>,event:Gd<InputEvent>){let state=get!(this,state);if !event.is_echo()&&(event.is_action_pressed("rk_pause")||(!["playing","driver"].contains(&state.to_string().as_str())&&event.is_action_pressed("ui_cancel")))&&state!="lobby"{if let Some(mut v)=this.get_viewport(){v.set_input_as_handled();}Self::handle_back(this);}}
- fn on_notification(&mut self,what:godot::classes::notify::Node3DNotification){let what=i32::from(what);if [2017,2015,1007,1006].contains(&what){self.base_mut().call_deferred("_handle_notification",&[(what as i64).to_variant()]);}}
+ fn on_notification(&mut self,what:godot::classes::notify::Node3DNotification){let what=i32::from(what);if [2017,2015,1007,1006].contains(&what){self.base_mut().call("_handle_notification",&[(what as i64).to_variant()]);}}
 }

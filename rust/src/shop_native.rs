@@ -121,5 +121,5 @@ impl godot::classes::IControl for RKShopCatalog{
   else if let Ok(e)=event.try_cast::<InputEventJoypadMotion>(){if [JoyAxis::RIGHT_X,JoyAxis::RIGHT_Y].contains(&e.get_axis()){let value=e.get_axis_value();let value=if value.abs()>=0.21{value}else{0.};put!(this,stick_device,e.get_device() as i64);let mut stick=get!(this,orbit_stick);if e.get_axis()==JoyAxis::RIGHT_X{stick.x=value}else{stick.y=value}put!(this,orbit_stick,stick);handled=true;}}
   if handled{if let Some(mut viewport)=this.get_viewport(){viewport.set_input_as_handled();}}
  }
- fn on_notification(&mut self,what:godot::classes::notify::ControlNotification){if [1005,1015,11].contains(&i32::from(what)){self._clear_orbit_input();}}
+ fn on_notification(&mut self,what:godot::classes::notify::ControlNotification){if [2017,2015,11].contains(&i32::from(what)){self._clear_orbit_input();}}
 }
