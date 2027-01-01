@@ -76,3 +76,5 @@ func run()->void:
 		check(await throw_at(trials[i][0],trials[i][1],id),"cargo throw "+str(i))
 	print("RK CARGO THROW ",checks-fails,"/",checks)
 	get_tree().quit(1 if fails else 0)
+
+# Regression fixture for real truck throws.
