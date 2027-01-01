@@ -358,10 +358,9 @@ func _show_model(item: Dictionary) -> void:
 	elif item.kind=="robot":
 		product=Node3D.new()
 		display_model.add_child(product)
-		var art=preload("res://scripts/robot_art.gd")
-		if item.role=="collector":art.collector(product)
-		elif item.role=="combat_assistant":art.combat(product,mini(Profile.helper_level(str(item.role),int(item.slot))+1,3))
-		else:art.logistics(product)
+		if item.role=="collector":RKRobotArt.collector(product)
+		elif item.role=="combat_assistant":RKRobotArt.combat(product,mini(Profile.helper_level(str(item.role),int(item.slot))+1,3))
+		else:RKRobotArt.logistics(product)
 		product.rotation.y=PI*.78
 	elif item.kind in ["trap","slot"]:
 		product=RKVisuals.trap_model("snap" if item.kind=="slot" else item.id)

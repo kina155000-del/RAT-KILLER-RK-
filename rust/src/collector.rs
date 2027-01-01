@@ -297,7 +297,7 @@ impl RKCollectorRobot {
         this.set_global_position(spawn);
         let body = Node3D::new_alloc();
         this.add_child(&body);
-        let model = script("res://scripts/robot_art.gd")
+        let model = crate::robot_art_native::art_object()
             .call("collector", &[body.to_variant()])
             .to::<VarDictionary>();
         let mut s = this.bind_mut();

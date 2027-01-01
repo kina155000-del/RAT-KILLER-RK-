@@ -269,7 +269,7 @@ impl RKCombatAssistant {
         art.set_name("FighterArt");
         this.add_child(&art);
         let tier = this.bind().tier;
-        let model = script("res://scripts/robot_art.gd")
+        let model = crate::robot_art_native::art_object()
             .call("combat", &[art.to_variant(), tier.to_variant()])
             .to::<VarDictionary>();
         let mut s = this.bind_mut();

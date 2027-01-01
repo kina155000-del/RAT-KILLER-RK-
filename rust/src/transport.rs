@@ -222,7 +222,7 @@ impl RKLogisticsAssistant {
         let Some(body) = this.bind().body_art.clone() else {
             return;
         };
-        let model = script("res://scripts/robot_art.gd")
+        let model = crate::robot_art_native::art_object()
             .call("logistics", &[body.to_variant()])
             .to::<VarDictionary>();
         let mut chassis = model.get_or_nil("chassis").to::<Gd<Node3D>>();
