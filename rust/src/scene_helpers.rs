@@ -15,14 +15,9 @@ const THICKNESS: f32 = 0.12;
 fn move_towards(from: f64, to: f64, d: f64) -> f64 {
     from + (to - from).clamp(-d, d)
 }
-fn visuals() -> Gd<Script> {
-    ResourceLoader::singleton()
-        .load("res://scripts/visuals.gd")
-        .expect("visuals")
-        .cast()
-}
+fn visuals() -> Gd<godot::classes::Object>{crate::visuals_native::visual_object()}
 fn shape(
-    builder: &mut Gd<Script>,
+    builder: &mut Gd<godot::classes::Object>,
     parent: &Gd<Node3D>,
     kind: &str,
     pos: Vector3,

@@ -434,7 +434,7 @@ func _refresh() -> void:
 	elif item.kind=="trap":
 		description.text=item_data.description
 		stats.text="LLEVAS    %d TRAMPAS" % _slots()
-		if item.id in RKVisuals.VIRTUAL_TRAP_IDS:
+		if item.id in RKVisuals.virtual_trap_ids():
 			var style: String="PULSO" if item.id=="arcade_bomb" else ("ESTADO" if item.id=="toxic_bait" else "ÁREA")
 			stats.text+="\nEFECTO     %s" % style
 	elif item.kind=="slot":

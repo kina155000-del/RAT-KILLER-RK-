@@ -50,6 +50,6 @@ func run() -> void:
 		check(second.find_children("*","MeshInstance3D",true,false)[0].mesh==meshes[0].mesh,id+" cached scene shares mesh resource")
 		second.free()
 		prop.free()
-	check(RKVisuals.weapon_scenes.size()==8,"only eight cached production prop scenes")
+	check(RKVisuals.weapon_scenes().size()==8,"only eight cached production prop scenes")
 	print("RK ARSENAL VISUALS ",checks-failures,"/",checks)
 	get_tree().quit(1 if failures else 0)

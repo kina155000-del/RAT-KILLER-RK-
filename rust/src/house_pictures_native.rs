@@ -32,7 +32,7 @@ impl RKHousePictures{
  #[func] fn textured_material(&self,id:GString)->Gd<StandardMaterial3D>{textured(&id.to_string())}
  #[func] fn flat_box(&self,mut parent:Gd<Node3D>,at:Vector3,dims:Vector3,color:Color)->Gd<MeshInstance3D>{
   let mut node=MeshInstance3D::new_alloc();let mut b=BoxMesh::new_gd();b.set_size(dims);node.set_mesh(&b);node.set_position(at);
-  let mut visuals=ResourceLoader::singleton().load("res://scripts/visuals.gd").unwrap().cast::<Script>();let material=visuals.call("material",&[color.to_variant(),0.82_f64.to_variant()]).to::<Gd<StandardMaterial3D>>();node.set_material_override(&material);
+  let mut visuals=crate::visuals_native::visual_object();let material=visuals.call("material",&[color.to_variant(),0.82_f64.to_variant()]).to::<Gd<StandardMaterial3D>>();node.set_material_override(&material);
   node.set_cast_shadows_setting(ShadowCastingSetting::OFF);node.set_layer_mask(self.layer as u32);parent.add_child(&node);node
  }
  #[func] fn picture(&mut self,id:GString,texture:GString,room:GString,surface:Vector3,normal:Vector3,outer:Vector2,image_size:Vector2,#[opt(default="frame")] kind:GString,#[opt(default="")] caption:GString){

@@ -1263,3 +1263,5 @@ mod house_layout_native;
 mod basement_native;
 
 mod hud_native;
+
+mod visuals_native;

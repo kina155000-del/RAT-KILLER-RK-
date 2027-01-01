@@ -24,7 +24,7 @@ fn text(d:&VarDictionary,k:&str)->String{d.get_or_nil(k).try_to::<GString>().unw
 fn eq_type(d:&VarDictionary,k:&str)->bool{text(d,"type")==k}
 fn equipment(id:&str)->f64{val(profile().call("equipment_value",&[id.to_variant()]))}
 fn shape(parent:&Gd<Node3D>,kind:&str,at:Vector3,size:Vector3,color:Color,emission:f64)->Gd<MeshInstance3D>{
-    script("res://scripts/visuals.gd").call("shape",&[parent.to_variant(),kind.to_variant(),at.to_variant(),size.to_variant(),color.to_variant(),Vector3::ZERO.to_variant(),emission.to_variant()]).to::<Gd<MeshInstance3D>>()
+    crate::visuals_native::visual_object().call("shape",&[parent.to_variant(),kind.to_variant(),at.to_variant(),size.to_variant(),color.to_variant(),Vector3::ZERO.to_variant(),emission.to_variant()]).to::<Gd<MeshInstance3D>>()
 }
 fn clamp_vec(v:Vector2)->Vector2{if v.length_squared()>1.{v.normalized_or_zero()}else{v}}
 fn layers(node:&Gd<Node3D>,mask:u32){for item in node.find_children_ex("*").type_("VisualInstance3D").recursive(true).owned(false).done().iter_shared(){if let Ok(mut view)=item.try_cast::<VisualInstance3D>(){view.set_layer_mask(mask);}}}
@@ -154,7 +154,7 @@ impl RKPlayer{
   let mut cam=Camera3D::new_alloc();cam.set_fov(80.);cam.set_near(0.07);pivot.add_child(&cam);cam.set_current(true);pivot.set_rotation(Vector3::new(get!(this,pitch) as f32,0.,0.));
   let mut p=profile();let id=p.get("equipped_weapon").to::<GString>();let level=p.get("weapons").to::<VarDictionary>().get_or_nil(&id);
   let stats=p.call("effective_weapon_stats",&[id.to_variant(),level]).to::<VarDictionary>();let suit=p.get("equipped_suit");let max_hp=p.call("effective_health",&[suit]).to::<i64>();
-  let mut weapon=script("res://scripts/visuals.gd").call("weapon",&[cam.to_variant(),id.to_variant()]).to::<Gd<Node3D>>();
+  let mut weapon=crate::visuals_native::visual_object().call("weapon",&[cam.to_variant(),id.to_variant()]).to::<Gd<Node3D>>();
   let view=profile_view(&id.to_string());let home=view.get_or_nil("home").to::<Vector3>();
   weapon.set_scale(Vector3::ONE*num(&view,"scale") as f32);weapon.set_position(home);weapon.set_rotation(get!(this,view_rotation));
   {let mut s=this.bind_mut();s.body_collision=Some(body);s.stand_clearance=Some(clearance);s.pivot=Some(pivot);s.camera=Some(cam);s.weapon_id=id;s.stats=stats;s.max_hp=max_hp;s.hp=max_hp;s.ammo=integer(&s.stats,"mag");s.weapon_model=Some(weapon);s.view_profile=view.clone();s.view_home=home;}

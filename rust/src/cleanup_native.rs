@@ -25,7 +25,7 @@ fn script(path:&str)->Gd<Script>{ResourceLoader::singleton().load(path).expect("
 fn profile(this:&Gd<RKCleanup>)->Gd<Node>{this.get_tree().get_root().unwrap().get_node_or_null("Profile").unwrap()}
 fn equip(this:&Gd<RKCleanup>,key:&str)->f64{n(profile(this).call("equipment_value",&[key.to_variant()]))}
 fn shape(parent:&Gd<Node3D>,kind:&str,at:Vector3,size:Vector3,color:Color,rotation:Vector3)->Gd<MeshInstance3D>{
- script("res://scripts/visuals.gd").call("shape",&[parent.to_variant(),kind.to_variant(),at.to_variant(),size.to_variant(),color.to_variant(),rotation.to_variant()]).to::<Gd<MeshInstance3D>>()
+ crate::visuals_native::visual_object().call("shape",&[parent.to_variant(),kind.to_variant(),at.to_variant(),size.to_variant(),color.to_variant(),rotation.to_variant()]).to::<Gd<MeshInstance3D>>()
 }
 fn color(r:f32,g:f32,b:f32)->Color{Color::from_rgb(r,g,b)}
 fn v(x:f32,y:f32,z:f32)->Vector3{Vector3::new(x,y,z)}

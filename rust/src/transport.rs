@@ -54,7 +54,7 @@ fn layer(root: &Gd<Node3D>, value: i64) {
     }
 }
 fn mat(color: Color, r: f64, e: f64) -> Gd<StandardMaterial3D> {
-    script("res://scripts/visuals.gd")
+    crate::visuals_native::visual_object()
         .call(
             "material",
             &[color.to_variant(), r.to_variant(), e.to_variant()],
@@ -250,7 +250,7 @@ impl RKLogisticsAssistant {
         this.bind_mut().body_art = Some(art.clone());
         let tier = this.bind().tier;
         if tier < 3 {
-            let mut visual = script("res://scripts/visuals.gd");
+            let mut visual = crate::visuals_native::visual_object();
             let scene = visual
                 .call(
                     "character_scene",

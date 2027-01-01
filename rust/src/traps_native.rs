@@ -175,12 +175,12 @@ impl RKTrap {
         }
         this.add_to_group("traps");
         let mut model = if arcade(&id) {
-            script("res://scripts/visuals.gd")
+            crate::visuals_native::visual_object()
                 .call("virtual_trap_model", &[id.to_variant()])
                 .to::<Gd<Node3D>>()
         } else {
             let path = format!("res://assets/traps/trap_{}.glb", id);
-            let scene = script("res://scripts/visuals.gd")
+            let scene = crate::visuals_native::visual_object()
                 .call("character_scene", &[path.to_variant()])
                 .try_to::<Gd<PackedScene>>()
                 .ok();
@@ -352,7 +352,7 @@ impl RKTrap {
     #[func(gd_self)]
     fn show_captive(mut this: Gd<Self>, species: GString) {
         hide_node(this.bind().bait.clone());
-        let mut captive = script("res://scripts/visuals.gd")
+        let mut captive = crate::visuals_native::visual_object()
             .call("rat_model", &[species.to_variant(), true.to_variant()])
             .to::<Gd<Node3D>>();
         let size = n(rules()
@@ -997,7 +997,7 @@ impl INode3D for RKTrapKit {
                 Color::from_rgb(0.90, 0.25, 0.20)
             };
         }
-        let mat = script("res://scripts/visuals.gd")
+        let mat = crate::visuals_native::visual_object()
             .call(
                 "material",
                 &[

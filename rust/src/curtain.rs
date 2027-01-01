@@ -139,14 +139,9 @@ fn mesh() -> Gd<ArrayMesh> {
     cache("rk_curtain_pleated_mesh", &mesh);
     mesh
 }
-fn visuals() -> Gd<Script> {
-    ResourceLoader::singleton()
-        .load("res://scripts/visuals.gd")
-        .expect("visual material")
-        .cast()
-}
+fn visuals() -> Gd<godot::classes::Object>{crate::visuals_native::visual_object()}
 fn shape(
-    v: &mut Gd<Script>,
+    v: &mut Gd<godot::classes::Object>,
     root: &Gd<Node3D>,
     kind: &str,
     p: Vector3,

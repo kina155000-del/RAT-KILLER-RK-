@@ -49,7 +49,7 @@ fn ease(t: f64) -> f64 {
     t * t * (3. - 2. * t)
 }
 fn shape(root: &Gd<Node3D>, pos: Vector3, size: Vector3, color: Color) {
-    script("res://scripts/visuals.gd").call(
+    crate::visuals_native::visual_object().call(
         "shape",
         &[
             root.to_variant(),

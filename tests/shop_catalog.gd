@@ -236,7 +236,7 @@ func run() -> void:
 	check(catalog.scroll.scroll_vertical>0,"TV focus scroll follows last card")
 	check(catalog.turntable.get_child_count()==1,"only one preview model after all products")
 	# New fantasy tools follow the same real shop purchase/equip/save path.
-	for new_id in RKVisuals.VIRTUAL_TRAP_IDS:
+	for new_id in RKVisuals.virtual_trap_ids():
 		await select_item_by_pad(new_id)
 		var cost: int=RKRules.traps()[new_id].price
 		check(catalog.entries[catalog.selected_index].id==new_id and catalog.display_model.name=="Model_"+new_id and catalog.action.text==("COMPRAR · %d" % cost),"new virtual tool offered "+new_id)

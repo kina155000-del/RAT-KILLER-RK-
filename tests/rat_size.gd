@@ -93,7 +93,7 @@ func run()->void:
 					if not adult_coats.has(mat.albedo_color):adult_coats.append(mat.albedo_color)
 					if mat.albedo_texture!=null and not adult_textures.has(mat.albedo_texture):adult_textures.append(mat.albedo_texture)
 				var torso:AABB=body.global_transform*body.get_aabb()
-				fitted_adult_rigs=fitted_adult_rigs and torso.size.is_equal_approx(RKVisuals.COMMON_TORSO_EXTENT*size)
+				fitted_adult_rigs=fitted_adult_rigs and torso.size.is_equal_approx(RKVisuals.common_torso_extent()*size)
 				# Verify exterior fit (tail excluded as in the original rig);
 				# subtle ear/crest/leg shapes may differ within the envelope.
 				var envelope:=torso
@@ -104,7 +104,7 @@ func run()->void:
 				print("RK VARIANT BOUNDS ",id," torso=",torso.size," exterior=",envelope.size)
 			var lite:=RKVisuals.rat_model(id,true)
 			var lite_body:=lite.find_child("RatBody",true,false) as MeshInstance3D
-			low_detail_fits=low_detail_fits and lite_body!=null and (lite_body.get_aabb().size*Vector3(lite.get_meta("rk_torso_normalization",Vector3.ONE))).is_equal_approx(RKVisuals.COMMON_TORSO_EXTENT)
+			low_detail_fits=low_detail_fits and lite_body!=null and (lite_body.get_aabb().size*Vector3(lite.get_meta("rk_torso_normalization",Vector3.ONE))).is_equal_approx(RKVisuals.common_torso_extent())
 			lite.free()
 		r.remove_from_group("rats")
 		r.queue_free()

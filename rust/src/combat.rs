@@ -386,7 +386,7 @@ impl RKCombatAssistant {
         pulse.set_meta("rk_virtual_only", &true.to_variant());
         world.add_child(&pulse);
         pulse.set_global_position(muzzle.get_global_position());
-        let mut vis = script("res://scripts/visuals.gd");
+        let mut vis = crate::visuals_native::visual_object();
         vis.call(
             "shape",
             &[

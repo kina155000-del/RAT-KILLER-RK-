@@ -57,7 +57,7 @@ impl RKBasement{
   let mut body=StaticBody3D::new_alloc();body.set_position(p);body.set_rotation(rotation);body.set_collision_layer(1);body.set_collision_mask(0);let mut cs=CollisionShape3D::new_alloc();let mut sh=BoxShape3D::new_gd();sh.set_size(size);cs.set_shape(&sh);body.add_child(&cs);this.add_child(&body);
  }
  #[func(gd_self)] fn mesh(this:Gd<Self>,p:Vector3,size:Vector3,color:Color,#[opt(default="")] material_key:GString,#[opt(default=Vector3::ZERO)] rotation:Vector3)->Gd<MeshInstance3D>{
-  let mut m=script("res://scripts/visuals.gd").call("shape",&[this.to_variant(),"box".to_variant(),p.to_variant(),size.to_variant(),color.to_variant(),rotation.to_variant()]).to::<Gd<MeshInstance3D>>();if !material_key.is_empty(){m.set_material_override(&RKHouseMaterials::surface(material_key,0.85,Color::WHITE));}m
+  let mut m=crate::visuals_native::visual_object().call("shape",&[this.to_variant(),"box".to_variant(),p.to_variant(),size.to_variant(),color.to_variant(),rotation.to_variant()]).to::<Gd<MeshInstance3D>>();if !material_key.is_empty(){m.set_material_override(&RKHouseMaterials::surface(material_key,0.85,Color::WHITE));}m
  }
  #[func(gd_self)] fn built_wall(this:Gd<Self>,p:Vector3,size:Vector3){Self::mesh(this.clone(),p,size,WALL,"wall_plaster".into(),Vector3::ZERO);Self::solid(this,p,size,Vector3::ZERO);}
  #[func(gd_self)] fn prop(mut this:Gd<Self>,p:Vector3,dims:Vector3,#[opt(default=true)] blocking:bool,#[opt(default=false)] climbable:bool){

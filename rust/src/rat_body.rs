@@ -377,7 +377,7 @@ impl RKRat {
             model.remove_child(&figure);
             figure.free();
         }
-        let mut assets = script("res://scripts/visuals.gd");
+        let mut assets = crate::visuals_native::visual_object();
         let figure = if level == 2 {
             assets.call("rat_distant_model", &[species.to_variant()])
         } else {
