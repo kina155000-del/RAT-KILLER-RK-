@@ -1237,3 +1237,6 @@ mod combat;
 mod vehicle_scene;
 
 mod profile_native;
+
+mod rat_navigation_native;
+mod render_batches;

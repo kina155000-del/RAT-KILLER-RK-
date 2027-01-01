@@ -151,7 +151,8 @@ func build(lobby: bool, quality: int) -> void:
 	if not lobby:
 		rat_batches=RKDistantRatBatches.new()
 		rat_batches.setup(self)
-	rat_navigation=RKRatNavigation.new(self)
+	rat_navigation=RKRatNavigation.new()
+	rat_navigation.configure(self)
 	if not lobby:
 		create_light_prompt()
 		bind_light_input()
