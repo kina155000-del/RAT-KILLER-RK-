@@ -1269,3 +1269,5 @@ mod visuals_native;
 mod expanded_arsenal_native;
 
 mod robot_art_native;
+
+mod house_native;

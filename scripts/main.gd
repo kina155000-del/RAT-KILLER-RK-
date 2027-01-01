@@ -1,6 +1,5 @@
 extends Node3D
 
-const LOBBY_BACKDROP=preload("res://scripts/lobby_backdrop.gd")
 const GOLD = Color(0.96,0.76,0.28)
 const INK = Color(0.055,0.085,0.095,0.96)
 const MUTED = Color(0.68,0.76,0.76)
@@ -203,9 +202,9 @@ func reset_world() -> void:
 
 func build_lobby() -> void:
 	reset_world()
-	stage = LOBBY_BACKDROP.new()
+	stage = RKHouse.new()
 	world.add_child(stage)
-	stage.build(true,Profile.quality)
+	stage.build_lightweight(Profile.quality)
 	lobby_avatar = RKVisuals.exterminator(world,Profile.equipped_suit,Profile.equipped_weapon)
 	lobby_avatar.position = Vector3(2.7,0,10.2)
 	lobby_avatar.rotation.y = PI-0.24
@@ -1080,7 +1079,7 @@ func _on_departed() -> void:
 	finish_match(pending_success and not mission_defeat,result_reason if pending_success else "Misión finalizada")
 
 func _physics_process(delta: float) -> void:
-	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.LIGHT_ACTION) and (state=="driver" or player.action_ready(RKHouse.LIGHT_ACTION)):
+	if state in ["playing","driver"] and Input.is_action_just_pressed(RKHouse.light_action()) and (state=="driver" or player.action_ready(RKHouse.light_action())):
 		interact()
 	if state!="playing":
 		bag_pad_time=-1.0

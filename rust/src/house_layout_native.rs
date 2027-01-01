@@ -107,5 +107,5 @@ impl RKHouseLayout {
  call!(h,"add_porch_light");
 
  }
- #[func] fn room_at(p:Vector3)->GString{if p.y< -1.6{return "sotano".into();}for (key,room) in Self::rooms().iter_shared(){if room.to::<Rect2>().contains_point(Vector2::new(p.x,p.z)){let id=key.to::<GString>();return if id=="pasillo_oeste"{"pasillo".into()}else{id};}}if p.x.abs()<1.4{"pasillo".into()}else{"".into()}}
+ #[func] pub(crate) fn room_at(p:Vector3)->GString{if p.y< -1.6{return "sotano".into();}for (key,room) in Self::rooms().iter_shared(){if room.to::<Rect2>().contains_point(Vector2::new(p.x,p.z)){let id=key.to::<GString>();return if id=="pasillo_oeste"{"pasillo".into()}else{id};}}if p.x.abs()<1.4{"pasillo".into()}else{"".into()}}
 }

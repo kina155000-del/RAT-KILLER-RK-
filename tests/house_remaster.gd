@@ -48,7 +48,7 @@ func run() -> void:
 		r.position=Vector3(-12.5,0,-11.8)
 		r.set_physics_process(false)
 	await ticks()
-	ck(RKHouse.HALF_WIDTH*2>20.0 and RKHouse.FRONT_Z-RKHouse.REAR_Z>14.5 and stage.doors.size()==9,"larger real footprint and fifth-room door")
+	ck(RKHouse.half_width()*2>20.0 and RKHouse.front_z()-RKHouse.rear_z()>14.5 and stage.doors.size()==9,"larger real footprint and fifth-room door")
 	ck(stage.room_lights.size()==10 and stage.room_lights.has("bodega") and stage.room_lights.has("sotano"),"fifth room and cellar have independent lights")
 	ck(stage.clear_at(Vector3(0,0,4.25)) and stage.clear_at(Vector3(-2.25,0,4.85)) and stage.clear_at(Vector3(1.95,0,3.35)),"vestibule has two side routes and solid central wall")
 	ck(stage.clear_at(Vector3(3.1,0,-6.6)) and stage.clear_at(Vector3(-7.65,0,-5.4)),"new rear area is actual supported and clear floor")
