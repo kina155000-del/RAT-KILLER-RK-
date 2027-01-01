@@ -14,11 +14,11 @@ fn cached(key:&str,make:impl FnOnce()->Gd<StandardMaterial3D>)->Gd<StandardMater
 fn texture(path:&str)->Gd<Texture2D>{ResourceLoader::singleton().load(path).expect("Authored house texture").cast()}
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
-struct RKHouseMaterials{}
+pub(crate) struct RKHouseMaterials{}
 #[godot_api]
 impl RKHouseMaterials{
     #[func]
-    fn surface(id:GString,#[opt(default=1.0)] scale_value:f64,#[opt(default=Color::WHITE)] tint:Color)->Gd<StandardMaterial3D>{
+    pub(crate) fn surface(id:GString,#[opt(default=1.0)] scale_value:f64,#[opt(default=Color::WHITE)] tint:Color)->Gd<StandardMaterial3D>{
         let key=format!("{}|{:016x}|{:08x}{:08x}{:08x}{:08x}",id,scale_value.to_bits(),tint.r.to_bits(),tint.g.to_bits(),tint.b.to_bits(),tint.a.to_bits());
         cached(&key,||{
             let mut m=StandardMaterial3D::new_gd();m.set_albedo(tint);

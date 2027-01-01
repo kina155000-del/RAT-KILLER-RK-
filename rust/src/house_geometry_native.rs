@@ -3,11 +3,11 @@
 use godot::prelude::*;
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
-struct RKHouseGeometry{}
+pub(crate) struct RKHouseGeometry{}
 #[godot_api]
 impl RKHouseGeometry{
     #[func]
-    fn groups()->VarArray{
+    pub(crate) fn groups()->VarArray{
         crate::profile_json::as_variant(serde_json::from_str(include_str!("house_geometry.json")).expect("Authored house geometry")).to::<VarArray>()
     }
 }

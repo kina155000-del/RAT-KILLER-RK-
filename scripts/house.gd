@@ -85,7 +85,8 @@ func build(lobby: bool, quality: int) -> void:
 	floor_section(Vector3(0,-0.3,0),Vector3(30,0.55,28),Color(0.25,0.36,0.26),true,"garden_grass")
 	floor_section(Vector3(0,-0.06,-1.4),Vector3(20.8,0.12,14.8),concrete,true)
 	box(Vector3(0,-0.02,9.8),Vector3(3.2,0.10,7.6),Color(0.53,0.53,0.48),false,false)
-	var layout:=RKHouseLayout.new(self)
+	var layout:=RKHouseLayout.new()
+	layout.configure(self)
 	layout.floors()
 	for x in [-13.8,13.8]:
 		box(Vector3(x,0.58,0),Vector3(0.18,1.2,26.5),wood,true)

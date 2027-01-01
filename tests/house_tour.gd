@@ -131,7 +131,7 @@ func inspect_item(item:Dictionary)->void:
 	var lo:=RKHouseLayout.vec(item.lo);var hi:=RKHouseLayout.vec(item.hi)
 	var target:Vector3=(lo+hi)*.5
 	target.y=maxf(.18,target.y)
-	var r:Rect2=RKHouseLayout.ROOMS.get(item.room,Rect2(-12.8,-12.7,25.6,25.4))
+	var r:Rect2=RKHouseLayout.rooms().get(item.room,Rect2(-12.8,-12.7,25.6,25.4))
 	if item.room=="jardin":r=Rect2(-12.8,6.5,25.6,6.2)
 	elif item.room=="patio":r=Rect2(-12.8,-12.7,25.6,3.6)
 	var prefer:=Vector2.ZERO

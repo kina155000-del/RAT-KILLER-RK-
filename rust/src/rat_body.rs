@@ -286,7 +286,7 @@ impl RKRat {
         stairs.call("bind_owner", &[owner.clone()]);
         this.bind().rng.clone().randomize();
         escape.call("bind_owner", &[owner.clone()]);
-        let layout = constants("res://scripts/house_layout.gd");
+        let mut layout=VarDictionary::new(); layout.set("ROOMS",&crate::house_layout_native::RKHouseLayout::rooms());layout.set("GOALS",&crate::house_layout_native::RKHouseLayout::goals());
         explore.call(
             "bind_owner",
             &[

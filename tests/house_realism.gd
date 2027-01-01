@@ -95,8 +95,8 @@ func run()->void:
 		var a:Dictionary=stage.furniture_geometry[i]
 		var lo:=RKHouseLayout.vec(a.lo);var hi:=RKHouseLayout.vec(a.hi)
 		var ra:=Rect2(Vector2(lo.x,lo.z),Vector2(hi.x-lo.x,hi.z-lo.z))
-		if RKHouseLayout.ROOMS.has(a.room):
-			var room:Rect2=RKHouseLayout.ROOMS[a.room]
+		if RKHouseLayout.rooms().has(a.room):
+			var room:Rect2=RKHouseLayout.rooms()[a.room]
 			if not room.grow(.025).encloses(ra):
 				print("OUTSIDE_ROOM ",a.id," ",ra," ",room);bounds_count+=1
 		if a.flat:continue
@@ -131,8 +131,8 @@ func run()->void:
 			if v.size.x>.025 and v.size.y>.025:
 				print("CELLAR_OVERLAP ",a," ",b);cellar_overlaps+=1
 	check(cellar_overlaps==0,"cellar floor furniture footprints do not overlap")
-	for id in RKHouseLayout.GOALS:
-		var goal:Vector3=RKHouseLayout.GOALS[id]
+	for id in RKHouseLayout.goals():
+		var goal:Vector3=RKHouseLayout.goals()[id]
 		var ok:=await route_to(goal)
 		check(ok,"continuous real player route "+id)
 		if not ok:break
