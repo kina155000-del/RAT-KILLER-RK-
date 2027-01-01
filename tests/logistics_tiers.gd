@@ -51,7 +51,7 @@ func run()->void:
 			var made:=await bag_at(point)
 			prepared=prepared and made
 		check(prepared and game.cleanup.bags.size()==5,"five real floor bags tier "+str(tier))
-		var wallet:=Profile.coins
+		var wallet:float =Profile.coins
 		worker.set_physics_process(true)
 		var start:float=worker.clock
 		var max_load:=0

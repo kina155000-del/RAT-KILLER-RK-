@@ -12,7 +12,7 @@ func _ready()->void:call_deferred("run")
 func ticks(n:int)->void:
 	for i in n:await get_tree().physics_frame
 func certify_fixture(d:int,m:int,success:bool,kills:int,delivered:int)->bool:
-	var session:=Profile.begin_mission()
+	var session:int =Profile.begin_mission()
 	if delivered>0 and not Profile.checkpoint_cargo(session,0.0,delivered):return false
 	return Profile.settle(0.0,kills,success,session,d,m)
 
@@ -60,7 +60,7 @@ func run()->void:
 	check(certify_fixture(0,0,true,20,0) and RKRules.career_total(Profile.career,0)==0,"no cargo, no certification")
 	check(certify_fixture(0,2,true,3,10) and RKRules.career_total(Profile.career,0)==0,"incomplete objective does not certify")
 	check(certify_fixture(0,1,false,20,20) and RKRules.career_total(Profile.career,0)==0,"abandoned mission does not certify")
-	var retry_session:=Profile.begin_mission()
+	var retry_session:int =Profile.begin_mission()
 	check(Profile.checkpoint_cargo(retry_session,0.0,12),"checkpoint before certification transaction")
 	var tmp_path:=ProjectSettings.globalize_path(Profile.SAVE_PATH+".tmp")
 	DirAccess.make_dir_absolute(tmp_path)
@@ -141,7 +141,7 @@ func run()->void:
 	check(game.settled and game.cleanup.bags[pending_id].state=="floor" and game.cleanup.delivered==9,"leave with accepted load only")
 	var previous:=8
 	for level in range(1,6):
-		var bought:=Profile.upgrade_equipment("truck",level)
+		var bought:bool =Profile.upgrade_equipment("truck",level)
 		var cap:int=Profile.equipment_value("truck")
 		check(bought and cap>previous,"truck capacity upgrade "+str(level))
 		previous=cap

@@ -431,7 +431,7 @@ func death(rat:RKRat,owner:int,position_at:Vector3)->MeshInstance3D:
 	var size:=float(rat.data.size)
 	var force:=float(info.force)
 	# Preserve the supported pickup root, even for a rat killed in a jump.
-	var total_burst:=Profile.violence==2 and defeat_shards(source)>0
+	var total_burst:bool =Profile.violence==2 and defeat_shards(source)>0
 	if total_burst:
 		# Keep the original fur-covered model as a recognisable, stylized
 		# fallen body. Some already-authored exterior pieces separate beside

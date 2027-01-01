@@ -29,7 +29,7 @@ func run() -> void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":
 		get_tree().quit(2);return
 	Profile.quality=0
-	var start_coins:=Profile.coins
+	var start_coins:float =Profile.coins
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame

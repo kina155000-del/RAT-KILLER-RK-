@@ -1235,3 +1235,5 @@ mod transport;
 
 mod combat;
 mod vehicle_scene;
+
+mod profile_native;

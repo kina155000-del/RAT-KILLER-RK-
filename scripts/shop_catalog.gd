@@ -291,7 +291,7 @@ func _slot_limit() -> int:
 
 func _slot_price() -> int:
 	var costs: Array=RKRules.EQUIPMENT_UPGRADES.trap_slots.costs
-	var level:=Profile.equipment_level("trap_slots")
+	var level:int =Profile.equipment_level("trap_slots")
 	return costs[level-1] if level<=costs.size() else 0
 
 func _robot_price(item:Dictionary)->int:
@@ -427,7 +427,7 @@ func _refresh() -> void:
 	if item.kind=="weapon":
 		var level: int=Profile.weapons.get(item.id,1)
 		displayed_level=level
-		var w:=Profile.effective_weapon_stats(item.id,level)
+		var w:Dictionary =Profile.effective_weapon_stats(item.id,level)
 		# Display only abstract in-game statistics, not real firearm specifications.
 		description.text="Equipo ficticio de exterminio. "+str(w.description)
 		stats.text="NIVEL    %d / %d\nDAÑO    %d\nCADENCIA    %.2fs\n%s" % [level,RKRules.MAX_WEAPON_LEVEL,w.damage,w.cooldown,RKMastery.field_text(Profile.field_mask(item.id))]
@@ -442,7 +442,7 @@ func _refresh() -> void:
 		stats.text="LLEVAS    %d\nLÍMITE    %d" % [_slots(),_slot_limit()]
 	elif item.kind=="robot":
 		description.text=item_data.description
-		var tier:=Profile.helper_level(str(item.role),int(item.slot))
+		var tier:int =Profile.helper_level(str(item.role),int(item.slot))
 		var display_tier:=mini(tier+1,3)
 		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.role=="collector" else (RKRules.COMBAT_ASSISTANTS[display_tier] if item.role=="combat_assistant" else RKRules.ASSISTANTS[display_tier])
 		stats.text="EVOLUCIÓN    %d / 3\n%s    %s\nVELOCIDAD    %.2f m/s" % [tier,"ACTUAL" if tier==3 else "SIGUIENTE",worker.name,worker.speed]
@@ -467,7 +467,7 @@ func _refresh() -> void:
 		action.text="MÁXIMO" if owned else "COMPRAR · %d" % item_data.price
 		action.disabled=owned or Profile.coins<item_data.price or Profile.write_blocked
 	if item.kind=="robot":
-		var tier:=Profile.helper_level(str(item.role),int(item.slot))
+		var tier:int =Profile.helper_level(str(item.role),int(item.slot))
 		ownership.text="AYUDANTE #%d · EVOLUCIÓN %d / 3" % [int(item.slot)+1,tier] if tier>0 else "AYUDANTE #%d · SIN ADQUIRIR" % (int(item.slot)+1)
 		price_label.text="MÁXIMO" if owned else "%d MONEDAS" % item_data.price
 		action.text="MÁXIMO" if owned else ("%s · %d" % [("ADQUIRIR" if item.role=="collector" else "CONTRATAR") if tier==0 else "EVOLUCIONAR",item_data.price])

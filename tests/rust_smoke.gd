@@ -43,9 +43,9 @@ func run()->void:
 	var start_departure:=pickup.tick(.8)
 	var departed:=pickup.tick(4.0)
 	check(arrival and arrived==1 and loaded and not overflow and boarded and go==1 and start_departure==3 and departed==4 and pickup.tick(1.0)==0,"native pickup lifecycle accepts only one departure and respects real cargo capacity")
-	var future:=Profile._defaults()
+	var future:Dictionary =Profile._defaults()
 	future.schema_version=12
-	var bad:=Profile._defaults()
+	var bad:Dictionary =Profile._defaults()
 	bad.coins="not money"
 	check(RKRustCore.normalize_profile(future,Profile._defaults(),{}).status=="future" and RKRustCore.normalize_profile(bad,Profile._defaults(),{}).status=="invalid","Rust save validator rejects future schemas and corrupt value types")
 
@@ -74,12 +74,12 @@ func run()->void:
 			if reference_species(d,old)!=RKRules.roll_species(d,native):same=false;break
 		same=same and old.state==native.state
 	check(same,"25,000 identical seeded population selections and RNG state")
-	var raw:=Profile._defaults()
+	var raw:Dictionary =Profile._defaults()
 	var result:Dictionary=RKRustCore.redeem(raw,"RKMAX")
 	check(raw.weapons.size()==1 and result.weapons.size()==13 and result.career==raw.career and result.mastery==raw.mastery,"Rust returns a new transaction without inventing credentials")
 	# A real save/reload normalizes the extra-helper list to Array[int].
 	var typed:Array[int]=[1,0]
-	var owned:=Profile._defaults()
+	var owned:Dictionary =Profile._defaults()
 	owned.coins=10000.5
 	owned.career[0][1]=2
 	owned.equipment["collector"]=3

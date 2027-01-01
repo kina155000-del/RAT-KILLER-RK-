@@ -230,7 +230,7 @@ func run() -> void:
 	await Mission.depart(game)
 	Profile.total_kills = 49
 	Profile.coins = 0
-	var session := Profile.begin_mission()
+	var session:int = Profile.begin_mission()
 	check(Profile.settle(3.0, 1, true, session) and Profile.coins == 43.0 and not Profile.settle(3.0, 1, true, session), "rank reward settles exactly once")
 	# Rank gates and a price ladder that follows the weapon order.
 	Profile.total_kills = 0

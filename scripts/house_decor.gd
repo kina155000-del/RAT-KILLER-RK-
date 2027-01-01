@@ -30,7 +30,7 @@ func piece(pos: Vector3, size: Vector3, color: Color, kind: String = "box", rot:
 	# Keep luminous and textured grass materials separate; group ordinary
 	# opaque colours by room + primitive, not by every paint shade.
 	var grass:=zone=="Avenida" and kind=="box" and color==Color(0.24,0.33,0.29)
-	var colored:=Profile.performance_mode and emission==0.0 and not grass and color.a==1.0
+	var colored:bool =Profile.performance_mode and emission==0.0 and not grass and color.a==1.0
 	var key := zone + "|" + kind + "|" + ("instance_color" if colored else str(color) + "|" + str(emission))
 	if not batches.has(key):
 		batches[key] = {"zone":zone,"kind":kind,"color":color,"emission":emission,"transforms":[],"colors":[],"colored":colored}

@@ -50,8 +50,8 @@ func run()->void:
 	for i in range(1,4):check(Profile.upgrade_equipment("assistant",i),"assistant evolution "+str(i))
 	check(RKRules.ASSISTANTS[1].bags==1 and RKRules.ASSISTANTS[2].bags==2 and RKRules.ASSISTANTS[3].bags==5 and RKRules.ASSISTANTS[3].speed>RKRules.ASSISTANTS[2].speed and RKRules.ASSISTANTS[2].speed>RKRules.ASSISTANTS[1].speed,"three distinct speed and batch tiers")
 	check(not Profile.upgrade_equipment("assistant") and Profile.upgrade_equipment("handling") and Profile.upgrade_equipment("reach"),"staff cap and additional logistics upgrades")
-	var saved:=Profile.equipment.duplicate()
-	var wallet:=Profile.coins
+	var saved:Dictionary =Profile.equipment.duplicate()
+	var wallet:float =Profile.coins
 	check(Profile.load_profile() and Profile.equipment==saved,"all upgrades survive save/reload")
 	game=load("res://main.tscn").instantiate()
 	add_child(game)

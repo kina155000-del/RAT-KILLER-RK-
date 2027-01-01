@@ -52,7 +52,7 @@ func run()->void:
 		await get_tree().process_frame
 		var model:=catalog.display_model.get_child(0)
 		check(model.get_meta("rk_robot_art","")==("collector" if id=="collector" else "logistics") and model.find_children("*","MeshInstance3D",true,false).size()>12,"distinct actual 3D catalog art "+id)
-		var wallet:=Profile.coins
+		var wallet:float =Profile.coins
 		for level in range(1,4):
 			catalog.action.pressed.emit()
 			await get_tree().process_frame
@@ -76,7 +76,7 @@ func run()->void:
 	carrier.set_physics_process(false)
 	check(robot.body_art.get_meta("rk_robot_art","")=="collector" and carrier.body_art.get_meta("rk_robot_art","")=="logistics","actual models are the same distinct showroom geometry")
 	check(robot.wheels.size()==4 and carrier.wheels.size()==6 and not robot.navigation.prepared,"visible animated wheels; lazy shared graph")
-	var wallet:=Profile.coins
+	var wallet:float =Profile.coins
 	var near:=Vector3(0,.04,15.1)
 	robot.global_position=near+Vector3(.65,.08,0)
 	await ticks(2)

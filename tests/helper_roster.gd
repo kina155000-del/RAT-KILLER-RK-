@@ -76,7 +76,7 @@ func run()->void:
 	Profile.equipment["combat_assistant"]=4
 	Profile.sensitivity=.9
 	Profile.quality=0
-	var legacy:=Profile._snapshot()
+	var legacy:Dictionary =Profile._snapshot()
 	legacy.schema_version=10
 	legacy.erase("helper_slots")
 	var file:=FileAccess.open(Profile.SAVE_PATH,FileAccess.WRITE)
@@ -92,7 +92,7 @@ func run()->void:
 			var base:int=RKRules.EQUIPMENT_UPGRADES[role].costs[tier]
 			price_ok=price_ok and RKRules.helper_price(role,0,tier)==base and RKRules.helper_price(role,1,tier)==ceili(base*1.6) and RKRules.helper_price(role,2,tier)==ceili(base*2.4)
 	check(price_ok,"all three tiers and roles retain original slot-zero costs with exact increasing extra-slot prices")
-	var before:=Profile._snapshot()
+	var before:Dictionary =Profile._snapshot()
 	check(not Profile.upgrade_helper("collector",2,0) and not Profile.helper_lock("collector",2).is_empty() and Profile._snapshot()==before,"cannot skip previous helper even with RKALL")
 	check(not Profile.upgrade_helper("unknown",0,0) and not Profile.upgrade_helper("collector",-1,0) and not Profile.upgrade_helper("collector",3,0),"invalid role and slot rejected")
 	game=load("res://main.tscn").instantiate()
@@ -124,7 +124,7 @@ func run()->void:
 	check(Profile.helper_levels("collector")==[2,1,0] and Profile.coins==98640.5,"actual keyboard purchase buys only collector two at exact price")
 	check(not Profile.upgrade_helper("collector",1,0) and Profile.coins==98640.5,"stale expected tier cannot duplicate a purchase")
 	var tmp:=ProjectSettings.globalize_path(Profile.SAVE_PATH+".tmp")
-	var prior:=Profile._snapshot()
+	var prior:Dictionary =Profile._snapshot()
 	check(DirAccess.make_dir_absolute(tmp)==OK,"real storage failure injected")
 	check(not Profile.upgrade_helper("collector",1,1) and Profile._snapshot()==prior,"failed extra-helper upgrade rolls back both wallet and tier")
 	check(DirAccess.remove_absolute(tmp)==OK and Profile.load_profile() and Profile._snapshot()==prior,"failed transaction leaves exact last good profile")
@@ -164,18 +164,18 @@ func run()->void:
 	await pad(JOY_BUTTON_A)
 	check(Profile.helper_levels("combat_assistant")==[3,1,0] and Profile.coins==92360.5,"TV confirm buys only second combat helper")
 	check(Profile.load_profile() and Profile.helper_levels("collector")==[2,2,1] and Profile.helper_levels("assistant")==[1,1,0] and Profile.helper_levels("combat_assistant")==[3,1,0],"mixed individual tiers persist across reload")
-	var malformed:=Profile._snapshot()
+	var malformed:Dictionary =Profile._snapshot()
 	malformed.helper_slots["assistant"]=[0,3]
 	var invalid_path:="user://rk_helper_orphan_fixture.json"
 	file=FileAccess.open(invalid_path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(malformed));file.close()
-	var candidate:=Profile._read_candidate(invalid_path)
+	var candidate:Dictionary =Profile._read_candidate(invalid_path)
 	check(candidate.status=="valid" and not candidate.data.helper_slots.has("assistant"),"malformed orphan third helper does not fabricate ownership")
 	Profile._remove(invalid_path)
-	var credentials:=Profile._snapshot()
+	var credentials:Dictionary =Profile._snapshot()
 	check(Profile.redeem_secret_code("RKMAX").ok and all_max(),"RKMAX intentionally maxes all nine helpers")
 	check(Profile.coins==credentials.coins and Profile.career==credentials.career and Profile.mastery==credentials.mastery and Profile.weapon_seals==credentials.weapon_seals and Profile.all_missions_unlocked,"RKMAX preserves wallet, actual credentials and existing RKALL")
-	var maxed:=Profile._snapshot()
+	var maxed:Dictionary =Profile._snapshot()
 	check(Profile.redeem_secret_code("RKMAX").ok and Profile._snapshot()==maxed,"repeat max is idempotent")
 	game.open_match_setup()
 	await tick()

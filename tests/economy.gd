@@ -55,11 +55,11 @@ func run() -> void:
 		check(increasing,"progressive improvement prices "+id)
 	for id in ["pistol","shotgun"]:
 		Profile.coins=int(RKRules.WEAPONS[id].price)-1
-		var short_balance:=Profile.coins
+		var short_balance:float =Profile.coins
 		check(not Profile.buy_weapon(id) and Profile.coins==short_balance and not Profile.weapons.has(id),"one coin short never buys "+id)
 	for id in ["reinforced","elite"]:
 		Profile.coins=int(RKRules.SUITS[id].price)-1
-		var short_balance:=Profile.coins
+		var short_balance:float =Profile.coins
 		check(not Profile.buy_suit(id) and Profile.coins==short_balance and id not in Profile.suits,"one coin short never buys "+id)
 	Profile.coins=RKRules.upgrade_price("broom",1)-1
 	check(not Profile.upgrade_weapon("broom",1) and Profile.weapons.broom==1 and Profile.coins==14,"one coin short never upgrades broom")
@@ -78,7 +78,7 @@ func run() -> void:
 	check(not Profile.equip_weapon("shotgun") and not Profile.equip_suit("elite"),"cannot equip unowned inventory")
 	var price:=RKRules.upgrade_price("pistol",4)
 	check(Profile.upgrade_weapon("pistol",4) and Profile.coins==12000-price and Profile.weapons.pistol==5,"upgrade removes exactly displayed price")
-	var before:=Profile.coins
+	var before:float =Profile.coins
 	check(not Profile.upgrade_weapon("pistol",4) and Profile.coins==before and Profile.weapons.pistol==5,"stale queued upgrade cannot buy next level")
 	check(Profile.buy_weapon("shotgun") and Profile.coins==before-RKRules.WEAPONS.shotgun.price,"weapon purchase exact cost")
 	check(not Profile.buy_weapon("shotgun"),"duplicate weapon purchase rejected")
@@ -86,7 +86,7 @@ func run() -> void:
 	check(Profile.buy_suit("elite") and Profile.coins==before-RKRules.SUITS.elite.price,"suit purchase exact cost")
 	check(not Profile.buy_suit("elite"),"duplicate suit purchase rejected")
 	check(Profile.equip_weapon("pistol") and Profile.equip_suit("reinforced"),"owned gear equip persists")
-	var saved:=Profile.coins
+	var saved:float =Profile.coins
 	Profile.coins=0
 	check(not Profile.upgrade_weapon("broom",Profile.weapons.broom) and not Profile.buy_weapon("fake"),"insufficient funds do not modify inventory")
 	Profile.coins=saved

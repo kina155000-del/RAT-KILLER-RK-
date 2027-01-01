@@ -174,12 +174,12 @@ func run()->void:
 	rat.retained=true
 	rat.hit(999,"pistol")
 	check(rat.dead and rat.visual_lod==1 and rat.legs.size()==4 and is_instance_valid(rat.head),"elimination restores exterior articulated rig before effects")
-	var raw:=Profile._defaults()
+	var raw:Dictionary =Profile._defaults()
 	raw.render_percent=80
 	raw.vsync_enabled=false
 	raw.performance_overlay=true
 	Profile._apply(raw)
-	var snap:=Profile._snapshot()
+	var snap:Dictionary =Profile._snapshot()
 	check(snap.render_percent==80 and not snap.vsync_enabled and snap.performance_overlay,"performance preferences round trip")
 	print("RK PC PERFORMANCE ",checks-failures,"/",checks)
 	get_tree().quit(1 if failures else 0)

@@ -63,7 +63,7 @@ func run()->void:
 	check(Profile.coins==10000.0 and feedback.text.contains("10.000") and Profile.save_error.is_empty(),"RK10000 succeeds from zero in actual code menu")
 	var wallet:=game.screen.find_child("WalletAmount",true,false) as Label
 	check(wallet.text.contains("10000") and Profile.total_kills==0,"wallet updates without changing career history")
-	var snap:=Profile._snapshot()
+	var snap:Dictionary =Profile._snapshot()
 	check(Profile.load_profile() and Profile._snapshot()==snap,"first reward survives exact reload")
 	# Other observed failure values 1.4 and 1.7, both actual slider events.
 	await slider_value(1.4)
@@ -87,7 +87,7 @@ func run()->void:
 	var every:=true
 	for n in range(3,26):
 		slider.value=float(n)/10.0
-		var current:=Profile._snapshot()
+		var current:Dictionary =Profile._snapshot()
 		every=every and Profile.save_error.is_empty() and absf(Profile.sensitivity-float(n)/10.0)<1e-12
 		every=every and Profile.load_profile() and Profile._snapshot()==current
 	check(every,"all 23 actual slider increments save and reload")
@@ -101,7 +101,7 @@ func run()->void:
 	var encoded:=JSON.stringify(snap,"",true,true)
 	write_fixture(encoded)
 	check(not Profile._verify_written_snapshot(FIXTURE,encoded,snap,OK).is_empty(),"correct exact bytes and semantic state verified")
-	var changed:=snap.duplicate(true)
+	var changed:Dictionary =snap.duplicate(true)
 	changed.coins+=1.0
 	write_fixture(JSON.stringify(changed,"",true,true))
 	check(Profile._verify_written_snapshot(FIXTURE,encoded,snap,OK).is_empty(),"unexpected bytes rejected even with valid JSON")

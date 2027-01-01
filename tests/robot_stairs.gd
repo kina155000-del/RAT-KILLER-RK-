@@ -234,7 +234,7 @@ func run()->void:
 	var obstruction:StaticBody3D
 	var added:=false
 	var backed_off:=false
-	var test_wallet:=Profile.coins
+	var test_wallet:float =Profile.coins
 	for i in 4800:
 		await ticks(1)
 		if not added and test_carrier.cargo.size()==1:
@@ -285,7 +285,7 @@ func run()->void:
 	living.hp=int(combat.spec.damage)
 	game.player.global_position=Vector3(0,.12,8.7)
 	await ticks(3)
-	var wallet:=Profile.coins
+	var wallet:float =Profile.coins
 	var previous:Array[Vector3]=[]
 	var descended:=[false,false,false];var ascended:=[false,false,false]
 	for robot in robots:

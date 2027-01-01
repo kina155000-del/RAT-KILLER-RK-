@@ -58,11 +58,11 @@ func run()->void:
 		check(Profile.coins==25000.5 and Profile.total_kills==2500 and Profile.matches==4 and Profile.wins==1,"fresh process retains wallet and legitimate career history")
 		check(Profile.career[0]==[1,0,0] and RKRules.career_total(Profile.career,4)==0,"fresh process keeps exact certification history")
 		check(Profile.can_play(4,2) and not Profile.can_play(5,2),"fresh process bounds still valid")
-		var access_only:=Profile._snapshot()
+		var access_only:Dictionary =Profile._snapshot()
 		check(Profile.redeem_secret_code("RKMAX").ok and Profile.available_difficulty()==4 and Profile.unlocked_difficulty()==0,"RKMAX independently combines with existing RKALL access")
 		check(Profile.helper_levels("collector")==[3,3,3] and Profile.helper_levels("assistant")==[3,3,3] and Profile.helper_levels("combat_assistant")==[3,3,3] and Profile.equipment_level("armor_padding")==RKRules.EQUIPMENT_UPGRADES.armor_padding.values.size() and Profile.equipment_level("reload_training")==RKRules.EQUIPMENT_UPGRADES.reload_training.values.size(),"RKMAX includes all three independent helper roles and new academy upgrades")
 		check(Profile.career==access_only.career and Profile.mastery==access_only.mastery and Profile.weapon_seals==access_only.weapon_seals and Profile.coins==access_only.coins and Profile.total_kills==access_only.total_kills and Profile.matches==access_only.matches and Profile.wins==access_only.wins,"combined codes still preserve legitimate history and wallet")
-		var combined:=Profile._snapshot()
+		var combined:Dictionary =Profile._snapshot()
 		check(Profile.redeem_secret_code("RKALL").ok and Profile.load_profile() and Profile._snapshot()==combined,"both access and new helper upgrades survive repeated redemption and reload")
 		complete();return
 	check(not FileAccess.file_exists(Profile.SAVE_PATH),"isolated profile")
@@ -76,7 +76,7 @@ func run()->void:
 	Profile.equipped_weapon="pistol"
 	Profile.quality=0
 	Profile.violence=0
-	var legacy:=Profile._snapshot()
+	var legacy:Dictionary =Profile._snapshot()
 	legacy.schema_version=8
 	legacy.erase("all_missions_unlocked")
 	var file:=FileAccess.open(Profile.SAVE_PATH,FileAccess.WRITE)
@@ -84,10 +84,10 @@ func run()->void:
 	check(Profile.load_profile() and not Profile.all_missions_unlocked and Profile.available_difficulty()==0 and Profile.unlocked_difficulty()==0,"legacy v8 preserves normal mission progression")
 	check(Profile.coins==25000.5 and Profile.weapons["pistol"]==3 and Profile.career[0]==[1,0,0],"legacy purchases and real certificates retained")
 	check(Profile.save_profile(),"migrated save succeeds")
-	var before:=Profile._snapshot()
+	var before:Dictionary =Profile._snapshot()
 	# Parallel schema-nine mastery profiles must retain exact genuine records
 	# without inadvertently granting the new schema-ten access override.
-	var mastery_legacy:=before.duplicate(true)
+	var mastery_legacy:Dictionary =before.duplicate(true)
 	mastery_legacy.schema_version=9
 	mastery_legacy.erase("all_missions_unlocked")
 	mastery_legacy.mastery[0][0]=16
@@ -95,7 +95,7 @@ func run()->void:
 	var v9_path:="user://rk_mission_v9_fixture.json"
 	file=FileAccess.open(v9_path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(mastery_legacy));file.close()
-	var v9:=Profile._read_candidate(v9_path)
+	var v9:Dictionary =Profile._read_candidate(v9_path)
 	check(v9.status=="valid" and not v9.data.all_missions_unlocked and v9.data.mastery[0][0]==16 and v9.data.weapon_seals=={"pistol":1},"schema-nine mastery and weapon seals migrate exactly without mission override")
 	Profile._remove(v9_path)
 	Profile.active_session=1
@@ -122,7 +122,7 @@ func run()->void:
 		await click(named("SecretKey"+c))
 	check(field.text=="RKALL","on-screen keypad enters new code")
 	await click(redeem)
-	var unlocked:=before.duplicate(true)
+	var unlocked:Dictionary =before.duplicate(true)
 	unlocked.all_missions_unlocked=true
 	check(field.text.is_empty() and result.text.contains("misiones desbloqueadas") and Profile._snapshot()==unlocked,"real redemption changes only persisted mission access flag")
 	check(Profile.available_difficulty()==4 and Profile.unlocked_difficulty()==0 and not Profile.equipment_lock("combat_assistant",1).is_empty() and not Profile.buy_weapon("nova_launcher"),"genuine career and equipment licences remain independent")
@@ -132,12 +132,12 @@ func run()->void:
 	check(allowed and not Profile.can_play(-1,0) and not Profile.can_play(5,0) and not Profile.can_play(4,3),"all fifteen valid combinations and no invalid ones accessible")
 	check(Profile.redeem_secret_code(" rkall ").ok and Profile._snapshot()==unlocked,"case insensitive repeated redemption idempotent")
 	check(Profile.load_profile() and Profile._snapshot()==unlocked,"all access stored and reloaded")
-	var malformed:=unlocked.duplicate(true)
+	var malformed:Dictionary =unlocked.duplicate(true)
 	malformed.all_missions_unlocked="true"
 	var invalid_path:="user://rk_mission_flag_fixture.json"
 	file=FileAccess.open(invalid_path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(malformed));file.close()
-	var candidate:=Profile._read_candidate(invalid_path)
+	var candidate:Dictionary =Profile._read_candidate(invalid_path)
 	check(candidate.status=="valid" and not candidate.data.all_missions_unlocked,"nonboolean access flag never grants entry")
 	Profile._remove(invalid_path)
 	game.show_mastery()

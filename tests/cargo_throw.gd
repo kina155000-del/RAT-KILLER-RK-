@@ -61,7 +61,7 @@ func run()->void:
 	if sliders.size()==1:sliders[0].value=0.9
 	check(Profile.load_profile() and absf(Profile.sensitivity-.9)<.000001,"sensitivity 0.9 survives actual save/reload")
 	check(Profile.upgrade_equipment("carry") and Profile.equipment_value("carry")==2,"two-bag harness via real upgrade")
-	var wallet:=Profile.coins
+	var wallet:float =Profile.coins
 	game.mode=0
 	game.duration=600
 	game.start_match()

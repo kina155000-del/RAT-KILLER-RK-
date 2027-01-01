@@ -12,7 +12,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
-Profile="*res://scripts/profile.gd"
+Profile="*res://profile_native.tscn"
 
 [display]
 window/size/viewport_width=1280

@@ -76,7 +76,7 @@ func run()->void:
 	Profile.equipped_weapon="pistol"
 	Profile.quality=0
 	check(Profile.save_profile(),"initial transactional save")
-	var before:=Profile._snapshot()
+	var before:Dictionary =Profile._snapshot()
 	check(not Profile.redeem_secret_code("unknown").ok and Profile._snapshot()==before,"invalid code does not alter profile")
 	game=load("res://main.tscn").instantiate()
 	add_child(game)
@@ -133,7 +133,7 @@ func run()->void:
 	check(Profile.total_kills==27 and Profile.matches==4 and Profile.wins==2 and Profile.equipped_weapon=="pistol","career history and equipment selection preserved")
 	check(Profile.career==before.career and Profile.mastery==before.mastery and Profile.weapon_seals==before.weapon_seals and Profile.unlocked_difficulty()==0 and Profile.available_difficulty()==0 and Profile.equipment_value("truck")==55 and Profile.equipment_value("combat_assistant")==3 and Profile.weapons.get("nova_launcher",0)==RKRules.MAX_WEAPON_LEVEL,"new truck, exterminator and expanded arsenal maxed without fabricating licence history")
 	await capture("RK_Secret_Max.png")
-	var maxed:=Profile._snapshot()
+	var maxed:Dictionary =Profile._snapshot()
 	check(Profile.redeem_secret_code(" rkmax ").ok and Profile._snapshot()==maxed,"case insensitive repeated max is idempotent")
 	check(Profile.load_profile() and Profile._snapshot()==maxed,"both codes persist across reload")
 	# D-pad navigation path through the exact virtual key controls.
@@ -173,7 +173,7 @@ func run()->void:
 	check(DirAccess.remove_absolute(tmp)==OK,"restore writable fixture")
 	check(Profile.load_profile() and Profile._snapshot()==maxed,"rollback retains last persisted profile")
 	Profile.coins=float(Profile.MAX_COUNTER)-500.0
-	var cap:=Profile.coins
+	var cap:float =Profile.coins
 	check(not Profile.redeem_secret_code("RK10000").ok and Profile.coins==cap,"wallet limit never underpays")
 	print("RK SECRET CODES ",checks-failures,"/",checks)
 	get_tree().quit(1 if failures else 0)

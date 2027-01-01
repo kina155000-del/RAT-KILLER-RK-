@@ -104,8 +104,8 @@ func run()->void:
 	# Purchase via existing max code in a disposable profile; retain exact upgrades.
 	game.show_lobby()
 	check(Profile.redeem_secret_code("RKMAX").ok,"existing upgrade code buys all helpers")
-	var equipment:=Profile.equipment.duplicate()
-	var extra_slots:=Profile.helper_slots.duplicate(true)
+	var equipment:Dictionary =Profile.equipment.duplicate()
+	var extra_slots:Dictionary =Profile.helper_slots.duplicate(true)
 	game.open_match_setup()
 	await tick()
 	check(all_on(),"fresh prepare contract enables all owned helpers by default")

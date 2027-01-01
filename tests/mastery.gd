@@ -12,7 +12,7 @@ func check(ok:bool,desc:String)->void:
 		push_error("FAIL: "+desc)
 
 func certification(d:int,m:int,kills:int,cargo:int,personal:int=0,success:bool=true,weapon:String="broom")->bool:
-	var session:=Profile.begin_mission()
+	var session:int =Profile.begin_mission()
 	if session<=0:return false
 	if cargo>0 and not Profile.checkpoint_cargo(session,0.0,cargo):return false
 	return Profile.settle(0.0,kills,success,session,d,m,weapon,personal)
@@ -75,15 +75,15 @@ func run()->void:
 	trap.setup("snap")
 	check(is_equal_approx(float(trap.data.lure),float(RKRules.TRAPS.snap.lure)*1.08) and trap.data.radius==RKRules.TRAPS.snap.radius and trap.data.damage==RKRules.TRAPS.snap.damage,"trap attraction increases without enlarging hit radius or damage")
 	trap.free()
-	var session:=Profile.begin_mission()
+	var session:int =Profile.begin_mission()
 	check(Profile.checkpoint_cargo(session,0.0,30),"journal stores pending medium delivery")
-	var before:=Profile._snapshot()
+	var before:Dictionary =Profile._snapshot()
 	var blocked_path:=ProjectSettings.globalize_path(Profile.SAVE_PATH+".tmp")
 	DirAccess.make_dir_absolute(blocked_path)
 	check(not Profile.settle(0.0,30,true,session,1,1,"broom",11) and Profile.mastery==before.mastery and Profile.weapon_seals==before.weapon_seals,"failed settlement rolls back medal and seal atomically")
 	DirAccess.remove_absolute(blocked_path)
 	check(Profile.settle(0.0,30,true,session,1,1,"broom",11) and Profile.mastery[1][1]==30 and not Profile.settle(0.0,30,true,session,1,1,"broom",11),"retry commits both exactly once")
-	var saved:=Profile._snapshot()
+	var saved:Dictionary =Profile._snapshot()
 	check(Profile.save_profile() and Profile.load_profile() and Profile._snapshot()==saved,"current schema fully persists academy, medals and weapon seals")
 	var full:=RKMastery.empty()
 	for d in 5:
@@ -91,7 +91,7 @@ func run()->void:
 	check(RKMastery.stars(full)==45 and RKMastery.title(45)=="Leyenda de campo" and RKMastery.field_rank(RKMastery.MAX_FIELD_MASK)==5,"all fifteen missions allow 45 stars and max weapon mastery")
 	# Migrate an actual version-eight profile: retain licences, inventory
 	# and cash, grant only the bronze guaranteed by its old certification.
-	var legacy:=Profile._defaults()
+	var legacy:Dictionary =Profile._defaults()
 	legacy.schema_version=8
 	legacy.erase("mastery");legacy.erase("weapon_seals")
 	legacy.career[0]=[1,1,0]
