@@ -140,6 +140,10 @@ func choose_work()->void:
 		return
 	# A final partially filled bag is useful to the logistics worker as well.
 	if active_bag!=0 and clock-idle_since>.75 and not toss_working_bag():plan_drop_area()
+	if active_bag==0 and pending_bag==0:
+		var exit_route:=navigation.idle_stair_exit(self)
+		if not exit_route.is_empty():
+			path=exit_route;path_index=0;target_id=-1;blocked_time=0.0
 	decision_delay=.4
 
 func plan_drop_area()->void:
@@ -183,13 +187,16 @@ func animate(delta:float,moving:bool)->void:
 	arm.rotation.x=lerpf(arm.rotation.x,-.70*bend if gesture_pick else .80*bend,minf(delta*17.0,1.0))
 	head.rotation.y=sin(clock*2.4)*.12 if target_id==0 else 0.0
 	lamp.visible=gesture>0.0 or fmod(clock,1.2)<.8
-	var layer:=2 if global_position.y<-1.6 else 1
+	navigation.align_robot_art(self,body_art,delta)
+	var layer:=navigation.visual_layer(global_position)
 	if layer!=floor_layer:
 		floor_layer=layer
 		for view in body_art.find_children("*","VisualInstance3D",true,false):view.layers=layer
 
 func _physics_process(delta:float)->void:
-	if not is_instance_valid(vehicle) or vehicle.state!="parked":return
+	if not is_instance_valid(vehicle) or vehicle.state!="parked":
+		if navigation!=null:navigation.release_stair(self)
+		return
 	clock+=delta
 	action_delay=maxf(0.0,action_delay-delta)
 	decision_delay=maxf(0.0,decision_delay-delta)
@@ -197,8 +204,10 @@ func _physics_process(delta:float)->void:
 	if target_id>0 and (not cleanup.records.has(target_id) or cleanup.records[target_id].state!="floor"):
 		target_id=0
 		path.clear()
-	if not collect_nearby():
-		if target_id==0 and decision_delay<=0.0:choose_work()
+	var collected:=collect_nearby()
+	if not collected and target_id==0 and decision_delay<=0.0:choose_work()
+	var stair_waiting:=navigation.stair_wait(self,path,path_index)
+	if not collected and not stair_waiting:
 		if path_index<path.size() and target_id!=0:
 			var next:=path[path_index]
 			var offset:=next-global_position
@@ -211,22 +220,30 @@ func _physics_process(delta:float)->void:
 				var walk:=flat.normalized()*minf(float(spec.speed),flat.length()/maxf(delta,.001))
 				if not waiting:velocity.x=walk.x;velocity.z=walk.z
 				else:blocked_time+=delta*.45
-				if flat.length()>.035:rotation.y=lerp_angle(rotation.y,atan2(-flat.x,-flat.z),minf(1.0,delta*15))
+				navigation.face_step(self,next,delta)
 		elif target_id!=0:
 			if target_id>0:retry[target_id]=clock+6.0
 			target_id=0
 			path.clear()
 			decision_delay=.2
 	var before:=global_position
-	var trying:=Vector2(velocity.x,velocity.z).length()>.08
+	var following:=path_index<path.size() and target_id!=0
+	var trying:=not stair_waiting and (Vector2(velocity.x,velocity.z).length()>.08 or (following and absf(path[path_index].y-global_position.y)>=.55))
+	var progress_before:=global_position.distance_to(path[path_index]) if following else 0.0
 	move_and_slide()
 	var moving:=Vector2(global_position.x-before.x,global_position.z-before.z).length()>.002
-	if trying and not moving:blocked_time+=delta
+	if stair_waiting:blocked_time=0.0
+	elif trying and (not moving or (following and progress_before-global_position.distance_to(path[path_index])<.002)):blocked_time+=delta
 	elif moving:blocked_time=maxf(0,blocked_time-delta*2)
 	if blocked_time>2.6:
-		if target_id!=0:retry[target_id]=clock+6.0
-		target_id=0
-		path.clear()
-		decision_delay=.7
+		var failed_next:=path[path_index] if path_index<path.size() else Vector3.INF
+		var retreat:=navigation.retreat_stair(self,failed_next)
+		if target_id>0:retry[target_id]=clock+6.0
+		if not retreat.is_empty():
+			path=retreat;path_index=0;target_id=-1
+		else:
+			target_id=0
+			path.clear()
+			decision_delay=.7
 		blocked_time=0.0
 	animate(delta,moving)

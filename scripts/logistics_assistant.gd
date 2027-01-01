@@ -132,7 +132,10 @@ func choose_work()->void:
 	if action_delay>0.0:return
 	if vehicle.free_bags()==0:
 		if not cargo.is_empty():return_cargo()
-		destination="idle";path.clear();decide_in=.55
+		var exit_route:=navigation.idle_stair_exit(self)
+		if not exit_route.is_empty():
+			path=exit_route;path_index=0;destination="stair_exit";blocked_time=0.0
+		else:destination="idle";path.clear();decide_in=.55
 		return
 	var candidates:Array[Dictionary]=[]
 	if cargo.size()<mini(int(spec.bags),vehicle.free_bags()):
@@ -156,6 +159,10 @@ func choose_work()->void:
 		# If blocked by an unusual drop location, keep all manifests safe and
 		# return them to reachable floor positions rather than teleport them.
 		return_cargo()
+	var exit_route:=navigation.idle_stair_exit(self)
+	if not exit_route.is_empty():
+		path=exit_route;path_index=0;destination="stair_exit";blocked_time=0.0
+		return
 	destination="idle"
 	decide_in=.55
 
@@ -196,13 +203,15 @@ func animate(delta:float,moving:bool)->void:
 			if not is_instance_valid(joint):continue
 			var target:=gait if key.begins_with("Thigh") else maxf(0,-gait)*.62 if key.begins_with("Shin") else (-gait*.7 if cargo.is_empty() else -.20)
 			joint.rotation.x=lerpf(joint.rotation.x,target,minf(1.0,delta*12))
-	var layer:=2 if global_position.y<-1.6 else 1
+	if tier==3:navigation.align_robot_art(self,body_art,delta)
+	var layer:=navigation.visual_layer(global_position)
 	if layer!=floor_layer:
 		floor_layer=layer
 		for view in body_art.find_children("*","VisualInstance3D",true,false):view.layers=layer
 
 func _physics_process(delta:float)->void:
 	if not is_instance_valid(vehicle) or vehicle.state!="parked":
+		if navigation!=null:navigation.release_stair(self)
 		velocity=Vector3.ZERO
 		return
 	clock+=delta
@@ -215,7 +224,8 @@ func _physics_process(delta:float)->void:
 		destination="idle"
 		path.clear()
 	if destination=="idle" and decide_in<=0.0:choose_work()
-	if path_index<path.size() and destination!="idle":
+	var stair_waiting:=navigation.stair_wait(self,path,path_index)
+	if path_index<path.size() and destination!="idle" and not stair_waiting:
 		var next:=path[path_index]
 		var offset:=next-global_position
 		var flat:=Vector3(offset.x,0,offset.z)
@@ -227,9 +237,11 @@ func _physics_process(delta:float)->void:
 			var walk:=flat.normalized()*minf(float(spec.speed),flat.length()/maxf(delta,.001))
 			if not waiting:velocity.x=walk.x;velocity.z=walk.z
 			else:blocked_time+=delta*.45
-			if flat.length()>.035:rotation.y=lerp_angle(rotation.y,atan2(-flat.x,-flat.z),minf(1.0,delta*15))
-	elif destination!="idle":
+			navigation.face_step(self,next,delta)
+	elif destination!="idle" and not stair_waiting:
 		if action_delay<=0:
+			if destination=="stair_exit":
+				destination="idle";path.clear();decide_in=.2
 			if destination=="bag":
 				if cleanup.assistant_pickup(target_id,self):
 					cargo.append(target_id)
@@ -259,16 +271,25 @@ func _physics_process(delta:float)->void:
 					# Failed durable save retains cargo and retries.
 					action_delay=.8
 	var before:=global_position
-	var trying:=Vector2(velocity.x,velocity.z).length()>.08
+	var following:=path_index<path.size() and destination!="idle"
+	var trying:=not stair_waiting and (Vector2(velocity.x,velocity.z).length()>.08 or (following and absf(path[path_index].y-global_position.y)>=.55))
+	var progress_before:=global_position.distance_to(path[path_index]) if following else 0.0
 	move_and_slide()
 	var moving:=Vector2(global_position.x-before.x,global_position.z-before.z).length()>.002
-	if trying and not moving:blocked_time+=delta
+	if stair_waiting:blocked_time=0.0
+	elif trying and (not moving or (following and progress_before-global_position.distance_to(path[path_index])<.002)):blocked_time+=delta
 	elif moving:blocked_time=maxf(0,blocked_time-delta*2)
 	if blocked_time>2.6:
+		var failed_next:=path[path_index] if path_index<path.size() else Vector3.INF
+		var retreat:=navigation.retreat_stair(self,failed_next)
 		if destination=="bag":retry[target_id]=clock+6.0
-		else:return_cargo()
-		destination="idle"
-		path.clear()
-		decide_in=.7
-		blocked_time=0.0
+		if not retreat.is_empty():
+			# Preserve every carried bag while backing off a blocked stair.
+			path=retreat;path_index=0;destination="stair_exit";blocked_time=0.0
+		else:
+			if destination!="bag" and not navigation.in_stair_lane(global_position):return_cargo()
+			destination="idle"
+			path.clear()
+			decide_in=.7
+			blocked_time=0.0
 	animate(delta,moving)
