@@ -59,7 +59,7 @@ impl RKInputBindings{
     Self::defaults().get_or_nil(&id).to::<VarDictionary>().get_or_nil(&family).to::<VarArray>()
  }
  #[func] pub(crate) fn conflict(overrides:VarDictionary,id:GString,family:GString,spec:VarDictionary)->GString{RKRustCore::input_conflict(overrides,Self::defaults(),Self::rows(),id,family,spec)}
- #[func] fn capture(event:Gd<InputEvent>,family:GString)->VarDictionary{RKRustCore::capture_input_event(event,family,InputEvent::DEVICE_ID_EMULATION as i64)}
+ #[func] pub(crate) fn capture(event:Gd<InputEvent>,family:GString)->VarDictionary{RKRustCore::capture_input_event(event,family,InputEvent::DEVICE_ID_EMULATION as i64)}
  #[func] pub(crate) fn install(overrides:VarDictionary){
     let pairs=[("ui_accept",JoyButton::A),("ui_cancel",JoyButton::B),("ui_up",JoyButton::DPAD_UP),("ui_down",JoyButton::DPAD_DOWN),("ui_left",JoyButton::DPAD_LEFT),("ui_right",JoyButton::DPAD_RIGHT)];
     let ui_pairs:VarArray=pairs.into_iter().map(|(s,b)|{let mut a=VarArray::new();a.push(s);a.push(b.ord() as i64);a.to_variant()}).collect();

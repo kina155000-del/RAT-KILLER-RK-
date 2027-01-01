@@ -76,25 +76,25 @@ impl RKRules{
  #[func] pub(crate) fn contract_pay()->VarArray{value("CONTRACT_PAY").to::<VarArray>()}
  #[func] fn helper_price(role:GString,slot:i64,tier:i64)->i64{RKRustCore::helper_price(role,slot,tier)}
  #[func] fn career_empty()->VarArray{to_career(&domain::Career::default())}
- #[func] fn career_total(career:VarArray,d:i64)->i64{RKRustCore::career_total(career,d)}
- #[func] fn career_goal(d:i64)->i64{RKRustCore::career_goal(d)}
+ #[func] pub(crate) fn career_total(career:VarArray,d:i64)->i64{RKRustCore::career_total(career,d)}
+ #[func] pub(crate) fn career_goal(d:i64)->i64{RKRustCore::career_goal(d)}
  #[func] fn unlocked_difficulty(career:VarArray)->i64{RKRustCore::unlocked_difficulty(career)}
- #[func] fn difficulty_requirement(career:VarArray,difficulty:i64)->GString{
+ #[func] pub(crate) fn difficulty_requirement(career:VarArray,difficulty:i64)->GString{
     let previous=Self::unlocked_difficulty(career.clone());if difficulty<=previous{return GString::new();}
     let name=Self::difficulties().at(previous as usize).to::<VarDictionary>().get_or_nil("name").to::<GString>();let required=Self::career_required().at(previous as usize).to::<i64>();
     GString::from(&format!("{name}: {}/{} misiones certificadas (al menos un contrato o exterminio total). Entrega como mínimo {} roedores por misión.",Self::career_total(career,previous).min(required),required,Self::career_goal(previous)))
  }
  #[func] fn equipment_license(id:GString,level:i64)->i64{RKRustCore::equipment_license(id,level)}
- #[func] fn rank_index(kills:i64)->i64{RKRustCore::rank_index(kills)}
+ #[func] pub(crate) fn rank_index(kills:i64)->i64{RKRustCore::rank_index(kills)}
  #[func] fn rank_bonus(before:i64,after:i64)->i64{RKRustCore::rank_bonus(before,after)}
- #[func] fn contract_bonus(value:i64,d:i64)->i64{RKRustCore::contract_bonus(value,d)}
+ #[func] pub(crate) fn contract_bonus(value:i64,d:i64)->i64{RKRustCore::contract_bonus(value,d)}
  #[func] pub(crate) fn equipment_value(id:GString,level:i64)->Variant{
     let values=Self::equipment_upgrades().get_or_nil(&id).to::<VarDictionary>().get_or_nil("values").to::<VarArray>();
     let original=values.at((level.clamp(1,values.len() as i64)-1) as usize);
     let val=RKRustCore::equipment_value(id,level);
     if original.try_to::<i64>().is_ok(){(val as i64).to_variant()}else{val.to_variant()}
  }
- #[func] fn equipment_description(id:GString,level:i64)->GString{
+ #[func] pub(crate) fn equipment_description(id:GString,level:i64)->GString{
     let v=Self::equipment_value(id.clone(),level);let value=v.try_to::<f64>().or_else(|_|v.try_to::<i64>().map(|n|n as f64)).unwrap_or(0.);
     let n=value as i64;let money=|x:f64|Self::money(x);let r=|x:f64|x.round() as i64;
     let desc=match id.to_string().as_str(){
@@ -134,8 +134,8 @@ impl RKRules{
     }
     let d=Self::ranks().at(needed as usize).to::<VarDictionary>();GString::from(&format!("Rango {}: faltan {} bajas",d.get_or_nil("name").to::<GString>(),read_i(&d,"kills")-kills))
  }
- #[func] fn next_rank_text(kills:i64)->GString{let rank=Self::rank_index(kills);let ranks=Self::ranks();if rank>=ranks.len() as i64-1{return "Rango máximo".into();}let d=ranks.at((rank+1) as usize).to::<VarDictionary>();GString::from(&format!("{} en {} bajas (+{} monedas)",d.get_or_nil("name").to::<GString>(),read_i(&d,"kills")-kills,read_i(&d,"reward")))}
- #[func] fn roll_species(d:i64,rng:Gd<RandomNumberGenerator>)->GString{RKRustCore::roll_species(d,rng.upcast())}
+ #[func] pub(crate) fn next_rank_text(kills:i64)->GString{let rank=Self::rank_index(kills);let ranks=Self::ranks();if rank>=ranks.len() as i64-1{return "Rango máximo".into();}let d=ranks.at((rank+1) as usize).to::<VarDictionary>();GString::from(&format!("{} en {} bajas (+{} monedas)",d.get_or_nil("name").to::<GString>(),read_i(&d,"kills")-kills,read_i(&d,"reward")))}
+ #[func] pub(crate) fn roll_species(d:i64,rng:Gd<RandomNumberGenerator>)->GString{RKRustCore::roll_species(d,rng.upcast())}
  #[func] pub(crate) fn target(d:i64,m:i64)->i64{RKRustCore::target(d,m)}
  #[func] fn reward_for(id:GString,active:bool)->f64{RKRustCore::reward_for(id,active)}
  #[func] pub(crate) fn money(amount:f64)->GString{let s=format!("{amount:.1}");GString::from(&s.strip_suffix(".0").unwrap_or(&s).replace('.',","))}

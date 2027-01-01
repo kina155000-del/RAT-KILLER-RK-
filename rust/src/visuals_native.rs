@@ -129,12 +129,12 @@ impl RKVisuals{
   }}}
   for child in node.get_children().iter_shared(){Self::apply_suit_color(child,suit_id.clone());}
  }
- #[func] fn exterminator(mut parent:Gd<Node3D>,suit_id:GString,weapon_id:GString)->Gd<Node3D>{
+ #[func] pub(crate) fn exterminator(mut parent:Gd<Node3D>,suit_id:GString,weapon_id:GString)->Gd<Node3D>{
   let mut p=Node3D::new_alloc();p.set_name("Exterminator");parent.add_child(&p);
   if let Some(mut fig)=Self::character_scene("res://assets/characters/exterminator.glb".into()).and_then(|s|s.instantiate()).and_then(|n|n.try_cast::<Node3D>().ok()){fig.set_name("CharacterRig");p.add_child(&fig);Self::apply_suit_color(fig.clone().upcast(),suit_id);if let Some(h)=find(&fig,"Head"){p.set_meta("rk_head",&h.to_variant());}if let Some(t)=find(&fig,"Torso"){p.set_meta("rk_torso",&t.to_variant());}}
   let mut w=Self::weapon(p.clone(),weapon_id.clone());w.set_name("EquippedWeapon");w.set_position(v(0.24,1.235,-0.46));w.set_rotation(v(if weapon_id=="broom"{-0.48}else{-0.035},1.05,0.03));w.set_scale(Vector3::ONE*if weapon_id=="broom"{0.82}else{0.9});p
  }
- #[func] fn animate_exterminator(avatar:Gd<Node3D>,time:f64){
+ #[func] pub(crate) fn animate_exterminator(avatar:Gd<Node3D>,time:f64){
   if avatar.has_meta("rk_head"){if let Ok(mut head)=avatar.get_meta("rk_head").try_to::<Gd<Node3D>>(){if head.is_instance_valid(){let mut r=head.get_rotation();r.y=((time*0.72).sin()*0.055) as f32;r.x=((time*0.95).sin()*0.027) as f32;head.set_rotation(r);}}}
   if avatar.has_meta("rk_torso"){if let Ok(mut torso)=avatar.get_meta("rk_torso").try_to::<Gd<Node3D>>(){if torso.is_instance_valid(){let breath=((time*1.65).sin()*0.008) as f32;torso.set_scale(v(1.+breath,1.,1.+breath));}}}
  }

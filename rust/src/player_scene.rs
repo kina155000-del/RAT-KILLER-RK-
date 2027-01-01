@@ -129,7 +129,7 @@ impl RKPlayer{
  #[func] fn add_binding(action:StringName,event:Gd<InputEvent>){
   let mut input=InputMap::singleton();if !input.has_action(&action){input.add_action(&action);}if !input.action_has_event(&action,&event){input.action_add_event(&action,&event);}
  }
- #[func] fn bind_inputs(){crate::input_bindings_native::RKInputBindings::install(profile().get("controls").to::<VarDictionary>());}
+ #[func] pub(crate) fn bind_inputs(){crate::input_bindings_native::RKInputBindings::install(profile().get("controls").to::<VarDictionary>());}
  #[func] fn block_held_inputs(&mut self){
   self.blocked_actions.clear();let input=Input::singleton();
   for action in BLOCK_ACTIONS.into_iter().chain(ATTACK_ACTIONS){if input.is_action_pressed(action){self.blocked_actions.set(action,true);}}
