@@ -128,7 +128,8 @@ func _ray_volume(origin: Vector3, direction: Vector3, center: Vector3, radii: Ve
 	return maxf(0.0,t) if (-b+sqrt(disc))/a>=0.0 else INF
 
 func aimed_item() -> Dictionary:
-	if not is_instance_valid(player) or not player.enabled:return {}
+	if not is_instance_valid(player) or not player.enabled or (bags.is_empty() and records.is_empty()):return {}
+	var player_position:=player.global_position
 	var origin:=player.camera.global_position
 	var direction:=-player.camera.global_basis.z
 	var ray:=PhysicsRayQueryParameters3D.create(origin,origin+direction*(reach+.6),5,[player.get_rid()])
@@ -137,14 +138,14 @@ func aimed_item() -> Dictionary:
 	var selected: Dictionary={}
 	for id in bags:
 		var bag: Dictionary=bags[id]
-		if bag.state!="floor" or player.global_position.distance_to(bag.position)>reach or absf(player.global_position.y-bag.position.y)>1.45:continue
+		if bag.state!="floor" or player_position.distance_to(bag.position)>reach or absf(player_position.y-bag.position.y)>1.45:continue
 		var t:=_ray_volume(origin,direction,bag.position+Vector3(0,.27,0),Vector3(.27,.30,.24))
 		if t<best:
 			best=t
 			selected={"kind":"pickup","id":id}
 	for id in records:
 		var rec: Dictionary=records[id]
-		if rec.state!="floor" or player.global_position.distance_to(rec.position)>reach or absf(player.global_position.y-rec.position.y)>1.45:continue
+		if rec.state!="floor" or player_position.distance_to(rec.position)>reach or absf(player_position.y-rec.position.y)>1.45:continue
 		var size_body:=float(RKRules.SPECIES[rec.species].size)
 		var t:=_ray_volume(origin,direction,rec.position+Vector3(0,.13*size_body,0),Vector3(.30,.22,.55)*size_body)
 		if t<best:

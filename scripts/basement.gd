@@ -227,6 +227,8 @@ func build(quality:int)->void:
 			mesh(Vector3(c.x,-.59,c.y),Vector3(rect.size.x,.035,rect.size.y),WALL,"wall_plaster")
 	for node in find_children("*","VisualInstance3D",true,false):
 		node.layers=2
+	var architecture:=RKStaticBatches.new()
+	architecture.build(self,[])
 
 func shelf(base:Vector3,length:float)->void:
 	for yy in [.62,1.35,2.00]:

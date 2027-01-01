@@ -26,6 +26,9 @@ var environment_node: WorldEnvironment
 var room_lights: Dictionary = {}
 var switches: Dictionary = {}
 var doors: Dictionary = {}
+var navigation_doors:Array[RKDoor]=[]
+var door_footprints:Array[Rect2]=[]
+var door_index:=RKSpatialRectIndex.new()
 var light_prompt: Button
 var current_switch := ""
 var interaction_guard: Callable
@@ -37,6 +40,8 @@ var render_quality:=1
 var active_shadow_room:=""
 var shadow_policy:=""
 var original_shadow_lights:Dictionary={}
+var architecture_batches:RKStaticBatches
+var rat_batches:RKDistantRatBatches
 const LIGHT_ACTION := "rk_light_switch"
 const SWITCH_REACH := 2.15
 # Broad window fabric is reachable over fixed furniture and stair rails,
@@ -139,6 +144,13 @@ func build(lobby: bool, quality: int) -> void:
 		add_room_light("sotano","Sótano",Vector3(5.3,-.73,-4.65),Vector3(9.95,-1.90,-4.15),Vector3.LEFT)
 		add_basement_fixture(Vector3(5.3,-.73,2.50))
 		add_stair_sconce("sotano",Vector3(9.98,-1.08,RKBasement.STAIR_Z),2)
+	var mutable:Array=[]
+	for circuit in room_lights.values():mutable.append_array(circuit.fixtures)
+	architecture_batches=RKStaticBatches.new()
+	architecture_batches.build(self,mutable)
+	if not lobby:
+		rat_batches=RKDistantRatBatches.new()
+		rat_batches.setup(self)
 	rat_navigation=RKRatNavigation.new(self)
 	if not lobby:
 		create_light_prompt()
@@ -157,6 +169,12 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 	add_child(door)
 	door.setup(id,title,center,width,yaw,swing,opened)
 	doors[id]=door
+	navigation_doors.append(door)
+	# The square encloses the entire swing, including maximum small-query
+	# expansion. Actual pose/leaf clearance is still tested below.
+	var reach:=door.leaf_width+RKDoor.THICKNESS*.5+.6
+	var hinge:=Vector2(center.x,center.z)
+	door_footprints.append(Rect2(hinge-Vector2.ONE*reach,Vector2.ONE*reach*2.0))
 
 func floor_section(pos:Vector3,size:Vector3,color:Color,collision:bool,material_key:String="") -> void:
 	var footprint:=Rect2(Vector2(pos.x-size.x*.5,pos.z-size.z*.5),Vector2(size.x,size.z))
@@ -669,16 +687,19 @@ func _process(delta: float) -> void:
 		return
 	var p := resident.position
 	var indoors := absf(p.x)<HALF_WIDTH-0.20 and p.z>REAR_Z+0.20 and p.z<FRONT_Z-0.20
+	var old_indoor:=indoor_blend
+	var old_basement:=basement_blend
 	indoor_blend=move_toward(indoor_blend,1.0 if indoors else 0.0,delta*2.2)
+	var beneath:=clampf((-p.y-.40)/1.4,0.0,1.0) if is_instance_valid(basement) else 0.0
+	basement_blend=move_toward(basement_blend,beneath,delta*2.5)
 	var env := environment_node.environment
 	refresh_local_shadow(p,indoors)
+	if old_indoor==indoor_blend and old_basement==basement_blend:return
 	# Soft twilight outdoors; dimmer interiors, without global fog in a small room.
 	env.fog_density=lerpf(0.033,0.006,indoor_blend)
 	env.ambient_light_energy=lerpf(0.48,0.26,indoor_blend)
 	env.ambient_light_color=Color(0.69,0.77,0.91).lerp(Color(0.85,0.88,0.91),indoor_blend)
 	lighting.light_energy=lerpf(0.83,0.19,indoor_blend)
-	var beneath:=clampf((-p.y-.40)/1.4,0.0,1.0) if is_instance_valid(basement) else 0.0
-	basement_blend=move_toward(basement_blend,beneath,delta*2.5)
 	if basement_blend>0.0:
 		lighting.light_energy=lerpf(lighting.light_energy,.0,basement_blend)
 		env.ambient_light_energy=lerpf(env.ambient_light_energy,.065,basement_blend)
@@ -830,8 +851,8 @@ func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bo
 		var obstacle:Dictionary=rat_obstacles[i]
 		if float(obstacle.bottom)>=height+0.015 or float(obstacle.top)<0.015:continue
 		if (obstacle.rect as Rect2).grow(radius).has_point(spot):return false
-	for value in doors.values():
-		var door: RKDoor=value
+	for i in door_index.candidates(door_footprints,spot,radius if radius<=.6 else 2.0):
+		var door:RKDoor=navigation_doors[i]
 		if Profile.performance_mode and not door.near_footprint(p,radius):continue
 		if predict_doors:
 			var local:=Basis(Vector3.UP,door.closed_y+(door.swing if door.target_open else 0.0)).inverse()*(p-door.global_position)
@@ -849,7 +870,8 @@ func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 	for i in blocked_index.candidates(blocked,spot,radius):
 		if blocked[i].grow(radius).has_point(spot):
 			return false
-	for door in doors.values():
+	for i in door_index.candidates(door_footprints,spot,radius if radius<=.6 else 2.0):
+		var door:RKDoor=navigation_doors[i]
 		if Profile.performance_mode and not door.near_footprint(p,radius):continue
 		if door.blocks_point(p,radius):
 			return false

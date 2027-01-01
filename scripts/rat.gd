@@ -44,6 +44,7 @@ func apply_arcade_status(kind:String,total:int)->void:
 	status_badge.material_override=tint
 
 func advance_arcade_status(delta:float)->void:
+	if arcade_statuses.is_empty() and not is_instance_valid(status_badge):return
 	for kind in arcade_statuses.keys():
 		var state:Dictionary=arcade_statuses[kind]
 		state.clock-=delta

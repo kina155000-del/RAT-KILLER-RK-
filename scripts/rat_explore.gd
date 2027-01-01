@@ -37,6 +37,9 @@ func floor_y()->float:return RKBasement.FLOOR_Y if rat.basement_level else 0.0
 
 func room_of(p:Vector3)->String:
 	if p.y<-1.60:return "cellar_%s_%s"%[floori(p.x/3.3),floori(p.z/3.5)]
+	# Authored room rectangles are disjoint. Most ticks stay within the
+	# previous room, so avoid a full layout scan until the boundary.
+	if Profile.performance_mode and RKHouseLayout.ROOMS.has(last_room) and (RKHouseLayout.ROOMS[last_room] as Rect2).has_point(Vector2(p.x,p.z)):return last_room
 	var room:=RKHouseLayout.room_at(p)
 	if room!="":return room
 	# Wall/door thresholds are tiny unlabelled gaps between authored rooms.
