@@ -4,6 +4,8 @@ on:
     branches: [preview-rk-cargo-throw]
 permissions:
   contents: read
+env:
+  GODOT_VERSION: '4.4.1'
 jobs:
   regression:
     runs-on: ubuntu-22.04
