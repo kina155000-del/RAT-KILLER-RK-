@@ -48,6 +48,7 @@ const VIEW_PROFILES = {
 }
 var cargo_speed_factor:=1.0
 var weapon_id: String
+var personal_kills:=0
 var stats: Dictionary
 var hp := 100
 var max_hp := 100
@@ -142,8 +143,8 @@ func setup() -> void:
 	camera.current = true
 	pivot.rotation.x = pitch
 	weapon_id = Profile.equipped_weapon
-	stats = RKRules.weapon_stats(weapon_id,Profile.weapons[weapon_id])
-	max_hp = RKRules.SUITS[Profile.equipped_suit].health
+	stats = Profile.effective_weapon_stats(weapon_id,Profile.weapons[weapon_id])
+	max_hp = Profile.effective_health(Profile.equipped_suit)
 	hp = max_hp
 	ammo = stats.mag
 	weapon_model = RKVisuals.weapon(camera,weapon_id)
@@ -293,6 +294,7 @@ func _physics_process(delta: float) -> void:
 	update_posture(delta)
 	var pace := 2.15 if crouch_requested or is_crouching() else (5.0 if action_ready("rk_sprint") else 3.5)
 	pace*=float(Profile.equipment_value("mobility"))*cargo_speed_factor
+	if crouch_requested or is_crouching():pace*=float(Profile.equipment_value("crouch_training"))
 	var local := Vector3(move.x,0,move.y)
 	var world := transform.basis * local
 	velocity.x = world.x * pace
@@ -368,7 +370,9 @@ func reload_weapon() -> void:
 func damage(amount: int) -> void:
 	if not enabled or not combat_enabled:
 		return
-	hp = maxi(0,hp-amount)
+	if amount>0:
+		var mitigation:=float(Profile.equipment_value("bite_resistance"))
+		hp=maxi(0,hp-maxi(1,roundi(float(amount)*(1.0-mitigation))))
 	health_changed.emit()
 	if hp == 0:
 		defeated.emit()
@@ -437,7 +441,9 @@ func attack() -> void:
 	weapon_changed.emit()
 
 func apply_weapon_hit(rat:RKRat,damage:int,point:Vector3,direction:Vector3)->void:
+	var was_alive:=not rat.dead
 	rat.hit(damage,weapon_id,point,direction)
+	if was_alive and rat.dead:personal_kills+=1
 	if not rat.dead and stats.has("hold"):
 		rat.hold(float(stats.hold)*(.6 if rat.species=="tank" else 1.0))
 

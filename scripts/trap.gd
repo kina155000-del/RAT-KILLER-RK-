@@ -83,7 +83,8 @@ func expose_cloud()->void:
 
 func setup(id: String) -> void:
 	kind = id
-	data = RKRules.TRAPS[id]
+	data = RKRules.TRAPS[id].duplicate()
+	data.lure *= float(Profile.equipment_value("lure_training"))
 	uses = data.uses
 	if uses > 1 and not is_arcade():
 		uses += int(Profile.equipment_value("trap_power"))

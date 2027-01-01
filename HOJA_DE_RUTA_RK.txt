@@ -1512,3 +1512,23 @@ REGISTRO — RK-018: optimización avanzada PC
 - Verificado: regresión de infestación 200 roedores, arte, física, economía,
   efectos, recogida, HUD y arranque. Falta medir FPS y latencia en PC real;
   estas métricas de geometría no equivalen a un aumento fijo de FPS.
+
+REGISTRO — RK-017: carrera avanzada y academia RK
+- Expediente de 15 desafíos: 5 dificultades × 3 modos; Bronce/Plata/Oro
+  por récord de entrega certificada y 45 estrellas máximas. Seis títulos.
+  Bronce = 50% población; Oro = población completa (tiempo/exterminio)
+  o meta del Contrato; Plata = 60% del tramo Bronce–Oro.
+- Academia: 6 entrenamientos, 24 compras con precios crecientes, licencias
+  y estrellas. Salud hasta +40; mordidas −32%; recarga −28%; intervalo de
+  golpe −22%; movilidad agachado +32%; atracción de trampas +35%.
+- Dominio del arsenal: 15 sellos únicos por arma (195 con 13 armas), cinco
+  rangos con 1/3/6/10/15 sellos; mínimo 35% de objetivo eliminado personalmente
+  con el arma, victoria y carga certificada antes de la extracción.
+  Bonos máximos +10% daño, −12,5% intervalo, −10% recarga; sin pago adicional.
+- Interfaz: expediente accesible desde Carrera/Estadísticas y preparación
+  de contrato; academia con bloqueos y costes; armería/catálogo con dominio y
+  estadísticas efectivas; resultados con medalla y sello.
+- Esquema 9 compatible con el esquema 8. Se conservan monedas, equipo y
+  licencias; solo se acredita el Bronce mínimo de contratos anteriores.
+  Derrotas, repeticiones y fallos de guardado no duplican progreso.
+- CI: mastery (40 comprobaciones). Pendiente balance con jugadores reales.
