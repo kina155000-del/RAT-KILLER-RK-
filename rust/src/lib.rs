@@ -1277,3 +1277,5 @@ mod house_decor_native;
 mod neighborhood_native;
 
 mod shop_native;
+
+mod damage_fx_native;

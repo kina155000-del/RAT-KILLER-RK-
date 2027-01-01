@@ -93,7 +93,7 @@ impl RKCleanup {
  #[func] fn get_carried(&self)->i64{self.hand.back().unwrap_or(0)}
  #[func(gd_self)] fn configure(mut this:Gd<Self>,mut who:Gd<Node3D>,house:Gd<Node3D>,session:i64){
   let capacity=equip(&this,"bag") as i64;let carry_limit=(equip(&this,"carry") as i64).clamp(1,5);let reach=equip(&this,"reach");
-  let mut fx=script("res://scripts/rat_damage_fx.gd").call("new",&[]).to::<Gd<Node3D>>();
+  let mut fx=crate::damage_fx_native::RKDamageFx::new_alloc().upcast::<Node3D>();
   {let mut a=this.bind_mut();a.player=Some(who.clone());a.stage=Some(house.clone());a.mission_id=session;a.capacity=capacity;a.carry_limit=carry_limit;a.reach=reach;a.effects=Some(fx.clone());}
   who.set("cargo_speed_factor",&1.0.to_variant());this.add_child(&fx);fx.call("prepare_receivers",&[house.to_variant()]);
  }
