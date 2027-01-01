@@ -88,8 +88,8 @@ func show_arcade_pulse(point:Vector3)->void:
 func cease()->void:
 	stopped=true;target=null;path.clear();velocity=Vector3.ZERO
 
-func valid_target(rat:RKRat)->bool:
-	return is_instance_valid(rat) and not rat.dead and rat.get_parent()==game.world
+func valid_target(rat:Variant)->bool:
+	return is_instance_valid(rat) and rat is RKRat and not rat.dead and rat.get_parent()==game.world
 
 func aim_point(rat:RKRat)->Vector3:
 	return rat.global_position+Vector3.UP*.23*float(rat.data.size)
@@ -100,7 +100,7 @@ func line_clear(rat:RKRat)->bool:
 	var q:=PhysicsRayQueryParameters3D.create(eye,aim_point(rat),1,[get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
-func in_range(rat:RKRat)->bool:
+func in_range(rat:Variant)->bool:
 	return valid_target(rat) and global_position.distance_to(rat.global_position)<=float(spec.range) and line_clear(rat)
 
 func face(point:Vector3,delta:float)->void:
@@ -174,24 +174,49 @@ func update_art(delta:float,moving:bool)->void:
 		turret.rotation.y=lerp_angle(turret.rotation.y,0.0,minf(delta*8.0,1.0))
 		tool.rotation.x=lerpf(tool.rotation.x,0.0,minf(delta*8.0,1.0))
 
-	var layer:=2 if global_position.y<-1.6 else 1
+	navigation.align_robot_art(self,art,delta)
+	var layer:=navigation.visual_layer(global_position)
 	if layer!=floor_layer:
 		floor_layer=layer
 		for view in art.find_children("*","VisualInstance3D",true,false):view.layers=layer
 
 func _physics_process(delta:float)->void:
-	if not is_instance_valid(game) or stopped or game.state!="playing" or game.cleanup_mode:
+	if not is_instance_valid(game) or game.state!="playing":
+		if navigation!=null:navigation.release_stair(self)
 		velocity=Vector3.ZERO;return
+	if not is_instance_valid(target):target=null
+	if stopped or game.cleanup_mode:
+		# Combat is ceased; only clear a shared passage so other workers
+		# can finish their logistics. No damage or new target selection.
+		if waypoint>=path.size():
+			path=navigation.idle_stair_exit(self);waypoint=0
+		var waiting:=navigation.stair_wait(self,path,waypoint)
+		velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
+		if not waiting and waypoint<path.size():
+			var offset:=path[waypoint]-global_position
+			var flat:=Vector3(offset.x,0,offset.z)
+			if flat.length()<.12 and absf(offset.y)<.55:waypoint+=1
+			elif not door_wait(path[waypoint]):
+				var step:=flat.normalized()*minf(float(spec.speed),flat.length()/maxf(delta,.001))
+				velocity.x=step.x;velocity.z=step.z;navigation.face_step(self,path[waypoint],delta)
+		var before_exit:=global_position
+		move_and_slide()
+		update_art(delta,global_position.distance_to(before_exit)>.003)
+		return
 	phase+=delta
 	think_clock-=delta;attack_clock=maxf(0,attack_clock-delta);plan_clock=maxf(0,plan_clock-delta);swing=maxf(0,swing-delta)
 	if think_clock<=0.0:
 		think_clock=.16 if navigation.prepared else .04
 		choose_target()
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
-	if in_range(target):
+	if waypoint>=path.size() and not valid_target(target):
+		path=navigation.idle_stair_exit(self);waypoint=0
+	var stair_waiting:=navigation.stair_wait(self,path,waypoint)
+	var target_reachable:=in_range(target)
+	if target_reachable:
 		face(target.global_position,delta)
 		attack(target)
-	elif waypoint<path.size():
+	elif waypoint<path.size() and not stair_waiting:
 		var next:=path[waypoint]
 		var offset:=next-global_position
 		var flat:=Vector3(offset.x,0,offset.z)
@@ -199,14 +224,21 @@ func _physics_process(delta:float)->void:
 			waypoint+=1;blocked=0
 		elif not door_wait(next):
 			var step:=flat.normalized()*minf(float(spec.speed),flat.length()/maxf(delta,.001))
-			velocity.x=step.x;velocity.z=step.z;face(next,delta)
+			velocity.x=step.x;velocity.z=step.z;navigation.face_step(self,next,delta)
 	var before:=global_position
-	var trying:=Vector2(velocity.x,velocity.z).length()>.05
+	var following:=waypoint<path.size() and not target_reachable
+	var trying:=not stair_waiting and (Vector2(velocity.x,velocity.z).length()>.05 or (following and absf(path[waypoint].y-global_position.y)>=.55))
+	var progress_before:=global_position.distance_to(path[waypoint]) if following else 0.0
 	move_and_slide()
 	var moving:=Vector2(global_position.x-before.x,global_position.z-before.z).length()>.002
-	if trying and not moving:blocked+=delta
+	if stair_waiting:blocked=0.0
+	elif trying and (not moving or (following and progress_before-global_position.distance_to(path[waypoint])<.002)):blocked+=delta
 	elif moving:blocked=maxf(0,blocked-delta*2)
 	if blocked>1.6:
+		var failed_next:=path[waypoint] if waypoint<path.size() else Vector3.INF
+		var retreat:=navigation.retreat_stair(self,failed_next)
 		if valid_target(target):retry[target.get_instance_id()]=phase+3.0
-		target=null;path.clear();waypoint=0;blocked=0;plan_clock=0
+		target=null
+		path=retreat;waypoint=0;blocked=0;plan_clock=0
+		if not retreat.is_empty():think_clock=1.2
 	update_art(delta,moving)
