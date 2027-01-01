@@ -111,7 +111,7 @@ impl RKHouse{
   }}
   Self::clear_at(this,point,radius)||(allow_curb&&point.x.abs()<5.&&point.z>=12.5&&point.z<18.)
  }
- #[func(gd_self,rename="box")] fn box_(this:Gd<Self>,p:Vector3,size:Vector3,col:Color,collision:bool,#[opt(default=true)] obstacle:bool,#[opt(default=Vector3::ZERO)] rotation:Vector3)->Gd<MeshInstance3D>{
+ #[func(gd_self,rename=box)] fn box_(this:Gd<Self>,p:Vector3,size:Vector3,col:Color,collision:bool,#[opt(default=true)] obstacle:bool,#[opt(default=Vector3::ZERO)] rotation:Vector3)->Gd<MeshInstance3D>{
   let mut m=RKVisuals::shape(this.clone().upcast(),"box".into(),p,size,col,rotation,0.);
   let mat=if size.y<0.08&&size.x>5.&&size.z>2.&&(p.y-0.015).abs()<0.02{
    if p.x<0.{Some(RKHouseMaterials::surface("oak_floor".into(),0.45,if p.z>0.{c(1.,0.98,0.94)}else{c(0.88,0.87,0.83)}))}

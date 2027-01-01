@@ -135,7 +135,7 @@ impl RKBasement{
  }
  // GDScript never calls crate() externally; the Rust helper keeps the same
  // authored dimensions and physical prop registration.
- #[func(gd_self,rename="crate")] fn crate_(this:Gd<Self>,base:Vector3,dims:Vector3,#[opt(default=true)] blocking:bool){
+ #[func(gd_self,rename=crate)] fn crate_(this:Gd<Self>,base:Vector3,dims:Vector3,#[opt(default=true)] blocking:bool){
   let mut art=get!(this,art).unwrap();let p=base+v(0.,dims.y*0.5,0.);box_art(&mut art,p,dims,WOOD);for x in [-dims.x*0.42,dims.x*0.42]{for z in [-dims.z*0.51,dims.z*0.51]{box_art(&mut art,p+v(x,0.,z),v(0.08,dims.y+0.04,0.04),c(0.31,0.22,0.12));}}
   for z in [-dims.z*0.51,dims.z*0.51]{box_art(&mut art,p+v(0.,dims.y*0.37,z),v(dims.x+0.035,0.06,0.04),c(0.31,0.22,0.12));box_art(&mut art,p+v(0.,-dims.y*0.36,z),v(dims.x+0.035,0.06,0.04),c(0.31,0.22,0.12));}
   box_art(&mut art,p+v(0.,0.05,dims.z*0.52),v(0.22,0.09,0.018),c(0.84,0.79,0.65));Self::prop(this,p,dims,blocking,true);
