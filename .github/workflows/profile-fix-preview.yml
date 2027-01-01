@@ -1,0 +1,64 @@
+name: RK Diagnóstico guardado Windows
+on:
+  push:
+    branches: [qa-rk-profile-secret-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 10
+    env:
+      GODOT_VERSION: "4.4.1"
+      RK_ISOLATED_TEST: "1"
+      RK_FRESH_QA: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnóstico Linux original
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/setup_godot_ci.sh
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --path . res://tests/profile_diagnostic.tscn 2>&1 | tee logs/diagnostic.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-profile-linux-diag
+          path: logs/
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar Godot oficial
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $base = "https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable"
+          Invoke-WebRequest "$base/Godot_v4.4.1-stable_win64.exe.zip" -OutFile "$env:RUNNER_TEMP/godot.zip"
+          Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/godot/*console.exe" | Select-Object -First 1
+          if (-not $exe) { throw "No console executable" }
+          "GODOT_EXE=$($exe.FullName)" | Out-File $env:GITHUB_ENV -Append
+          & $exe.FullName --version
+      - name: Diagnóstico nativo
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $env:APPDATA=Join-Path $env:RUNNER_TEMP ("rk_diag_"+[guid]::NewGuid())
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $env:RK_ISOLATED_TEST="1"
+          $env:RK_FRESH_QA="1"
+          & $env:GODOT_EXE --headless --editor --path . --import --quit *>&1 | Tee-Object -FilePath logs/import.log
+          if ($LASTEXITCODE -ne 0) { throw "Import failed" }
+          & $env:GODOT_EXE --headless --path . res://tests/profile_diagnostic.tscn *>&1 | Tee-Object -FilePath logs/diagnostic.log
+          if ($LASTEXITCODE -ne 0) { throw "Diagnostic failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-profile-windows-diag
+          path: logs/
