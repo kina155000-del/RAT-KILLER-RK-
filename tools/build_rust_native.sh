@@ -6,11 +6,12 @@ mode="${1:-linux}"
 toolchain="1.101.0"
 manifest="rust/Cargo.toml"
 if ! command -v rustup >/dev/null 2>&1; then
-  tmp="$(mktemp)"
+  tempdir="$(mktemp -d)"
+  tmp="$tempdir/rustup-init"
   curl --fail --location --retry 3 https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o "$tmp"
   chmod +x "$tmp"
   "$tmp" -y --no-modify-path --profile minimal --default-toolchain "$toolchain"
-  rm -f "$tmp"
+  rm -rf "$tempdir"
   export PATH="$HOME/.cargo/bin:$PATH"
 fi
 rustup toolchain install "$toolchain" --profile minimal
