@@ -20,7 +20,14 @@ func _begin() -> void:
 	retry.hide()
 	progress.value=0
 	status.text="Cargando el equipo…"
-	paths=["res://assets/characters/exterminator.glb","res://assets/arsenal/weapon_%s.glb" % Profile.equipped_weapon]
+	paths=["res://assets/characters/exterminator.glb"]
+	# The expanded arsenal is built procedurally by RKExpandedArsenal.
+	# Only models with an imported PackedScene need threaded preloading.
+	# Requiring a GLB for every saved weapon trapped those profiles on Retry
+	# after a restart even though the weapon worked inside a running lobby.
+	var equipped_art: String="res://assets/arsenal/weapon_%s.glb" % Profile.equipped_weapon
+	if ResourceLoader.exists(equipped_art,"PackedScene"):
+		paths.append(equipped_art)
 	warm_assets.clear()
 	for path in paths:
 		if not ResourceLoader.exists(path,"PackedScene"):
