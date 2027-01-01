@@ -12,3 +12,9 @@ exports/
 __pycache__/
 *.keystore
 *.jks
+
+# Rust-generated local extension binaries and Cargo build outputs
+/rust/target/
+/native/*.so
+/native/*.dll
+/native/android/

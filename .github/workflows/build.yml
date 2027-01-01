@@ -1,15 +1,15 @@
-name: Compilar RAT KILLER
+name: Rat Killer Rust experimental
 
 on:
   push:
-    branches: [main]
+    branches: [rust-rebuild]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: rk-build-${{ github.ref }}
+  group: rk-rust-build-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -20,7 +20,7 @@ jobs:
     name: Validar proyecto y reglas de juego
     runs-on: ubuntu-22.04
     container: barichello/godot-ci:4.4.1
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,14 +29,17 @@ jobs:
         shell: bash
         run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri python3
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri python3 build-essential curl ca-certificates
           bash tools/setup_godot_ci.sh
+          bash tools/build_rust_native.sh verify
       - name: Importar proyecto y probar
         shell: bash
         run: |
           set -euo pipefail
           timeout -k 15s 180s godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/rust_smoke.tscn 2>&1 | tee logs/rust-parity.log
+          grep -Fx 'RK NATIVE PARITY 8/8' logs/rust-parity.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d /tmp/rk_startup_qa.XXXXXX)" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/startup.tscn 2>&1 | tee logs/startup.log
           grep -Fx 'RK STARTUP 14/14' logs/startup.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL' logs/startup.log; then exit 1; fi
@@ -190,7 +193,7 @@ jobs:
     needs: verify
     runs-on: ubuntu-22.04
     container: barichello/godot-ci:4.4.1
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -212,6 +215,15 @@ jobs:
       - name: Preparar Godot y plantillas
         shell: bash
         run: bash tools/setup_godot_ci.sh
+      - name: Compilar extensión nativa de Rust
+        shell: bash
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends build-essential curl ca-certificates
+          if [[ "$KIND" == win ]]; then apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64; bash tools/build_rust_native.sh win; else bash tools/build_rust_native.sh linux; fi
       - name: Instalar Python para verificar y empaquetar Windows
         if: matrix.kind == 'win'
         shell: bash
@@ -243,10 +255,12 @@ jobs:
             chmod +x "build/desktop/$EXE"
             XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 90s "build/desktop/$EXE" --headless --quit-after 600 2>&1 | tee logs/exported-startup.log
             grep -Fx 'RK LOBBY READY' logs/exported-startup.log
+            grep -F 'RK NATIVE ACTIVE rk-native 0.1.0' logs/exported-startup.log
             if grep -E 'SCRIPT ERROR|Parse Error' logs/exported-startup.log; then exit 1; fi
             tar -czf "dist/$PACKAGE" -C build/desktop .
             tar -tzf "dist/$PACKAGE"
           else
+            test -n "$(find build/desktop -name rk_native.dll -print -quit)"
             python3 -c 'import pathlib, sys; assert pathlib.Path(sys.argv[1]).open("rb").read(2)==b"MZ"' "build/desktop/$EXE"
             python3 -m zipfile -c "dist/$PACKAGE" build/desktop/*
             python3 -m zipfile -t "dist/$PACKAGE"
@@ -255,7 +269,7 @@ jobs:
       - name: Subir paquete
         uses: actions/upload-artifact@v4
         with:
-          name: RK-package-${{ matrix.kind }}
+          name: RK-Rust-package-${{ matrix.kind }}
           path: dist/${{ matrix.package }}
           if-no-files-found: error
       - name: Conservar diagnóstico
@@ -284,7 +298,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get -o Acquire::Retries=3 update
-          apt-get -o Acquire::Retries=3 install -y python3-pil fonts-dejavu-core openssl unzip
+          apt-get -o Acquire::Retries=3 install -y python3-pil fonts-dejavu-core openssl unzip build-essential curl ca-certificates
       - name: Compilar, firmar y verificar APK
         shell: bash
         env:
@@ -301,7 +315,7 @@ jobs:
           cat logs/android-signing.txt logs/android-certificate.txt > dist/android/RK-SIGNING.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: RK-package-android
+          name: RK-Rust-package-android
           path: dist/android/
           if-no-files-found: error
       - name: Conservar diagnóstico
@@ -312,46 +326,28 @@ jobs:
           path: logs/
           if-no-files-found: ignore
 
-  release:
-    name: Publicar compilación completa en Releases
-    if: github.ref == 'refs/heads/main'
-    needs: [desktop, android]
-    runs-on: ubuntu-22.04
-    timeout-minutes: 12
-    permissions:
-      contents: write
+  windows_boot:
+    name: Rust Windows actual startup
+    needs: desktop
+    runs-on: windows-2022
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: RK-package-*
-          merge-multiple: true
-          path: release
-      - name: Verificar integridad y generar sumas
-        shell: bash
+          name: RK-Rust-package-win
+          path: package
+      - name: Verify native extension in exported game on Windows
+        shell: pwsh
         run: |
-          set -euo pipefail
-          cd release
-          for f in RK-Win.zip RK-Lin.tar.gz RK-Android.apk RK-TV.apk RK-Frt.apk RK-SIGNING.txt; do test -s "$f"; done
-          unzip -tq RK-Win.zip
-          tar -tzf RK-Lin.tar.gz
-          for f in RK-Android.apk RK-TV.apk RK-Frt.apk; do unzip -tq "$f"; done
-          sha256sum RK-Win.zip RK-Lin.tar.gz RK-Android.apk RK-TV.apk RK-Frt.apk > SHA256SUMS.txt
-      - name: Publicar versión del commit probado
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
-            echo "::notice::Hay un commit más reciente; los artefactos verificados permanecen en Actions."
-            exit 0
-          fi
-          tag="rk-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
-          notes="Compilación automática de RAT KILLER v0.1. Commit: $GITHUB_SHA. Incluye Windows x64, Linux x64, Android (ARMv7/ARM64/x86_64), Android TV/Google TV y Fire TV (ARMv7/ARM64). Se verificaron las pruebas de juego y la integridad de los paquetes. El rendimiento y la instalación en dispositivos reales todavía requieren validación."
-          if grep -Fxq temporary-preview release/RK-SIGNING.txt; then
-            notes="$notes APK de prueba: firma temporal e identificador .preview; no actualiza APK de otras compilaciones sin reinstalar. Para preservar progreso entre actualizaciones, configurar firma persistente."
-          fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "RAT KILLER · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" --notes "$notes" release/*
-          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
-          printf '### RAT KILLER · compilación publicada\n\n%s\n' "$url" >> "$GITHUB_STEP_SUMMARY"
+          Expand-Archive package/RK-Win.zip -DestinationPath extracted
+          $exe = Get-ChildItem extracted -Recurse -Filter RK.exe | Select-Object -First 1
+          if (-not $exe) { throw "No exported Windows executable" }
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP "rk_rust_profile"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $log = Join-Path $env:RUNNER_TEMP "rk_rust_windows.log"
+          $process = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.Directory.FullName -ArgumentList @("--headless", "--quit-after", "600", "--log-file", "`"$log`"") -Wait -PassThru
+          Get-Content $log
+          if ($process.ExitCode -ne 0) { throw "Windows game failed" }
+          if (-not (Select-String -Path $log -SimpleMatch "RK NATIVE ACTIVE rk-native 0.1.0")) { throw "Rust did not load" }
+          if (-not (Select-String -Path $log -SimpleMatch "RK LOBBY READY")) { throw "Lobby did not open" }
+          if (Select-String -Path $log -Pattern "SCRIPT ERROR|Parse Error") { throw "Script error" }

@@ -1,0 +1,90 @@
+# Rat Killer — reconstrucción experimental en Rust
+
+**Rama:** `rust-rebuild`. **Referencia de paridad:** Build 51.1 de `main` (commit
+`c9fd546e6fce43d5c918a86187bbb10781f51f21`). La rama estable no recibe este cambio.
+
+## Decisión de arquitectura
+
+Rust se ejecuta de forma nativa por GDExtension, sobre Godot 4.4.1 como motor
+de renderizado, colisiones, edición de escenarios, sonido y exportación.
+Así se conservan todos los GLB, texturas, mapas, controles, iluminación y
+la experiencia existente mientras se reemplazan los sistemas en GDScript.
+No se trata de un juego 2D de demostración ni de un cambio de extensión de
+archivo. La rama es **una migración parcial y verificable**, no una versión
+final escrita enteramente en Rust.
+
+- `rust/src/catalog.rs`: parámetros de progresión de la referencia, sin
+  dependencia del motor. Los registros visuales en GDScript son la vista de
+  compatibilidad hasta migrar los consumidores restantes.
+- `rust/src/domain.rs`: objetivos, RNG, monedas, rangos, licencias, costes,
+  maestría y mejoras.
+- `rust/src/profile.rs`: compras, selección de equipo, tres ayudantes de cada
+  rol, códigos secretos, checkpoint de carga y liquidación exactamente una
+  vez. Godot conserva la escritura atómica y recuperación de perfiles.
+- `rust/src/cargo.rs`: elección de bolsa, capacidad, manifiesto único y
+  validación de entrega. La escena sigue siendo responsable de colisiones,
+  animaciones y de confirmar el guardado.
+- `rust/src/spatial.rs`: índice espacial conservador en Rust. Pruebas exactas
+  de ocupación y altura en el puente nativo. Las puertas móviles, escaleras,
+  física y A* del motor conservan su comportamiento original.
+- `rust/src/lib.rs`: frontera de integración tipada. No existe una ruta
+  silenciosa que vuelva a GDScript si falla la biblioteca; el juego debe
+  cargar `rk_native` para arrancar.
+
+## Aislamiento
+
+El proyecto experimental se llama **RAT KILLER | RK Rust**. Usa
+`user://` en su propio directorio `Rat Killer Rust`; no lee ni sobrescribe
+la partida de la versión estable. Los identificadores Android son
+`com.kina.ratkiller.rust`, `com.kina.ratkiller.rust.tv` y
+`com.kina.ratkiller.rust.firetv`. Las compilaciones experimentales son
+artefactos de GitHub Actions y no alteran las Releases oficiales de main.
+En el futuro, la importación de una copia de partida será una acción explícita.
+
+## Compilar
+
+Requisito: Rust 1.101.0 (Cargo.lock fijado), Godot 4.4.1.
+
+En Linux:
+
+```bash
+bash tools/build_rust_native.sh verify
+godot --headless --editor --path . --import --quit
+RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . res://tests/rust_smoke.tscn
+godot --path .
+```
+
+En Windows, con Rust instalado:
+
+```powershell
+cargo build --locked --release --manifest-path rust/Cargo.toml
+Copy-Item rust/target/release/rk_native.dll native/rk_native.dll
+godot --headless --editor --path . --import --quit
+godot --path .
+```
+
+En Linux se pueden preparar también los destinos de Windows GNU y Android
+con `tools/build_rust_native.sh win` o `tools/build_rust_native.sh android <NDK>`.
+Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
+`RK NATIVE ACTIVE rk-native 0.1.0` y `RK LOBBY READY`.
+
+## Hoja de ruta y criterio de cierre
+
+| Etapa | Sistemas | Estado |
+| --- | --- | --- |
+| 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
+| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | Pendiente; migrar sin degradar trayectorias ni colisiones |
+| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | Pendiente |
+| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | Migrar adaptadores restantes; preservación de datos |
+| 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
+| 6 | Eliminar GDScript de runtime restante, pruebas de paridad, builds nativos de todas las plataformas | Pendiente |
+
+Cada etapa conserva los tests originales. Las pruebas de paridad comparan
+25.000 selecciones de especie con semilla idéntica, curvas de progresión,
+20.000 decisiones de obstáculos y manifiestos de carga. La suite original
+verifica las 15 misiones, 200 roedores, 9 ayudantes, escaleras, decoración,
+luces, cortinas, controles, guardado y economía. Una compilación exitosa no
+demuestra FPS en un dispositivo físico; comparar ambas versiones con la
+misma escena, perfil y resolución. El requisito de cierre de la reconstrucción
+es que no quede lógica de runtime en GDScript, no simplemente que una
+extensión nativa esté presente.

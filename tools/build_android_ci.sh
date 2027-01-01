@@ -27,6 +27,8 @@ yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null || true
 test -x "$sdk/platform-tools/adb"
 test -x "$sdk/build-tools/34.0.0/apksigner"
 test -s "$sdk/platforms/android-34/android.jar"
+# All three Android devices load a native Rust library; build host and ABIs.
+bash tools/build_rust_native.sh android "$sdk/ndk/23.2.8568313"
 template_dir="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
 test -s "$template_dir/android_release.apk"
 test -s "$template_dir/android_source.zip"
@@ -96,6 +98,8 @@ verify_apk() {
   local name="$(basename "$apk" .apk)"
   test -s "$apk"
   unzip -tq "$apk"
+  for abi in arm64-v8a armeabi-v7a; do unzip -l "$apk" | grep -E "lib/$abi/(lib)?rk_native[^/]*\.so$"; done
+  if [[ "$tv" == no ]]; then unzip -l "$apk" | grep -E "lib/x86_64/(lib)?rk_native[^/]*\.so$"; fi
   "$apksigner" verify --verbose --print-certs "$apk" | tee "logs/$name-signature.log"
   "$aapt" dump badging "$apk" > "logs/$name-badging.log"
   grep -F "package: name='$id$suffix'" "logs/$name-badging.log"
@@ -116,13 +120,13 @@ verify_apk() {
 }
 # Export the phone APK without custom Gradle, and TV APKs with their banner.
 timeout -k 15s 600s godot --headless --path . --export-release "Android" build/android/RK-Android.apk 2>&1 | tee logs/android-export.log
-verify_apk build/android/RK-Android.apk com.kina.ratkiller no
+verify_apk build/android/RK-Android.apk com.kina.ratkiller.rust no
 python3 tools/prepare_android_tv.py android/build
 timeout -k 15s 1500s godot --headless --path . --export-release "Android TV" build/android/RK-TV.apk 2>&1 | tee logs/tv-export.log
-verify_apk build/android/RK-TV.apk com.kina.ratkiller.tv yes
+verify_apk build/android/RK-TV.apk com.kina.ratkiller.rust.tv yes
 python3 tools/prepare_android_tv.py android/build --variant fire
 timeout -k 15s 1500s godot --headless --path . --export-release "Fire TV" build/android/RK-Frt.apk 2>&1 | tee logs/fire-export.log
-verify_apk build/android/RK-Frt.apk com.kina.ratkiller.firetv yes
+verify_apk build/android/RK-Frt.apk com.kina.ratkiller.rust.firetv yes
 
 # Every package from the run must carry the same signing certificate.
 certs="$(grep -h 'Signer #1 certificate SHA-256 digest:' logs/RK-*-signature.log | sort -u | wc -l)"

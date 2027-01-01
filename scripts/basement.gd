@@ -283,11 +283,8 @@ func clear_at(p:Vector3,radius:float=.42,exclude_stair:bool=true,body_height:flo
 	var xy:=Vector2(p.x,p.z)
 	if not ROOM.grow(-radius-.19).has_point(xy):return false
 	if exclude_stair and is_stair(p,radius) and not lower_rat_landing(p,radius):return false
-	for i in obstacle_index.candidates(obstacles,xy,radius):
-		if obstacles[i].grow(radius).has_point(xy):return false
-	for i in overhead_index.candidates(overheads,xy,radius,"rect"):
-		var headroom:Dictionary=overheads[i]
-		if body_height>float(headroom.height) and (headroom.rect as Rect2).grow(radius).has_point(xy):return false
+	if obstacle_index.blocks_rect(obstacles,xy,radius):return false
+	if overhead_index.blocks_overhead(overheads,xy,radius,body_height):return false
 	return true
 
 func spawn_point(size:float,away:Vector3)->Vector3:

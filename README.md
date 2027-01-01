@@ -268,3 +268,8 @@ Mediciones de estructura en Godot 4.8 headless (no son FPS ni tiempos de GPU):
 - La academia y el dominio son independientes de los precios y las diez mejoras de cada arma. Los pagos por especies y el multiplicador exclusivo de la rata dorada permanecen iguales. Medallas/sellos no generan dinero ni multiplicadores.
 - Migración de esquema 8: conservar compras, monedas, rangos y licencias; únicamente se acredita el Bronce mínimo garantizado por una certificación previa (no se inventan Plata, Oro ni sellos). El guardado y la recuperación de carga siguen siendo transaccionales; un cierre, una derrota o un fallo de guardado no fabrican credenciales. RKMAX maximiza equipo y entrenamiento, no medallas ni sellos.
 - QA: `tests/mastery.tscn` (40 comprobaciones), incluida una partida con bajas personales, recogida, camioneta y resultado reales. Los umbrales, costes y porcentajes son balance inicial, pendiente de partidas humanas prolongadas.
+
+### Rama experimental Rust
+La rama `rust-rebuild` utiliza una biblioteca nativa Rust sobre Godot 4.4.1.
+Consulta [estado, aislamiento y compilación](docs/RUST_MIGRATION.md).
+Es una migración por etapas y no sustituye las versiones estables de main.

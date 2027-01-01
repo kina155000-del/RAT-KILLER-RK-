@@ -1,38 +1,37 @@
 class_name RKSpatialRectIndex
 extends RefCounted
-## Conservative broad phase for static rectangular footprints. The original
-## exact rectangle, height and door tests remain authoritative.
+## Thin bridge: native Rust owns both conservative spatial buckets.
+## Original exact geometry checks, ordering, and full-scan fallback remain.
 const CELL:=1.75
 const MARGIN:=1.5
 const FAST_MARGIN:=0.60
-const EMPTY:Array=[]
-var buckets:Dictionary={}
-var small_buckets:Dictionary={}
-var all:Array[int]=[]
 var count:=-1
+var native:=RKRustSpatialIndex.new()
 
 func rebuild(source:Array,field:String)->void:
-	buckets.clear()
-	small_buckets.clear()
-	all.clear()
 	count=source.size()
+	var rects:Array[Rect2]=[]
+	var bottoms:=PackedFloat64Array()
+	var tops:=PackedFloat64Array()
 	for i in count:
-		all.append(i)
-		var rect:Rect2=source[i] if field.is_empty() else source[i][field]
-		insert(small_buckets,rect.grow(FAST_MARGIN),i)
-		insert(buckets,rect.grow(MARGIN),i)
-
-func insert(index:Dictionary,rect:Rect2,i:int)->void:
-	var lo:=Vector2i(floori(rect.position.x/CELL),floori(rect.position.y/CELL))
-	var hi:=Vector2i(floori(rect.end.x/CELL),floori(rect.end.y/CELL))
-	for y in range(lo.y,hi.y+1):
-		for x in range(lo.x,hi.x+1):
-			var cell:=Vector2i(x,y)
-			if not index.has(cell):index[cell]=[]
-			index[cell].append(i)
+		rects.append(source[i] if field.is_empty() else source[i][field])
+		if not field.is_empty():
+			bottoms.append(float(source[i].get("bottom",-INF)))
+			tops.append(float(source[i].get("top",source[i].get("height",INF))))
+	native.rebuild(rects,bottoms,tops)
 
 func candidates(source:Array,point:Vector2,radius:float,field:String="")->Array:
 	if count!=source.size():rebuild(source,field)
-	if not Profile.performance_mode or radius>MARGIN:return all
-	var cell:=Vector2i(floori(point.x/CELL),floori(point.y/CELL))
-	return small_buckets.get(cell,EMPTY) if radius<=FAST_MARGIN else buckets.get(cell,EMPTY)
+	return native.candidates(point,radius,Profile.performance_mode)
+
+func blocks_rect(source:Array,point:Vector2,radius:float,field:String="")->bool:
+	if count!=source.size():rebuild(source,field)
+	return native.blocks_rect(point,radius,Profile.performance_mode)
+
+func blocks_height(source:Array,point:Vector2,radius:float,height:float)->bool:
+	if count!=source.size():rebuild(source,"rect")
+	return native.blocks_height(point,radius,height,Profile.performance_mode)
+
+func blocks_overhead(source:Array,point:Vector2,radius:float,height:float)->bool:
+	if count!=source.size():rebuild(source,"rect")
+	return native.blocks_overhead(point,radius,height,Profile.performance_mode)

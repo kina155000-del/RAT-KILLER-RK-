@@ -1,0 +1,75 @@
+extends Node
+## Independent cross-language parity using the original stable calculations.
+var checks:=0
+var failures:=0
+func _ready():call_deferred("run")
+func check(ok:bool,description:String)->void:
+	checks+=1
+	print("PASS: " if ok else "FAIL: ",description)
+	if not ok:failures+=1
+func reference_species(difficulty:int,rng:RandomNumberGenerator)->String:
+	if rng.randf()<RKRules.GOLD_CHANCE:return "gold"
+	if rng.randf()<RKRules.DIFFICULTIES[difficulty].mutants:
+		var n:=rng.randf()
+		if difficulty>=3 and n<.24:return "tank"
+		if difficulty>=2 and n<.48:return "radio"
+		return "mutant"
+	if rng.randf()<.12+difficulty*.035:return "fast"
+	return "mouse" if rng.randf()<RKRules.MOUSE_CHANCE else "common"
+func run()->void:
+	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
+	check(RKRustCore.native_version()=="rk-native 0.1.0","native extension loaded, no GDScript fallback")
+	var same:=true
+	for id in RKRules.WEAPON_ORDER:
+		for level in range(1,11):
+			var old:Dictionary=RKRules.WEAPONS[id]
+			var got:=RKRules.weapon_stats(id,level)
+			var n:=level-1
+			same=same and int(got.damage)==roundi(old.damage*(1+n*.12)) and is_equal_approx(got.cooldown,old.cooldown*pow(.965,n))
+			same=same and int(got.mag)==int(old.mag)+(floori(n/3.0) if int(old.mag)>0 else 0)
+			var expected:=roundi(maxf(float(old.price),100.0)*.15*pow(1.25,n))
+			same=same and RKRules.upgrade_price(id,level)==expected
+	check(same,"all 13 item level curves and prices have exact stable parity")
+	same=true
+	for id in RKRules.EQUIPMENT_UPGRADES:
+		var values:Array=RKRules.EQUIPMENT_UPGRADES[id].values
+		for level in range(1,values.size()+1):
+			same=same and is_equal_approx(float(RKRules.equipment_value(id,level)),float(values[level-1]))
+	check(same,"all twenty progression tracks preserve values")
+	same=true
+	for d in 5:
+		var old:=RandomNumberGenerator.new();old.seed=91071+d
+		var native:=RandomNumberGenerator.new();native.seed=91071+d
+		for i in 5000:
+			if reference_species(d,old)!=RKRules.roll_species(d,native):same=false;break
+		same=same and old.state==native.state
+	check(same,"25,000 identical seeded population selections and RNG state")
+	var raw:=Profile._defaults()
+	var result:Dictionary=RKRustCore.redeem(raw,"RKMAX")
+	check(raw.weapons.size()==1 and result.weapons.size()==13 and result.career==raw.career and result.mastery==raw.mastery,"Rust returns a new transaction without inventing credentials")
+	var bag_data:Dictionary={1:{"ids":[10,11],"units":3,"state":"carried"},2:{"ids":[12],"units":4,"state":"carried"}}
+	var records:Dictionary={10:{"state":"bag","reward":0.5},11:{"state":"bag","reward":1.0},12:{"state":"bag","reward":5.0}}
+	var ids:Array[int]=[1,2]
+	var plan:=RKRustCore.plan_deposit(ids,bag_data,records,"carried",2)
+	check(plan.count==3 and is_equal_approx(plan.amount,6.5) and plan.manifest==[10,11,12],"Rust cargo manifest retains count, value and stable record order")
+	ids=[1,1]
+	check(RKRustCore.plan_deposit(ids,bag_data,records,"carried",2).is_empty(),"duplicate virtual cargo rejected")
+	var index:=RKSpatialRectIndex.new()
+	var footprints:Array[Dictionary]=[
+		{"rect":Rect2(-3.15,-0.77,2.2,1.3),"bottom":0.0,"top":0.5},
+		{"rect":Rect2(.8,1.5,.33,4.0),"bottom":.6,"top":1.0},
+		{"rect":Rect2(4.5,-3.5,2.4,2.1),"bottom":-.2,"top":.4}]
+	var rng:=RandomNumberGenerator.new();rng.seed=9919
+	same=true
+	for i in 20000:
+		var p:=Vector2(rng.randf_range(-7,7),rng.randf_range(-7,7))
+		var radius:=rng.randf_range(.05,1.8)
+		var height:=rng.randf_range(.15,.8)
+		var expected:=false
+		for obstacle:Dictionary in footprints:
+			if float(obstacle.bottom)>=height+.015 or float(obstacle.top)<.015:continue
+			if (obstacle.rect as Rect2).grow(radius).has_point(p):expected=true;break
+		same=same and expected==index.blocks_height(footprints,p,radius,height)
+	check(same,"20,000 independent exact Rust height-and-footprint decisions")
+	print("RK NATIVE PARITY ",checks-failures,"/",checks)
+	get_tree().quit(1 if failures else 0)

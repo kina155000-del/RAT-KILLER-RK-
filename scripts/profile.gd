@@ -57,9 +57,7 @@ func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUN
 
 # Monetary units are exact halves (binary floating point represents 0.5 exactly).
 func _half(value: float) -> float:
-	if not is_finite(value):
-		return 0.0
-	return floorf(clampf(value,0.0,float(MAX_COUNTER))*2.0)*0.5
+	return RKRustCore.half(value)
 
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),"all_missions_unlocked":all_missions_unlocked,"mastery":mastery.duplicate(true),"weapon_seals":weapon_seals.duplicate(true),
@@ -390,15 +388,10 @@ func available_difficulty()->int:
 	return RKRules.DIFFICULTIES.size()-1 if all_missions_unlocked else unlocked_difficulty()
 
 func can_play(difficulty:int,mode:int)->bool:
-	return difficulty>=0 and difficulty<=available_difficulty() and mode>=0 and mode<RKRules.MODES.size()
+	return RKRustCore.can_play(career,all_missions_unlocked,difficulty,mode)
 
 func equipment_lock(id:String,level:int)->String:
-	var target:=RKRules.equipment_license(id,level)
-	if unlocked_difficulty()<target:return "Requiere licencia "+RKRules.DIFFICULTIES[target].name
-	var requirements:Array=RKRules.EQUIPMENT_UPGRADES.get(id,{}).get("stars",[])
-	if level>0 and level<=requirements.size() and mastery_stars()<int(requirements[level-1]):
-		return "Requiere %d estrellas de maestría (%d/%d)" % [requirements[level-1],mastery_stars(),requirements[level-1]]
-	return ""
+	return RKRustCore.equipment_lock(_snapshot(),id,level)
 
 func mastery_stars()->int:
 	return RKMastery.stars(mastery)
@@ -436,113 +429,43 @@ func helper_upgrade_price(role:String,slot:int)->int:
 	return RKRules.helper_price(role,slot,helper_level(role,slot))
 
 func helper_lock(role:String,slot:int)->String:
-	if role not in RKRules.HELPER_ROLES or slot<0 or slot>=RKRules.HELPER_SLOT_COUNT:return "Ayudante no válido."
-	var tier:=helper_level(role,slot)
-	if tier>=3:return ""
-	if slot>0 and helper_level(role,slot-1)==0:return "Adquiere primero el ayudante #%d." % slot
-	var license:=maxi(slot,RKRules.equipment_license(role,tier+1))
-	if unlocked_difficulty()<license:return "Requiere licencia "+RKRules.DIFFICULTIES[license].name
-	return equipment_lock(role,tier+1)
+	return RKRustCore.helper_lock(_snapshot(),role,slot)
+
+# Rust owns validation, prices, roster and balance mutation. GDScript only
+# commits the resulting snapshot so the established disk recovery remains intact.
+func _rust_transaction(action:String,id:String,slot:int=0,expected:int=-1)->bool:
+	var before:=_snapshot()
+	var next:Dictionary=RKRustCore.change_profile(before,action,id,slot,expected,active_session)
+	if next.is_empty():return false
+	_apply(next)
+	return _commit(before)
 
 func upgrade_helper(role:String,slot:int,expected_tier:int=-1)->bool:
-	if role not in RKRules.HELPER_ROLES or slot<0 or slot>=RKRules.HELPER_SLOT_COUNT or active_session!=0:return false
-	var tier:=helper_level(role,slot)
-	if tier>=3 or (expected_tier!=-1 and expected_tier!=tier) or not helper_lock(role,slot).is_empty():return false
-	var cost:=helper_upgrade_price(role,slot)
-	if cost<=0 or coins<cost:return false
-	if slot==0:return upgrade_equipment(role,tier+1)
-	var before:=_snapshot()
-	var extra:Array[int]=[helper_level(role,1),helper_level(role,2)]
-	extra[slot-1]=tier+1
-	helper_slots[role]=extra
-	coins-=cost
-	return _commit(before)
+	return _rust_transaction("upgrade_helper",role,slot,expected_tier)
 
 func upgrade_equipment(id: String, expected_level: int=-1) -> bool:
-	if not RKRules.EQUIPMENT_UPGRADES.has(id):return false
-	var level:=equipment_level(id)
-	var costs: Array=RKRules.EQUIPMENT_UPGRADES[id].costs
-	if level>costs.size() or (expected_level!=-1 and level!=expected_level) or not equipment_lock(id,level).is_empty():return false
-	var cost: int=costs[level-1]
-	if coins<cost:return false
-	var before:=_snapshot()
-	coins-=cost
-	equipment[id]=level+1
-	return _commit(before)
+	return _rust_transaction("upgrade_equipment",id,0,expected_level)
 
 func buy_weapon(id: String) -> bool:
-	if not RKRules.WEAPONS.has(id) or weapons.has(id):
-		return false
-	var cost: int = RKRules.WEAPONS[id].price
-	if not RKRules.locked_by(RKRules.WEAPONS[id],total_kills,unlocked_difficulty()).is_empty():
-		return false
-	if coins < cost:
-		return false
-	var before:=_snapshot()
-	coins -= cost
-	weapons[id] = 1
-	equipped_weapon = id
-	return _commit(before)
+	return _rust_transaction("buy_weapon",id)
 
 func upgrade_weapon(id: String, expected_level: int = -1) -> bool:
-	if not RKRules.WEAPONS.has(id) or not weapons.has(id) or weapons[id] >= RKRules.MAX_WEAPON_LEVEL:
-		return false
-	if expected_level!=-1 and weapons[id]!=expected_level:
-		return false # A queued duplicate press cannot purchase the next level.
-	var cost := RKRules.upgrade_price(id,weapons[id])
-	if coins < cost:
-		return false
-	var before:=_snapshot()
-	coins -= cost
-	weapons[id] += 1
-	return _commit(before)
+	return _rust_transaction("upgrade_weapon",id,0,expected_level)
 
 func buy_suit(id: String) -> bool:
-	if not RKRules.SUITS.has(id) or id in suits:
-		return false
-	var cost: int = RKRules.SUITS[id].price
-	if not RKRules.locked_by(RKRules.SUITS[id],total_kills).is_empty():
-		return false
-	if coins < cost:
-		return false
-	var before:=_snapshot()
-	coins -= cost
-	suits=RKRules.SUIT_ORDER.filter(func(s): return s==id or s in suits)
-	equipped_suit = id
-	return _commit(before)
+	return _rust_transaction("buy_suit",id)
 
 func equip_weapon(id: String) -> bool:
-	if not weapons.has(id) or not RKRules.WEAPONS.has(id):
-		return false
-	var before:=_snapshot()
-	equipped_weapon=id
-	return _commit(before)
+	return _rust_transaction("equip_weapon",id)
 
 func equip_suit(id: String) -> bool:
-	if id not in suits or not RKRules.SUITS.has(id):
-		return false
-	var before:=_snapshot()
-	equipped_suit=id
-	return _commit(before)
+	return _rust_transaction("equip_suit",id)
 
 func buy_trap(id: String) -> bool:
-	if not RKRules.TRAPS.has(id) or id in traps:
-		return false
-	var cost: int = RKRules.TRAPS[id].price
-	if coins < cost:
-		return false
-	var before:=_snapshot()
-	coins -= cost
-	traps=RKRules.TRAP_ORDER.filter(func(t): return t==id or t in traps)
-	equipped_trap = id
-	return _commit(before)
+	return _rust_transaction("buy_trap",id)
 
 func equip_trap(id: String) -> bool:
-	if id not in traps or not RKRules.TRAPS.has(id):
-		return false
-	var before:=_snapshot()
-	equipped_trap=id
-	return _commit(before)
+	return _rust_transaction("equip_trap",id)
 
 func begin_mission() -> int:
 	if write_blocked or active_session!=0 or last_settled_session>=MAX_COUNTER:
@@ -551,39 +474,18 @@ func begin_mission() -> int:
 	return active_session
 
 func checkpoint_cargo(session_id: int, reward: float, delivered: int) -> bool:
-	if session_id!=active_session or session_id<=last_settled_session or reward<cargo_reward or delivered<cargo_delivered:
-		return false
 	var before:=_snapshot()
-	cargo_session=session_id
-	cargo_reward=_half(reward)
-	cargo_delivered=delivered
+	var next:Dictionary=RKRustCore.checkpoint(before,active_session,session_id,reward,delivered)
+	if next.is_empty():return false
+	_apply(next)
 	return _commit(before)
 
 func settle(earned: float, kills: int, success: bool, session_id: int, difficulty:int=-1, mode:int=-1, mission_weapon:String="", personal_kills:int=0) -> bool:
-	if session_id<=0 or session_id!=active_session or session_id<=last_settled_session:
-		return false
 	var before:=_snapshot()
-	coins=minf(float(MAX_COUNTER),coins+_half(earned))
-	var rank_bonus:=RKRules.rank_bonus(total_kills,mini(MAX_COUNTER,total_kills+maxi(0,kills)))
-	coins=minf(float(MAX_COUNTER),coins+rank_bonus)
-	total_kills=mini(MAX_COUNTER,total_kills+clampi(kills,0,MAX_COUNTER))
-	matches=mini(MAX_COUNTER,matches+1)
-	wins=mini(matches,wins+int(success))
-	# Certify only an authorized, successful mission with real journaled
-	# cargo and a meaningful objective. A close/crash does not certify.
-	if success and can_play(difficulty,mode) and cargo_session==session_id and cargo_delivered>=RKRules.career_goal(difficulty) and cargo_delivered<=kills:
-		var objective:=RKRules.career_goal(difficulty) if mode==0 else RKRules.target(difficulty,mode)
-		if kills>=objective:
-			career[difficulty][mode]=mini(1000000,int(career[difficulty][mode])+1)
-			mastery[difficulty][mode]=maxi(int(mastery[difficulty][mode]),cargo_delivered)
-			if weapons.has(mission_weapon) and mission_weapon==equipped_weapon and personal_kills<=kills and personal_kills>=RKMastery.required_personal(difficulty,mode):
-				weapon_seals[mission_weapon]=field_mask(mission_weapon)|RKMastery.seal_bit(difficulty,mode)
-	last_settled_session=session_id
-	cargo_session=0
-	cargo_reward=0.0
-	cargo_delivered=0
-	if not _commit(before):
-		return false
+	var next:Dictionary=RKRustCore.settle(before,active_session,session_id,earned,kills,success,difficulty,mode,mission_weapon,personal_kills)
+	if next.is_empty():return false
+	_apply(next)
+	if not _commit(before):return false
 	active_session=0
 	return true
 
@@ -598,23 +500,12 @@ func redeem_secret_code(raw_code: String) -> Dictionary:
 	if write_blocked:
 		return {"ok":false,"message":profile_warning if not profile_warning.is_empty() else "El perfil no se puede guardar."}
 	var before:=_snapshot()
-	if code=="RK10000":
-		# Never silently award fewer coins than promised at the profile limit.
-		if coins>float(MAX_COUNTER)-10000.0:
-			return {"ok":false,"message":"No hay espacio para otras 10.000 monedas."}
-		coins+=10000.0
-	elif code=="RKALL":
-		all_missions_unlocked=true
-	else:
-		for id in RKRules.WEAPON_ORDER:
-			weapons[id]=RKRules.MAX_WEAPON_LEVEL
-		suits=RKRules.SUIT_ORDER.duplicate()
-		traps=RKRules.TRAP_ORDER.duplicate()
-		for id in RKRules.EQUIPMENT_UPGRADES:
-			equipment[id]=RKRules.EQUIPMENT_UPGRADES[id].values.size()
-		for role in RKRules.HELPER_ROLES:helper_slots[role]=[3,3]
+	var next:Dictionary=RKRustCore.redeem(before,code)
+	if next.is_empty():return {"ok":false,"message":"No hay espacio para otras 10.000 monedas."}
+	_apply(next)
 	if not _commit(before):
 		return {"ok":false,"message":save_error if not save_error.is_empty() else "No se pudo guardar el canje."}
 	if code=="RKALL":
 		return {"ok":true,"message":"¡Todas las misiones desbloqueadas! Tu historial y equipo se conservan."}
 	return {"ok":true,"message":"+10.000 monedas añadidas." if code=="RK10000" else "¡Armería, trajes, trampas y equipo al máximo!"}
+

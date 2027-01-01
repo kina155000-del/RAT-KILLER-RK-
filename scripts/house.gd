@@ -847,10 +847,7 @@ func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bo
 	var radius:=0.30*rodent_size
 	var height:=0.455*rodent_size
 	var spot:=Vector2(p.x,p.z)
-	for i in rat_obstacle_index.candidates(rat_obstacles,spot,radius,"rect"):
-		var obstacle:Dictionary=rat_obstacles[i]
-		if float(obstacle.bottom)>=height+0.015 or float(obstacle.top)<0.015:continue
-		if (obstacle.rect as Rect2).grow(radius).has_point(spot):return false
+	if rat_obstacle_index.blocks_height(rat_obstacles,spot,radius,height):return false
 	for i in door_index.candidates(door_footprints,spot,radius if radius<=.6 else 2.0):
 		var door:RKDoor=navigation_doors[i]
 		if Profile.performance_mode and not door.near_footprint(p,radius):continue
@@ -867,9 +864,7 @@ func clear_at(p: Vector3, radius: float = 0.42) -> bool:
 	if absf(p.x) > 13.25 or absf(p.z) > 12.50:
 		return false
 	var spot:=Vector2(p.x,p.z)
-	for i in blocked_index.candidates(blocked,spot,radius):
-		if blocked[i].grow(radius).has_point(spot):
-			return false
+	if blocked_index.blocks_rect(blocked,spot,radius):return false
 	for i in door_index.candidates(door_footprints,spot,radius if radius<=.6 else 2.0):
 		var door:RKDoor=navigation_doors[i]
 		if Profile.performance_mode and not door.near_footprint(p,radius):continue

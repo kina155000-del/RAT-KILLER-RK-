@@ -16,60 +16,32 @@ static func empty()->Array:
 	return [[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]]
 
 static func goals(difficulty:int,mode:int)->Array[int]:
-	var bronze:=RKRules.career_goal(difficulty)
-	var gold:int=RKRules.target(difficulty,mode) if mode!=0 else RKRules.DIFFICULTIES[difficulty].population
-	return [bronze,bronze+ceili(float(gold-bronze)*.60),gold]
+	return RKRustCore.goals(difficulty,mode)
 
 static func medal(difficulty:int,mode:int,delivered:int)->int:
-	var result:=0
-	for goal in goals(difficulty,mode):
-		if delivered>=goal:result+=1
-	return result
+	return RKRustCore.medal(difficulty,mode,delivered)
 
 static func stars(records:Array)->int:
-	var total:=0
-	for d in 5:
-		for m in 3:
-			total+=medal(d,m,int(records[d][m]))
-	return total
+	return RKRustCore.stars(records)
 
 static func title(count:int)->String:
-	var index:=0
-	for i in TITLE_STARS.size():
-		if count>=TITLE_STARS[i]:index=i
-	return TITLES[index]
+	return RKRustCore.title(count)
 
 static func required_personal(difficulty:int,mode:int)->int:
-	# Personal contribution: at least 35% of the required kill objective.
-	var objective:=RKRules.career_goal(difficulty) if mode==0 else RKRules.target(difficulty,mode)
-	return ceili(float(objective)*.35)
+	return RKRustCore.required_personal(difficulty,mode)
 
 static func seal_bit(difficulty:int,mode:int)->int:
-	return 1<<(difficulty*3+mode)
+	return RKRustCore.seal_bit(difficulty,mode)
 
 static func seals(mask:int)->int:
-	var total:=0
-	for i in 15:
-		if mask&(1<<i):total+=1
-	return total
+	return RKRustCore.seals(mask)
 
 static func field_rank(mask:int)->int:
-	var count:=seals(mask)
-	var rank:=0
-	for i in FIELD_THRESHOLDS.size():
-		if count>=FIELD_THRESHOLDS[i]:rank=i
-	return rank
+	return RKRustCore.field_rank(mask)
 
 static func field_text(mask:int)->String:
-	var rank:=field_rank(mask)
-	var count:=seals(mask)
-	if rank==5:return "Dominio de campo V · 15/15 sellos"
-	return "Dominio de campo %d/5 · %d/%d sellos" % [rank,count,FIELD_THRESHOLDS[rank+1]]
+	return RKRustCore.field_text(mask)
 
 static func apply_field(stats:Dictionary,mask:int)->Dictionary:
-	var rank:=field_rank(mask)
-	if rank==0:return stats
-	stats.damage=roundi(float(stats.damage)*(1.0+.02*rank))
-	stats.cooldown*=1.0-.025*rank
-	stats.reload*=1.0-.02*rank
-	return stats
+	return RKRustCore.apply_field(stats,mask)
+

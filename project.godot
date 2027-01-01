@@ -2,7 +2,9 @@
 config_version=5
 
 [application]
-config/name="RAT KILLER | RK"
+config/name="RAT KILLER | RK Rust"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Rat Killer Rust"
 run/main_scene="res://startup.tscn"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.055,0.085,0.095,1)

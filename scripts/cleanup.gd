@@ -274,18 +274,15 @@ func can_pickup()->bool:
 	return hand.size()<carry_limit
 
 func can_collect(volume:int)->bool:
-	for id in hand:
-		if int(bags[id].units)+volume<=capacity:return true
-	return can_pickup() and volume<=capacity
+	return RKRustCore.working_bag(hand,bags,volume,capacity,carry_limit)!=0
 
 func _working_bag(volume:int)->int:
-	for i in range(hand.size()-1,-1,-1):
-		var id:=hand[i]
-		if int(bags[id].units)+volume<=capacity:
-			hand.remove_at(i)
-			hand.append(id)
-			return id
-	if not can_pickup() or volume>capacity:return 0
+	var choice:int=RKRustCore.working_bag(hand,bags,volume,capacity,carry_limit)
+	if choice>0:
+		hand.erase(choice)
+		hand.append(choice)
+		return choice
+	if choice==0:return 0
 	var id:=next_bag
 	next_bag+=1
 	bags[id]={"ids":[],"units":0,"state":"carried","object":null,"position":Vector3.ZERO}
@@ -674,21 +671,12 @@ func _deposit_bag(bag_id:int)->bool:
 # or thrown bag). No effect or new coin if the actual save fails.
 func _deposit_bags(ids:Array[int],source:String)->bool:
 	if ids.is_empty() or not is_instance_valid(vehicle) or vehicle.state!="parked" or ids.size()>vehicle.free_bags():return false
-	var amount:=0.0
-	var count:=0
-	var manifest:Array[int]=[]
-	var unique:Array[int]=[]
-	for bag_id in ids:
-		if not bags.has(bag_id) or bag_id in unique:return false
-		var bag:Dictionary=bags[bag_id]
-		if bag.state!=source:return false
-		unique.append(bag_id)
-		for id in bag.ids:
-			if id in manifest or not records.has(id) or records[id].state!="bag":return false
-			manifest.append(id)
-			amount+=float(records[id].reward)
-			count+=1
-	if count==0:return false
+	var plan:Dictionary=RKRustCore.plan_deposit(ids,bags,records,source,vehicle.free_bags())
+	if plan.is_empty():return false
+	var amount:float=plan.amount
+	var count:int=plan.count
+	var manifest:Array[int]=plan.manifest
+	var unique:Array[int]=plan.unique
 	if not Profile.checkpoint_cargo(mission_id,delivered_reward+amount,delivered+count):
 		notice.emit("No se pudo registrar la carga. Inténtalo otra vez.")
 		return false

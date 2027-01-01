@@ -72,9 +72,7 @@ const HELPER_SLOT_COUNT=3
 const HELPER_SLOT_PRICE_PERCENT=[100,160,240]
 
 static func helper_price(role:String,slot:int,tier:int)->int:
-	if role not in HELPER_ROLES or slot<0 or slot>=HELPER_SLOT_COUNT or tier<0 or tier>=3:return 0
-	var base:int=EQUIPMENT_UPGRADES[role].costs[tier]
-	return ceili(float(base*HELPER_SLOT_PRICE_PERCENT[slot])/100.0)
+	return RKRustCore.helper_price(role,slot,tier)
 
 const EQUIPMENT_UPGRADES = {
 	"bounty":{"name":"Tarifa por rata","values":[0.0,0.5,1.0,1.5,2.0,3.0],"costs":[100,250,500,900,1600]},
@@ -131,19 +129,13 @@ static func career_empty()->Array:
 	return [[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]]
 
 static func career_total(career:Array,difficulty:int)->int:
-	if difficulty<0 or difficulty>=career.size():return 0
-	var row:Array=career[difficulty]
-	return int(row[0])+int(row[1])+int(row[2])
+	return RKRustCore.career_total(career,difficulty)
 
 static func career_goal(difficulty:int)->int:
-	return ceili(float(DIFFICULTIES[difficulty].population)*.5)
+	return RKRustCore.career_goal(difficulty)
 
 static func unlocked_difficulty(career:Array)->int:
-	var highest:=0
-	for d in 4:
-		if career_total(career,d)<CAREER_REQUIRED[d] or int(career[d][1])+int(career[d][2])==0:break
-		highest=d+1
-	return highest
+	return RKRustCore.unlocked_difficulty(career)
 
 static func difficulty_requirement(career:Array,difficulty:int)->String:
 	if difficulty<=unlocked_difficulty(career):return ""
@@ -151,9 +143,7 @@ static func difficulty_requirement(career:Array,difficulty:int)->String:
 	return "%s: %d/%d misiones certificadas (al menos un contrato o exterminio total). Entrega como mínimo %d roedores por misión." % [DIFFICULTIES[previous].name,mini(career_total(career,previous),CAREER_REQUIRED[previous]),CAREER_REQUIRED[previous],career_goal(previous)]
 
 static func equipment_license(id:String,level:int)->int:
-	var row:Dictionary=EQUIPMENT_UPGRADES.get(id,{})
-	var licenses:Array=row.get("licenses",[])
-	return int(licenses[level-1]) if level>0 and level<=licenses.size() else 0
+	return RKRustCore.equipment_license(id,level)
 
 # Career ranks by total kills. Each one pays once, when the match that reaches it settles.
 const RANKS = [
@@ -166,24 +156,19 @@ const RANKS = [
 ]
 
 static func rank_index(total_kills: int) -> int:
-	var index := 0
-	for i in RANKS.size():
-		if total_kills >= RANKS[i].kills:
-			index = i
-	return index
+	return RKRustCore.rank_index(total_kills)
 
 static func rank_bonus(before: int, after: int) -> int:
-	var bonus := 0
-	for i in range(rank_index(before)+1,rank_index(after)+1):
-		bonus += int(RANKS[i].reward)
-	return bonus
+	return RKRustCore.rank_bonus(before,after)
 
 static func contract_bonus(level_value: int, difficulty: int) -> int:
-	return CONTRACT_PAY[difficulty] + level_value * (difficulty + 1)
+	return RKRustCore.contract_bonus(level_value,difficulty)
 
 static func equipment_value(id: String, level: int) -> Variant:
-	var values: Array=EQUIPMENT_UPGRADES[id].values
-	return values[clampi(level,1,values.size())-1]
+	var values:Array=EQUIPMENT_UPGRADES[id].values
+	var original:Variant=values[clampi(level,1,values.size())-1]
+	var result:float=RKRustCore.equipment_value(id,level)
+	return int(result) if original is int else result
 
 static func equipment_description(id: String, level: int) -> String:
 	var value: float=equipment_value(id,level)
@@ -226,17 +211,10 @@ const SUITS = {
 const SUIT_ORDER = ["basic","reinforced","elite"]
 
 static func weapon_stats(id: String, level: int) -> Dictionary:
-	var w: Dictionary = WEAPONS[id].duplicate()
-	var n := clampi(level, 1, MAX_WEAPON_LEVEL) - 1
-	w.damage = roundi(w.damage * (1.0 + n * 0.12))
-	w.cooldown *= pow(0.965, n)
-	if w.mag > 0:
-		w.mag += floori(n / 3.0)
-	return w
+	return RKRustCore.weapon_stats(WEAPONS[id].duplicate(),level)
 
 static func upgrade_price(id: String, level: int) -> int:
-	var base := maxf(float(WEAPONS[id].price), UPGRADE_MIN_BASE) * UPGRADE_PRICE_FACTOR
-	return roundi(base * pow(UPGRADE_LEVEL_GROWTH, clampi(level,1,MAX_WEAPON_LEVEL)-1))
+	return RKRustCore.upgrade_price(id,level)
 
 # Guaranteed pay for winning, by difficulty, before rats and upgrades.
 const CONTRACT_PAY = [15, 35, 80, 180, 400]
@@ -258,26 +236,13 @@ static func next_rank_text(total_kills: int) -> String:
 	return "%s en %d bajas (+%d monedas)" % [next.name, next.kills - total_kills, next.reward]
 
 static func roll_species(difficulty: int, rng: RandomNumberGenerator) -> String:
-	if rng.randf() < GOLD_CHANCE:
-		return "gold"
-	if rng.randf() < DIFFICULTIES[difficulty].mutants:
-		var n := rng.randf()
-		if difficulty >= 3 and n < 0.24:
-			return "tank"
-		if difficulty >= 2 and n < 0.48:
-			return "radio"
-		return "mutant"
-	if rng.randf() < 0.12 + difficulty * 0.035:
-		return "fast"
-	return "mouse" if rng.randf() < MOUSE_CHANCE else "common"
+	return RKRustCore.roll_species(difficulty,rng)
 
 static func target(difficulty: int, mode: int) -> int:
-	var count: int = DIFFICULTIES[difficulty].population
-	return roundi(count * 0.75) if mode == 1 else count
+	return RKRustCore.target(difficulty,mode)
 
 static func reward_for(id: String, multiplier_active: bool) -> float:
-	var base: float = SPECIES[id].reward
-	return base * GOLD_MULTIPLIER if multiplier_active and id != "gold" else base
+	return RKRustCore.reward_for(id,multiplier_active)
 
 # Price of the next trap when already carrying "slots"; 0 once at the limit.
 static func money(amount: float) -> String:

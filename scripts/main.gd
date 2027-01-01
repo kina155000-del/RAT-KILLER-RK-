@@ -99,6 +99,7 @@ func _ready() -> void:
 	build_lobby()
 	show_lobby()
 	if get_tree().root.has_meta("rk_boot_art"):get_tree().root.remove_meta("rk_boot_art")
+	print("RK NATIVE ACTIVE ",RKRustCore.native_version())
 	print("RK LOBBY READY")
 
 func apply_quality() -> void:
