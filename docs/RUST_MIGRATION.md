@@ -29,6 +29,8 @@ final escrita enteramente en Rust.
   física y A* del motor conservan su comportamiento original.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
 - `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los controladores completos y el cuerpo de los roedores son también nativos. Las reservas y estados de los ayudantes siguen por migrar.
+- `rust/src/collector.rs`, `transport.rs` y `combat.rs`: los tres ayudantes de escena nativos, reservas de trabajo, locomoción y espera física, estados, carga y recogida con manifiestos reales. Mantienen el grafo de navegación y las vistas de arte del motor.
+- `rust/src/vehicle_scene.rs`: camioneta de extracción nativa, carga física, cámara, llegada, embarque y salida con señales. Las reglas del ciclo siguen en vehicle.rs.
 - `rust/src/traps_native.rs`: trampas virtuales y mochila nativas; selección/colocación/retirada, alcance de la escena, activación, estados y efectos estilizados, audio original preservado. Se retiraron trap.gd y trap_kit.gd.
 - `rust/src/curtain.rs`: cortinas nativas con malla plegada, textura tejida, animación de apertura ajustada a la original, puntero y caché compartida de recursos del escenario.
 - `rust/src/scene_helpers.rs`: puertas físicas animadas, índice de rectángulos del escenario, barra de salud y botones del HUD, icono común de moneda y su integración visual nativos. Se retiraron sus cinco scripts de runtime.
@@ -88,8 +90,8 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | Etapa | Sistemas | Estado |
 | --- | --- | --- |
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
-| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; cuerpo RKRat y controladores completos de escaleras, exploración, percepción/huida y saltos nativos; restantes estados, reservas y locomoción física de ayudantes por migrar |
-| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, ciclo de camioneta/carga y trampas con mochila nativos; escena, interacción y HUD restante |
+| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; cuerpo RKRat y controladores completos de escaleras, exploración, percepción/huida y saltos nativos; los tres ayudantes, su estado y locomoción físicos también nativos; navegación compartida y generadores de arte por migrar |
+| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, camioneta física, ciclo de carga y trampas con mochila nativos; controlador principal, recogida, jugador e interfaz restantes |
 | 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, codec JSON, selección/recuperación, transacciones/IO/rotación atómica, instalación/captura y validación de controles nativas; tienda y menús pendientes |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
 | 6 | Eliminar GDScript de runtime restante, pruebas de paridad, builds nativos de todas las plataformas | Pendiente |

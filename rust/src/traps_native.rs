@@ -424,11 +424,10 @@ impl RKTrap {
         let stream = root
             .as_ref()
             .and_then(|r| {
-                r.get_meta_ex(key.as_str())
-                    .default(&Variant::nil())
-                    .done()
-                    .try_to::<Gd<AudioStreamWav>>()
-                    .ok()
+                if !r.has_meta(key.as_str()) {
+                    return None;
+                }
+                r.get_meta(key.as_str()).try_to::<Gd<AudioStreamWav>>().ok()
             })
             .unwrap_or_else(|| {
                 let stream = Self::make_sound(id);

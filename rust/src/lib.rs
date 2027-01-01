@@ -1229,3 +1229,9 @@ mod scene_helpers;
 mod curtain;
 
 mod traps_native;
+
+mod collector;
+mod transport;
+
+mod combat;
+mod vehicle_scene;

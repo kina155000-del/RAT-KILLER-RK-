@@ -28,10 +28,8 @@ var corpse_claims:Dictionary={}
 var combat_claims:Dictionary={}
 var claim_motion:Dictionary={}
 
-const Collector=preload("res://scripts/collector_robot.gd")
 const LogisticsNavigation=preload("res://scripts/logistics_navigation.gd")
 var assisted_bags:=0
-const Transporter=preload("res://scripts/logistics_assistant.gd")
 var next_bag:=1
 var delivered:=0
 var delivered_reward:=0.0
@@ -179,7 +177,7 @@ func start_assistant(slot:int=0,tier:int=-1)->void:
 	if tier<=0 or slot<0 or slot>2:return
 	for worker in assistants:
 		if worker.slot==slot:return
-	var worker:=Transporter.new()
+	var worker:=RKLogisticsAssistant.new()
 	add_child(worker)
 	assistants.append(worker)
 	worker.setup(self,stage,vehicle,tier,shared_navigation(),slot)
@@ -190,7 +188,7 @@ func start_collector(slot:int=0,tier:int=-1)->void:
 	if tier<=0 or slot<0 or slot>2:return
 	for worker in collectors:
 		if worker.slot==slot:return
-	var worker:=Collector.new()
+	var worker:=RKCollectorRobot.new()
 	add_child(worker)
 	collectors.append(worker)
 	worker.setup(self,stage,vehicle,tier,shared_navigation(),slot)

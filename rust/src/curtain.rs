@@ -24,11 +24,10 @@ fn root() -> Option<Gd<Window>> {
 fn cached<T: GodotClass>(key: &str) -> Option<Gd<T>> {
     root()
         .and_then(|r| {
-            r.get_meta_ex(key)
-                .default(&Variant::nil())
-                .done()
-                .try_to::<Gd<T>>()
-                .ok()
+            if !r.has_meta(key) {
+                return None;
+            }
+            r.get_meta(key).try_to::<Gd<T>>().ok()
         })
         .filter(|v| v.is_instance_valid())
 }
