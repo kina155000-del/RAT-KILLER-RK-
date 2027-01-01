@@ -1242,3 +1242,4 @@ mod rat_navigation_native;
 mod render_batches;
 
 mod logistics_navigation;
+mod player_scene;

@@ -31,7 +31,7 @@ func clear(p:Vector3)->bool:
 func cell_id(p:Vector3)->Vector2i:return Vector2i(roundi(p.x/CELL),roundi(p.z/CELL))
 func world(id:Vector2i)->Vector3:return Vector3(id.x*CELL,0,id.y*CELL)
 func build_grid()->void:
-	capsule.radius=.345;capsule.height=RKPlayer.STANDING_HEIGHT
+	capsule.radius=.345;capsule.height=RKPlayer.standing_height()
 	grid=AStarGrid2D.new();grid.region=REGION;grid.cell_size=Vector2(CELL,CELL)
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()

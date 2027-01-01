@@ -43,7 +43,7 @@ func safe_approach(id:String)->bool:
 	var sw:Dictionary=stage.switches[id]
 	var target:Vector3=sw.pos+sw.normal*.09
 	var tangent:=Vector3(sw.normal.z,0,-sw.normal.x)
-	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.BODY_RADIUS;capsule.height=RKPlayer.STANDING_HEIGHT
+	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.body_radius();capsule.height=RKPlayer.standing_height()
 	for dist in [1.25,0.95,1.55,1.85]:
 		for lateral in [0.0,-0.4,0.4,-0.7,0.7]:
 			var where:Vector3=Vector3(target.x,RKBasement.FLOOR_Y+.10 if id=="sotano" else .10,target.z)+sw.normal*float(dist)+tangent*float(lateral)

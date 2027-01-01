@@ -44,7 +44,7 @@ func find_approach(id:String)->bool:
 	var stage:RKHouse=game.stage
 	var p:RKPlayer=game.player
 	var c:RKCurtain=stage.curtains[id]
-	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.BODY_RADIUS;capsule.height=RKPlayer.STANDING_HEIGHT
+	var capsule:=CapsuleShape3D.new();capsule.radius=RKPlayer.body_radius();capsule.height=RKPlayer.standing_height()
 	for dist in [.78,1.1,1.4,1.7,1.94,2.2,2.45,2.65]:
 		for lateral in [0.0,-.35,.35,-.7,.7,-1.0,1.0,-1.25,1.25,-1.55,1.55]:
 			for y in [.70,.50]:
