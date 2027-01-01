@@ -11,7 +11,7 @@ pub fn parse(bytes: &[u8]) -> Option<VarDictionary> {
     }
     as_variant(value).try_to::<VarDictionary>().ok()
 }
-fn as_variant(value: Value) -> Variant {
+pub(crate) fn as_variant(value: Value) -> Variant {
     match value {
         Value::Null => Variant::nil(),
         Value::Bool(value) => value.to_variant(),

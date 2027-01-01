@@ -143,7 +143,7 @@ func exterior_details(decor:RKHouseDecor)->void:
 func furnishing(decor:RKHouseDecor)->void:
 	for label in ["sala","cocina","dormitorio","invitados","bano","servicio","bodega","pasillo","patio","jardin"]:
 		decor.load_art("rebuild_"+label)
-	var entries:Array=RKHouseGeometry.GROUPS.duplicate(true)
+	var entries:Array=RKHouseGeometry.groups().duplicate(true)
 	# The same declared geometry supplies colliders, jumps and hideouts. No
 	# hand-maintained list of old world coordinates.
 	for item in entries:

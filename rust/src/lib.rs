@@ -1253,3 +1253,5 @@ mod input_bindings_native;
 mod rules_native;
 
 mod house_pictures_native;
+
+mod house_geometry_native;
