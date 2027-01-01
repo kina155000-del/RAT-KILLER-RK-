@@ -38,7 +38,9 @@ func run()->void:
 	var catalog:RKShopCatalog=game.screen.get_node("ShopCatalog")
 	for id in ["collector","assistant"]:
 		for i in catalog.entries.size():
-			if catalog.entries[i].id==id:catalog._select(i)
+			if catalog.entries[i].id==id:
+				catalog.cards[i].grab_focus()
+				catalog._select(i)
 		await ticks(12)
 		var shown:=catalog.display_model.get_child(0)
 		assert(shown.get_meta("rk_robot_art","")!= "")
