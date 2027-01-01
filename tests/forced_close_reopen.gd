@@ -88,7 +88,20 @@ func run()->void:
 			game.active_rats+=1
 			rat.eliminated.connect(game.on_rat_eliminated)
 			rat.hit(9999)
-			await Mission.collect_all(game)
+			# Godot release builds compile out assert() arguments. Do not
+			# use the shared debug helper whose assertion invokes collect().
+			var mouse_id:=0
+			for id in game.cleanup.records:
+				if game.cleanup.records[id].state=="floor" and game.cleanup.records[id].species=="mouse":
+					mouse_id=id
+					break
+			if not ensure(mouse_id>0,"actual collectible rodent created"):return
+			game.player.global_position=game.cleanup.records[mouse_id].position+Vector3(0,0.12,0.5)
+			if not ensure(game.cleanup.collect(mouse_id),"real bag collected, even in exported release"):return
+			game.player.global_position=game.vehicle.load_position()+Vector3(0,0.12,0)
+			Mission.aim_load(game)
+			game.interact()
+			if not ensure(game.cleanup.delivered_reward==0.5,"real truck deposit journaled"):return
 			var undelivered:=RKRat.new()
 			game.world.add_child(undelivered)
 			undelivered.position=Vector3(0,0,8.0)
