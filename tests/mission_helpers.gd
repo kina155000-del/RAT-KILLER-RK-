@@ -118,7 +118,7 @@ func run()->void:
 	await pad(JOY_BUTTON_A)
 	check(not toggle("collector").button_pressed and not game.helper_selected("collector"),"TV A toggles collector")
 	await click(toggle("assistant"))
-	var transport_off:=not game.helper_selected("assistant",0)
+	var transport_off:bool=not game.helper_selected("assistant",0)
 	for id in IDS:
 		for slot in range(1,RKRules.HELPER_SLOT_COUNT):toggle(id,slot).button_pressed=false
 	check(transport_off and all_off(),"touch-emulated click and independent extra-slot toggles opt out all nine")
