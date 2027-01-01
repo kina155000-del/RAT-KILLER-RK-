@@ -1227,3 +1227,5 @@ mod rat_body;
 mod scene_helpers;
 
 mod curtain;
+
+mod traps_native;
