@@ -117,7 +117,7 @@ impl RKPlayer{
  #[func] fn crouch_height_value()->f64{player::CROUCH_HEIGHT}
  #[func] fn standing_eye()->f64{player::STANDING_EYE}
  #[func] fn crouch_eye()->f64{player::CROUCH_EYE}
- #[func] fn body_radius()->f64{BODY_RADIUS as f64}
+ #[func] fn body_radius()->f64{0.30}
  #[func] fn get_crouch_requested(&self)->bool{self.native_locomotion.bind().get_crouch_requested()}
  #[func] fn set_crouch_requested(&mut self,value:bool){self.native_locomotion.bind_mut().set_crouch_requested(value);}
  #[func] fn get_pending_jump(&self)->f64{self.native_locomotion.bind().get_pending_jump()}
@@ -370,7 +370,7 @@ impl ICharacterBody3D for RKPlayer{
  }
  #[func(gd_self)] fn physics_process(mut this:Gd<Self>,delta:f64){
   if !get!(this,enabled){this.set_velocity(Vector3::ZERO);return;}
-  {let mut s=this.bind_mut();for action in s.blocked_actions.keys_array().iter_shared(){if !Input::singleton().is_action_pressed(&action.to::<StringName>()){s.blocked_actions.remove(&action);}}}
+  {let mut s=this.bind_mut();for action in s.blocked_actions.keys_array().iter_shared(){if !Input::singleton().is_action_pressed(&StringName::from(&action.to::<GString>())){s.blocked_actions.remove(&action);}}}
   Self::update_virtual_grenades(this.clone(),delta);
   let (mut move_vector,stick,aim)={let mut s=this.bind_mut();
    let v=clamp_vec(Vector2::new((s.action_ready("rk_right".into()) as i32-s.action_ready("rk_left".into()) as i32) as f32,(s.action_ready("rk_back".into()) as i32-s.action_ready("rk_forward".into()) as i32) as f32));

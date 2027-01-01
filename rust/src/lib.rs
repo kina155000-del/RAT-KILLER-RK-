@@ -1243,3 +1243,7 @@ mod render_batches;
 
 mod logistics_navigation;
 mod player_scene;
+
+mod house_materials_native;
+mod mastery_native;
+mod startup_native;

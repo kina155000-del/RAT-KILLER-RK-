@@ -482,7 +482,7 @@ func show_match_setup() -> void:
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	var medal_goals:=RKMastery.goals(difficulty,mode)
 	var record:int=Profile.mastery[difficulty][mode]
-	label(list,"Maestría: %s · Récord acreditado: %d entregados" % [RKMastery.MEDAL_NAMES[RKMastery.medal(difficulty,mode,record)],record],17,GOLD)
+	label(list,"Maestría: %s · Récord acreditado: %d entregados" % [RKMastery.medal_names()[RKMastery.medal(difficulty,mode,record)],record],17,GOLD)
 	label(list,"Entrega para medallas: Bronce %d · Plata %d · Oro %d. Cumple el objetivo y sal con la carga." % medal_goals,15,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var mask:int =Profile.field_mask(Profile.equipped_weapon)
 	label(list,"%s: %s. Para un sello nuevo: %d bajas personales con esta arma y certificación." % [RKRules.WEAPONS[Profile.equipped_weapon].name,RKMastery.field_text(mask),RKMastery.required_personal(difficulty,mode)],15,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -577,9 +577,9 @@ func show_specializations()->void:
 	var stars:int =Profile.mastery_stars()
 	label(list,"%s · %d/45 estrellas de maestría" % [RKMastery.title(stars),stars],24,GOLD)
 	label(list,"Las estrellas acreditan experiencia y no se gastan. Cada nivel cuesta monedas y exige demostrar dominio.",16,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	for i in RKMastery.SKILL_ORDER.size():
-		if i%2==0:label(list,RKMastery.GROUPS[int(i/2.0)],20,GOLD)
-		equipment_upgrade_row(list,RKMastery.SKILL_ORDER[i],show_specializations)
+	for i in RKMastery.skill_order().size():
+		if i%2==0:label(list,RKMastery.groups()[int(i/2.0)],20,GOLD)
+		equipment_upgrade_row(list,RKMastery.skill_order()[i],show_specializations)
 	button(list,"VER MEDALLAS Y CONTRATOS",show_mastery)
 	button(list,"MEJORAS GENERALES",show_equipment_upgrades)
 	focus_menu(list)
@@ -602,7 +602,7 @@ func show_mastery()->void:
 			var amount:int=Profile.mastery[d][m]
 			var level:=RKMastery.medal(d,m,amount)
 			var goals:=RKMastery.goals(d,m)
-			var desc:="%s · %d entregados acreditados · %d/3 estrellas\nBronce %d · Plata %d · Oro %d" % [RKMastery.MEDAL_NAMES[level],amount,level,goals[0],goals[1],goals[2]]
+			var desc:="%s · %d entregados acreditados · %d/3 estrellas\nBronce %d · Plata %d · Oro %d" % [RKMastery.medal_names()[level],amount,level,goals[0],goals[1],goals[2]]
 			var row:=item_row(list,RKRules.MODES[m],desc)
 			var select_contract:=button(row,"PREPARAR" if available else "BLOQUEADO",func(): difficulty=d;mode=m;open_match_setup())
 			select_contract.disabled=not available
@@ -1243,7 +1243,7 @@ func finish_match(success: bool, reason: String) -> void:
 		elif RKRules.career_total(Profile.career,difficulty)>completed_before:career_result="Misión certificada · "+str(RKRules.career_total(Profile.career,difficulty))+" completadas en "+RKRules.DIFFICULTIES[difficulty].name
 		elif success:career_result="Sin certificación: entrega al menos %d roedores y cumple el objetivo." % RKRules.career_goal(difficulty)
 		var medal_now:=RKMastery.medal(difficulty,mode,int(Profile.mastery[difficulty][mode]))
-		if medal_now>mastery_before:career_result+="\nNueva medalla: %s · +%d estrellas" % [RKMastery.MEDAL_NAMES[medal_now],medal_now-mastery_before]
+		if medal_now>mastery_before:career_result+="\nNueva medalla: %s · +%d estrellas" % [RKMastery.medal_names()[medal_now],medal_now-mastery_before]
 		if Profile.field_mask(player.weapon_id)!=marks_before:career_result+="\nNuevo sello de arma · "+RKMastery.field_text(Profile.field_mask(player.weapon_id))
 		label(p,career_result,16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if settled and RKRules.rank_index(Profile.total_kills)>rank_before:
