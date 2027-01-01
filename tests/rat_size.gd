@@ -72,7 +72,7 @@ func run()->void:
 		var size:float=stats.size
 		var expected:float=.37*.70 if id=="mouse" else .72*.70
 		check(is_equal_approx(size,expected),"same adult body size; mouse smaller "+id)
-		check(stats.hp==prev[1] and is_equal_approx(float(stats.speed),float(prev[2])) and is_equal_approx(float(stats.reward),float(prev[3])) and stats.damage==prev[4] and RKCleanup.VOLUME[id]==prev[5],"original stats and cargo volume "+id)
+		check(stats.hp==prev[1] and is_equal_approx(float(stats.speed),float(prev[2])) and is_equal_approx(float(stats.reward),float(prev[3])) and stats.damage==prev[4] and RKCleanup.volume()[id]==prev[5],"original stats and cargo volume "+id)
 		var r:=spawn(id,Vector3(-2.4+float(i)*.8,0,8.4))
 		i+=1
 		var box:=r.get_node_or_null("CollisionShape3D") as CollisionShape3D
