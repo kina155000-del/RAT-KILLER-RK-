@@ -88,12 +88,14 @@ func run()->void:
 	var moved:=0
 	floors_ok=true
 	for r in get_tree().get_nodes_in_group("rats"):
-		if r.basement_level:
-			floors_ok=floors_ok and absf(r.position.y-RKBasement.FLOOR_Y)<.05 and not b.is_stair(r.position)
-			if r.position.distance_to(lower_move[r.get_instance_id()])>.1:moved+=1
+		if r.stairs.active:
+			floors_ok=floors_ok and r.stairs.supported(r.position)
+		elif r.basement_level:
+			floors_ok=floors_ok and absf(r.position.y-RKBasement.FLOOR_Y)<.05 and (not b.is_stair(r.position) or b.lower_rat_landing(r.position,0.0))
+			if lower_move.has(r.get_instance_id()) and r.position.distance_to(lower_move[r.get_instance_id()])>.1:moved+=1
 		else:floors_ok=floors_ok and absf(r.position.y)<.05 and not b.is_stair(r.position)
 		r.set_physics_process(false)
-	check(moved>0 and floors_ok,"lower rats explore actual floor, upper rats do not enter stair hole")
+	check(moved>0 and floors_ok,"rats explore actual floors or physically supported stairs")
 	# Natural spawn/movement is verified above. Park only the frozen initial
 	# population away from this deterministic extraction fixture so an unrelated
 	# randomly spawned mouse cannot be killed/picked instead of its target.

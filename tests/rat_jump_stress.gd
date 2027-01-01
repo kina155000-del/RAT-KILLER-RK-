@@ -74,7 +74,9 @@ func run()->void:
 			var id:=r.get_instance_id()
 			var floor:float=r.vertical.floor_y()
 			var h:float=r.global_position.y-floor
-			if h<-.06 or h>2.1:wrong_floor+=1
+			if r.stairs.active:
+				if not r.stairs.supported(r.global_position):wrong_floor+=1
+			elif h<-.06 or h>2.1:wrong_floor+=1
 			if history.has(id) and r.global_position.distance_to(history[id])>.24:teleport+=1
 			history[id]=r.global_position
 			if r.vertical.state==r.vertical.State.AIR or r.vertical.state==r.vertical.State.PERCH:

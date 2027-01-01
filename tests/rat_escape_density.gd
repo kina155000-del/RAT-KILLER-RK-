@@ -34,7 +34,9 @@ func run()->void:
 		if i%12==0:
 			for r in rats:
 				if not is_instance_valid(r):continue
-				if absf(r.position.y-r.vertical.floor_y())>2.0:floor_errors+=1
+				if r.stairs.active:
+					if not r.stairs.supported(r.position):floor_errors+=1
+				elif absf(r.position.y-r.vertical.floor_y())>2.0:floor_errors+=1
 	var plans:=0
 	var noisy:=0
 	for r in rats:
@@ -44,7 +46,7 @@ func run()->void:
 	print("RK DENSITY: count=",rats.size()," tactical_plans=",plans," alarms=",noisy," max_plans_per_frame=",max_budget," simulation_wall_ms=",Time.get_ticks_msec()-t)
 	check(plans>=10 and noisy>=10,"large population actually reacts and plans")
 	check(max_budget<=2,"shared per-frame tactical budget enforced")
-	check(floor_errors==0,"sampled positions stay on their original storey")
+	check(floor_errors==0,"sampled positions stay on supported floors or stairs")
 	check(get_tree().get_nodes_in_group("rats").size()==200,"no despawns or disappearing escape targets")
 	print("RK RAT DENSITY ",checks-failures,"/",checks)
 	get_tree().quit(1 if failures else 0)

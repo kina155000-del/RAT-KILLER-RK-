@@ -45,7 +45,9 @@ func awake()->bool:return memory>0.0
 func frantic()->bool:return coward() and panic>.20 and awake()
 
 func remember(point:Vector3,seconds:float,intensity:float,motion:Vector3=Vector3.ZERO)->void:
-	threat=flat(point)
+	# Last observed real storey is retained, not projected onto this rat's
+	# floor. Cross-storey awareness still requires the actual open portal.
+	threat=Vector3(point.x,RKBasement.FLOOR_Y if point.y<-1.6 else 0.0,point.z)
 	memory=maxf(memory,seconds)
 	panic=maxf(panic,intensity)
 	threat_motion=Vector3(motion.x,0,motion.z).limit_length(4.5)
@@ -71,7 +73,7 @@ func tick(delta:float)->void:
 	if awareness_clock>0:return
 	awareness_clock=rat.rng.randf_range(.18,.30)
 	var p:Vector3=rat.player.global_position
-	var same_floor:=absf(p.y-floor_y())<1.45
+	var same_floor:=absf(p.y-rat.global_position.y)<1.45
 	var distance:=separation(p,rat.global_position)
 	visible_threat=false
 	var motion:=Vector3.ZERO
@@ -82,6 +84,14 @@ func tick(delta:float)->void:
 		visible_threat=not occluded(eye,p+Vector3.UP*.65)
 		if distance<2.5 or (visible_threat and distance<8.6) or (motion.length()>3.1 and distance<5.2):
 			remember(p,3.0 if distance>3.5 else 4.3,clampf(1.16-distance*.12,.27,1.0),motion)
+	elif is_instance_valid(rat.house.basement) and rat.global_position.distance_to(rat.stairs.own_portal())<6.0 and distance<8.6:
+		# Only perceive the other floor through the actual open stair. Solid
+		# floor/ceiling still blocks the sight ray everywhere else.
+		var opposite:Vector3=rat.house.rat_navigation.portal(not rat.basement_level)
+		if rat.house.basement.is_stair(p,.35) or p.distance_to(opposite)<3.0:
+			var eye:Vector3=rat.global_position+Vector3.UP*(.26*float(rat.data.size))
+			visible_threat=not occluded(eye,p+Vector3.UP*.65)
+			if visible_threat:remember(p,4.3,.75,motion)
 	# Player attack writes one short-lived alarm, not an O(N^2) rat broadcast.
 	var noise:Dictionary=rat.player.get_meta("rk_rat_noise",{})
 	if not noise.is_empty() and int(noise.frame)!=heard_frame:
@@ -99,6 +109,9 @@ func tick(delta:float)->void:
 func predicted_threat()->Vector3:
 	return threat+threat_motion*.32
 
+func cross_floor_threat()->bool:
+	return (threat.y<-1.6)!=rat.basement_level
+
 func reserve_route()->bool:
 	var frame:=Engine.get_physics_frames()
 	var stage:Node3D=rat.house
@@ -112,6 +125,7 @@ func reserve_route()->bool:
 
 func route(from:Vector3,to:Vector3)->Array[Vector3]:
 	var size:=float(rat.data.size)
+	if (from.y<-1.6)!=(to.y<-1.6):return rat.house.rat_navigation.cross_floor_route(from,to,size)
 	if rat.basement_level and is_instance_valid(rat.house.basement):
 		return rat.house.basement.route(from,to,size)
 	return rat.house.rat_navigation.route(from,to,size)
@@ -122,19 +136,25 @@ func valid(point:Vector3)->bool:
 func history_cost(point:Vector3)->float:
 	var cost:=0.0
 	for visited in recent:
-		cost+=maxf(0,1.6-separation(visited,point))*.65
+		cost+=maxf(0,1.6-visited.distance_to(point))*.65
 	return cost
 
 func estimate(point:Vector3,from:Vector3,kind:String,id:String)->float:
 	var d:=separation(point,predicted_threat())
 	var travel:=separation(from,point)
 	var bonus:=3.3 if kind=="hide" else (2.15 if kind=="passage" else .0)
+	if kind=="stairs":
+		# Leaving an exposed floor through a real reachable passage can
+		# be safer than hiding against a nearby wall.
+		d=point.distance_to(predicted_threat())
+		travel=rat.global_position.distance_to(rat.stairs.own_portal())+2.0
+		bonus=4.8
 	return d*.72-travel*.78+bonus-history_cost(point)-(2.7 if id==last_refuge and id!="" else 0.0)
 
 func add_candidate(items:Array[Dictionary],point:Vector3,from:Vector3,kind:String,id:String)->void:
-	point=flat(point)
-	if separation(point,from)<.38 or not valid(point):return
-	if separation(point,threat)<1.0:return
+	if kind!="stairs":point=flat(point)
+	if point.distance_to(from)<.38 or not valid(point):return
+	if point.distance_to(threat)<1.0:return
 	items.append({"point":point,"id":id,"kind":kind,"score":estimate(point,from,kind,id)})
 
 func candidates()->Array[Dictionary]:
@@ -156,6 +176,8 @@ func candidates()->Array[Dictionary]:
 			var far:=b if near==a else a
 			if separation(near,from)>5.5 or separation(far,threat)<separation(near,threat):continue
 			add_candidate(items,far,from,"passage",String(info.id))
+	if rat.stairs.available() and not cross_floor_threat() and from.distance_to(rat.stairs.own_portal())<6.0:
+		add_candidate(items,rat.stairs.other_goal(),from,"stairs","floor_transition")
 	# In the absence of a hideout, sample real ground beyond obstacles rather
 	# than repeatedly backing against the same wall. A* can detour to them.
 	var away:=(from-predicted_threat()).normalized()
@@ -186,7 +208,7 @@ func choose_route()->bool:
 		var prev:=from
 		for point in path:
 			length+=prev.distance_to(point)
-			nearest=minf(nearest,separation(point,predicted_threat()))
+			nearest=minf(nearest,point.distance_to(predicted_threat()))
 			prev=point
 		var exposure:=maxf(0,minf(3.0,separation(from,threat))-.38-nearest)
 		var shelter:bool=occluded(goal+Vector3.UP*.18,threat+Vector3.UP*.65)
@@ -218,11 +240,12 @@ func record_goal()->void:
 
 func route_unsafe()->bool:
 	if not managed_route or route_age<.65 or not awake():return false
+	if rat.stairs.active or rat.stairs.is_alignment():return false
 	if escape_kind=="hunt":return separation(rat.refuge_point,predicted_threat())>2.0
 	if rat.refuge_path.is_empty():return false
 	# Abandon a route intercepted by the moving player, but never reverse
 	# mid-arch where a long body needs to remain aligned.
-	if rat.is_passage_alignment():return false
+	if rat.is_passage_alignment() or rat.stairs.is_alignment() or rat.stairs.active:return false
 	var wp:Vector3=rat.refuge_path[0]
 	var next_risk:=separation(wp,predicted_threat())
 	return next_risk<1.12 and separation(rat.global_position,predicted_threat())>next_risk+.45
@@ -230,12 +253,17 @@ func route_unsafe()->bool:
 # Hostile mutations still bite; they can now navigate around a blocked
 # sightline instead of running straight into an interior wall.
 func choose_hunt()->bool:
-	if coward() or not awake() or visible_threat:return false
+	if coward() or not awake() or (visible_threat and not cross_floor_threat()):return false
 	var from:=flat(rat.global_position)
 	var target:=predicted_threat()
-	var away:=(from-target).normalized()
+	var away:=from-target
+	away.y=0.0
+	away=away.normalized()
+	if cross_floor_threat() and not rat.stairs.available():return false
 	for angle in [0.0,.75,-.75,1.6]:
 		var goal:=target+away.rotated(Vector3.UP,angle)*.90
+		if cross_floor_threat() and rat.house.basement.is_stair(goal,.3):
+			goal=rat.stairs.other_goal()
 		if not valid(goal):continue
 		var points:=route(from,goal)
 		if points.is_empty() or points.back().distance_to(goal)>.24:continue
@@ -273,7 +301,7 @@ func movement_probe(delta:float)->bool:
 	stuck_clock=0.0
 	var moved:=separation(stuck_origin,rat.global_position)
 	stuck_origin=rat.global_position
-	if not frantic() or rat.hiding or rat.held_time>0 or rat.is_passage_alignment():return false
+	if not frantic() or rat.hiding or rat.held_time>0 or rat.is_passage_alignment() or rat.stairs.is_alignment() or rat.stairs.active:return false
 	if moved>.28:return false
 	replans+=1
 	rat.route_clock=0.0

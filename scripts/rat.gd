@@ -36,7 +36,7 @@ func apply_arcade_status(kind:String,total:int)->void:
 		status_badge.mesh=diamond
 		status_badge.position=Vector3.UP*.54*float(data.size)
 		status_badge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		status_badge.layers=2 if basement_level else 1
+		status_badge.layers=visual_floor_layer
 		add_child(status_badge)
 	var tint:=StandardMaterial3D.new()
 	tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -67,6 +67,9 @@ var retained := false
 var last_impact:Dictionary={}
 var impact_fx:Node
 var basement_level:=false
+var visual_floor_layer:=1
+const Stairs=preload("res://scripts/rat_stairs.gd")
+var stairs:Stairs
 var refuge_path: Array[Vector3]=[]
 var refuge_point:=Vector3.ZERO
 var refuge_id: String=""
@@ -100,8 +103,10 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:b
 	hp = data.hp
 	house = stage
 	basement_level=basement_level or position.y<-1.60
+	visual_floor_layer=2 if basement_level else 1
 	player = target
 	vertical=Vertical.new(self)
+	stairs=Stairs.new(self)
 	speed_factor = factor
 	rng.randomize()
 	escape=Escape.new(self)
@@ -165,7 +170,13 @@ func set_visual_lod(level:int)->void:
 		head=visual_figure.find_child("RatHead",true,false) as Node3D
 	for mesh in visual_figure.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh.layers=2 if basement_level else 1
+		mesh.layers=visual_floor_layer
+
+func sync_visual_floor(value:int)->void:
+	if visual_floor_layer==value:return
+	visual_floor_layer=value
+	for view in model.find_children("*","VisualInstance3D",true,false):view.layers=value
+	if is_instance_valid(status_badge):status_badge.layers=value
 
 func refresh_visual_lod(delta:float)->void:
 	if not adaptive_visuals:return
@@ -198,6 +209,9 @@ func _physics_process(delta: float) -> void:
 	route_clock=maxf(0.0,route_clock-delta)
 	shortcut_clock-=delta
 	escape.tick(delta)
+	# While committed to the physical ramp the ordinary floor lock, jumps
+	# and route shortcuts must not compete with its supported locomotion.
+	if stairs!=null and stairs.tick(delta):return
 	var flat_threat:=Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
 	var visible_level:=absf(player.global_position.y-global_position.y)<1.5
 	if vertical!=null and vertical.tick(delta,player.global_position,flat_threat if visible_level else INF,held_time>0):
@@ -254,7 +268,7 @@ func _physics_process(delta: float) -> void:
 			route_clock=.85+rng.randf_range(0.0,.55)
 			escape.choose_route()
 		else:route_clock=.07+rng.randf_range(0,.07)
-	if data.damage>0 and lure_time<=0 and escape.awake() and escape.separation(global_position,escape.predicted_threat())<12.0 and not escape.visible_threat and route_clock<=0 and refuge_path.is_empty():
+	if data.damage>0 and lure_time<=0 and escape.awake() and escape.separation(global_position,escape.predicted_threat())<12.0 and (not escape.visible_threat or escape.cross_floor_threat()) and route_clock<=0 and refuge_path.is_empty():
 		if escape.reserve_route():
 			route_clock=1.1+rng.randf_range(0,.6)
 			escape.choose_hunt()
@@ -263,11 +277,11 @@ func _physics_process(delta: float) -> void:
 	var following:=not refuge_path.is_empty()
 	if following:
 		while not refuge_path.is_empty():
-			var tolerance:=.045 if is_passage_alignment() else .22
+			var tolerance:=.045 if is_passage_alignment() or stairs.is_alignment() else .22
 			if global_position.distance_to(refuge_path[0])>=tolerance:break
 			refuge_path.pop_front()
 		if refuge_path.is_empty():
-			if (explore!=null and explore.active_route) or refuge_is_passage or (escape.managed_route and escape.escape_kind in ["run","hunt"]):
+			if (explore!=null and explore.active_route) or refuge_is_passage or (escape.managed_route and escape.escape_kind in ["run","hunt","stairs"]):
 				leave_refuge(.2)
 			elif global_position.distance_to(refuge_point)<0.38:
 				hiding=true
@@ -278,11 +292,14 @@ func _physics_process(delta: float) -> void:
 				leave_refuge()
 			following=false
 		else:
+			if stairs.begin_if_needed():
+				stairs.tick(delta)
+				return
 			# Use at most three line-of-sight points to remove grid jitter.
 			if not Profile.performance_mode or shortcut_clock<=0.0:
 				shortcut_clock=.07 if flat_threat<5.0 and visible_level else .17
 				for i in 3:
-					if refuge_path.size()<2 or is_passage_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
+					if refuge_path.size()<2 or is_passage_alignment() or stairs.is_alignment() or not refuge_segment_clear(global_position,refuge_path[1]):break
 					refuge_path.pop_front()
 			direction=(refuge_path[0]-global_position).normalized()
 			direction.y=0
@@ -337,7 +354,7 @@ func _physics_process(delta: float) -> void:
 	# retains the existing smoothing; deliberate routes face their next waypoint.
 	if following:
 		var exact_heading:=atan2(-direction.x,-direction.z)
-		if explore==null or not explore.active_route or refuge_is_passage or is_passage_alignment():
+		if explore==null or not explore.active_route or refuge_is_passage or is_passage_alignment() or stairs.is_alignment():
 			rotation.y=exact_heading
 		else:
 			# Smooth the visible turning on a normal walk, but never compromise
@@ -408,6 +425,7 @@ func is_passage_alignment()->bool:
 	return not basement_level and refuge_path.size()>=2 and house.rat_navigation.passage_alignment(refuge_path[0],refuge_path[1])
 
 func refuge_segment_clear(a:Vector3,b:Vector3)->bool:
+	if absf(a.y-b.y)>.40:return false
 	if basement_level and is_instance_valid(house.basement):
 		return house.basement.segment_clear(a,b,float(data.size))
 	return house.rat_navigation.segment_clear(a,b,float(data.size))
@@ -459,6 +477,10 @@ func hit(amount: int, source:String="generic", point:Vector3=Vector3.INF, impuls
 	if escape!=null:escape.alert_from_hit()
 	if hp <= 0:
 		if visual_lod==2:set_visual_lod(1)
+		if stairs!=null and stairs.active:
+			# Keep the actual sloped support and choose the nearest storey
+			# only for the subsequent respawn bookkeeping, never relocate.
+			basement_level=global_position.y<-1.60
 		dead = true
 		arcade_statuses.clear()
 		if is_instance_valid(status_badge):

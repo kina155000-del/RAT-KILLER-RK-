@@ -36,7 +36,7 @@ func _init(owner:CharacterBody3D)->void:
 func floor_y()->float:return RKBasement.FLOOR_Y if rat.basement_level else 0.0
 
 func room_of(p:Vector3)->String:
-	if rat.basement_level:return "cellar_%s_%s"%[floori(p.x/3.3),floori(p.z/3.5)]
+	if p.y<-1.60:return "cellar_%s_%s"%[floori(p.x/3.3),floori(p.z/3.5)]
 	var room:=RKHouseLayout.room_at(p)
 	if room!="":return room
 	# Wall/door thresholds are tiny unlabelled gaps between authored rooms.
@@ -69,8 +69,8 @@ func memory_penalty(p:Vector3)->float:
 	for point in failed:penalty+=maxf(0.0,1.65-point.distance_to(p))*2.1
 	return penalty
 
-func add_candidate(items:Array[Dictionary],p:Vector3,id:String,passage:bool=false)->void:
-	p.y=floor_y()
+func add_candidate(items:Array[Dictionary],p:Vector3,id:String,passage:bool=false,cross_floor:bool=false)->void:
+	if not cross_floor:p.y=floor_y()
 	var distance:=rat.global_position.distance_to(p)
 	if distance<1.10 or distance>8.7:return
 	if not rat.house.rat_clear_at(p,float(rat.data.size),true):return
@@ -79,6 +79,10 @@ func add_candidate(items:Array[Dictionary],p:Vector3,id:String,passage:bool=fals
 	var novelty:=.95/(1.0+float(rooms.get(room,0)))
 	var score:=novelty+(.85 if room!=last_room else 0.0)+(.42 if passage else 0.0)
 	score+=heading*.28-absf(distance-3.1)*.25-memory_penalty(p)+rat.rng.randf_range(-.25,.25)
+	if cross_floor:
+		# A nearby stair is another interesting path, not a mandatory trip
+		# for the entire population. Per-rat cooldown and history avoid ping-pong.
+		score+=2.45-maxf(0.0,rat.global_position.distance_to(rat.stairs.own_portal())-2.5)*.30
 	items.append({"p":p,"id":id,"passage":passage,"score":score})
 
 func pick_path()->bool:
@@ -100,6 +104,8 @@ func pick_path()->bool:
 			var near:=a if from.distance_to(a)<from.distance_to(b) else b
 			if near.distance_to(from)>3.5:continue
 			add_candidate(candidates,b if near==a else a,String(opening.id),true)
+	if rat.stairs.available() and from.distance_to(rat.stairs.own_portal())<6.3:
+		add_candidate(candidates,rat.stairs.other_goal(),"stairs",false,true)
 	# Local alternatives encourage natural small trips even when a closed door
 	# isolates a room. No fake route: the physical navigation still checks it.
 	for i in 6:
@@ -157,14 +163,14 @@ func tick(delta:float)->void:
 	if active_route:
 		route_time+=delta
 		probe_time+=delta
-		if probe_time>=.95 and not rat.is_passage_alignment():
+		if probe_time>=.95 and not rat.is_passage_alignment() and not rat.stairs.is_alignment():
 			if probe_point.distance_to(rat.global_position)<.18:
 				detours+=1
 				rat.leave_refuge(.15)
 			probe_time=0.0
 			probe_point=rat.global_position
 		# Bound a calm excursion even if door state changes mid-route.
-		if active_route and route_time>15.0 and not rat.is_passage_alignment():
+		if active_route and route_time>15.0 and not rat.is_passage_alignment() and not rat.stairs.is_alignment():
 			detours+=1
 			rat.leave_refuge(.15)
 		return

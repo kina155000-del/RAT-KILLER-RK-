@@ -52,7 +52,7 @@ func run()->void:
 		for r in rats:
 			if r.explore.pause>0.0:
 				if r.velocity.length()<.01:pause_frames+=1
-			if absf(r.position.y-r.vertical.floor_y())>.06:floor_errors+=1
+			if not r.stairs.supported(r.position):floor_errors+=1
 			var id:=r.get_instance_id()
 			if recent.has(id) and r.position.distance_to(recent[id])>.22:discontinuities+=1
 			recent[id]=r.position
@@ -85,6 +85,10 @@ func run()->void:
 	# Force a real observed threat near a freely walking rat (only player
 	# changes location); no external goal or movement override.
 	var witness:=rats[1]
+	for r in rats:
+		if not r.stairs.active:
+			witness=r
+			break
 	var base:=witness.global_position
 	var near:=base+Vector3(1.6,0,0)
 	if not stage.clear_at(near):near=base+Vector3(-1.6,0,0)

@@ -2,6 +2,11 @@ class_name RKRatNavigation
 extends RefCounted
 ## Lightweight shared 2D route cache for floor-level rodent motion. Actual
 ## CharacterBody3D collision still decides whether a rodent can fit.
+# Real endpoints on the flat supports at either end of the authored ramp.
+# Both floor A* caches remain 2D; only deliberate routes may use this link.
+const UPPER_PORTAL:=Vector3(4.40,0.0,RKBasement.STAIR_Z)
+const LOWER_PORTAL:=Vector3(9.50,RKBasement.FLOOR_Y,RKBasement.STAIR_Z)
+const LOWER_APPROACH:=Vector3(9.50,RKBasement.FLOOR_Y,-5.55)
 const CELL:=0.40
 const REGION:=Rect2i(-33,-31,67,63)
 var house: Node3D
@@ -81,10 +86,57 @@ func _nearest(grid: AStarGrid2D,p: Vector3,size: float) -> Variant:
 				closest=id
 	return closest
 
+func portal(lower:bool)->Vector3:
+	return LOWER_PORTAL if lower else UPPER_PORTAL
+
+func other_floor_goal(lower:bool)->Vector3:
+	# Continue onto a clear, ordinary roaming aisle after crossing rather
+	# than immediately turn around at the edge of the stair.
+	return Vector3(3.35,0.0,RKBasement.STAIR_Z) if lower else Vector3(9.50,RKBasement.FLOOR_Y,-5.25)
+
+func portal_pair(a:Vector3,b:Vector3)->bool:
+	return (a.distance_to(UPPER_PORTAL)<.035 and b.distance_to(LOWER_PORTAL)<.035) or (a.distance_to(LOWER_PORTAL)<.035 and b.distance_to(UPPER_PORTAL)<.035)
+
+func landing_alignment(a:Vector3,b:Vector3)->bool:
+	return (a.distance_to(LOWER_APPROACH)<.035 and b.distance_to(LOWER_PORTAL)<.035) or (a.distance_to(LOWER_PORTAL)<.035 and b.distance_to(LOWER_APPROACH)<.035)
+
+func cross_floor_route(from:Vector3,to:Vector3,size:float)->Array[Vector3]:
+	var result:Array[Vector3]=[]
+	if not is_instance_valid(house.basement):return result
+	var source_lower:=from.y<-1.6
+	var target_lower:=to.y<-1.6
+	if source_lower==target_lower:return result
+	var entry:=portal(source_lower)
+	var exit:=portal(target_lower)
+	var first_goal:=LOWER_APPROACH if source_lower else entry
+	# The lower rail ends near the side approach: turn onto the flat
+	# landing before heading towards the slope, not diagonally around it.
+	var first:Array[Vector3]=house.basement.route(from,first_goal,size) if source_lower else route(from,first_goal,size)
+	if first.is_empty():
+		if from.distance_to(first_goal)>.12:return result
+		first.append(first_goal)
+	if first.back().distance_to(first_goal)>.08:return result
+	if source_lower:
+		if not house.basement.segment_clear(LOWER_APPROACH,entry,size):return result
+		first.append(entry)
+	var second_start:=LOWER_APPROACH if target_lower else exit
+	var second:Array[Vector3]=house.basement.route(second_start,to,size) if target_lower else route(second_start,to,size)
+	if second.is_empty() and second_start.distance_to(to)>.12:return result
+	if not second.is_empty() and second.back().distance_to(to)>.12:return result
+	result.assign(first)
+	result.append(exit)
+	if target_lower:
+		if not house.basement.segment_clear(exit,LOWER_APPROACH,size):return []
+		result.append(LOWER_APPROACH)
+	for point in second:
+		if result.back().distance_to(point)>.02:result.append(point)
+	return result
+
 # Explicit passage escape destinations retain their near-side centering
 # waypoint. A long rectangular body must face along the arch, not clip
 # the upper corner while taking a diagonal shortcut.
 func route(from: Vector3,to: Vector3,size: float) -> Array[Vector3]:
+	if (from.y<-1.6)!=(to.y<-1.6):return cross_floor_route(from,to,size)
 	for opening in house.rat_passages:
 		var a: Vector3=opening.a
 		var b: Vector3=opening.b

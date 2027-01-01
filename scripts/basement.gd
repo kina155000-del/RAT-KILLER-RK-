@@ -1,7 +1,7 @@
 class_name RKBasement
 extends Node3D
 ## A separate physical lower storey. Main-house nav coordinates remain y=0;
-## lower rodents use their own floor and footprints, never the stairwell.
+## lower rodents use their own floor and footprints; the physical stair is a separate portal.
 const DEPTH:float=3.25
 const FLOOR_Y:float=-DEPTH
 const STAIR_X0:float=5.05
@@ -30,6 +30,11 @@ func is_stair(point:Vector3,radius:float=0.0)->bool:
 
 func stair_surface(x:float)->float:
 	return -DEPTH*clampf((x-STAIR_X0)/(STAIR_X1-STAIR_X0),0.0,1.0)
+
+# The last part of the opening is a genuine flat landing beyond the
+# sloping collider. Permit floor routes here, not beneath/along its side.
+func lower_rat_landing(p:Vector3,radius:float)->bool:
+	return p.y<FLOOR_Y+.20 and p.x>=STAIR_X1+radius+.07 and p.x<ROOM.end.x-radius-.19
 
 func on_stair_surface(p:Vector3)->bool:
 	return is_stair(p) and absf(p.y-stair_surface(p.x))<.27
@@ -275,7 +280,7 @@ func crate(base:Vector3,dims:Vector3,blocking:bool=true)->void:
 func clear_at(p:Vector3,radius:float=.42,exclude_stair:bool=true,body_height:float=0.0)->bool:
 	var xy:=Vector2(p.x,p.z)
 	if not ROOM.grow(-radius-.19).has_point(xy):return false
-	if exclude_stair and is_stair(p,radius):return false
+	if exclude_stair and is_stair(p,radius) and not lower_rat_landing(p,radius):return false
 	for i in obstacle_index.candidates(obstacles,xy,radius):
 		if obstacles[i].grow(radius).has_point(xy):return false
 	for i in overhead_index.candidates(overheads,xy,radius,"rect"):
@@ -287,7 +292,7 @@ func spawn_point(size:float,away:Vector3)->Vector3:
 	var radius:=.36*size
 	for i in 160:
 		var point:=Vector3(rng.randf_range(ROOM.position.x+.55,ROOM.end.x-.55),FLOOR_Y,rng.randf_range(ROOM.position.y+.55,ROOM.end.y-.55))
-		if clear_at(point,radius,true,.455*size) and point.distance_to(away)>2.2:return point
+		if clear_at(point,radius,true,.455*size) and not is_stair(point,radius) and point.distance_to(away)>2.2:return point
 	# Guaranteed clear lower aisle between shelves and ramp, not a floor jump.
 	return Vector3(4.8,FLOOR_Y,-.25)
 
