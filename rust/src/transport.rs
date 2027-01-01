@@ -176,9 +176,9 @@ impl RKLogisticsAssistant {
             .at(tier as usize)
             .to::<VarDictionary>();
         let mut nav = shared.unwrap_or_else(|| {
-            script("res://scripts/logistics_navigation.gd")
-                .call("new", &[house.to_variant()])
-                .to::<Gd<Object>>()
+            let mut nav=crate::logistics_navigation::RKLogisticsNavigation::new_gd();
+            nav.bind_mut().configure(house.clone());
+            nav.upcast::<Object>()
         });
         {
             let mut s = this.bind_mut();

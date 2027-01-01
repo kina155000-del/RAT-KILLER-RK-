@@ -22,13 +22,12 @@ var assistant:Node3D
 var collector:Node3D
 var assistants:Array[Node3D]=[]
 var collectors:Array[Node3D]=[]
-var helper_navigation:LogisticsNavigation
+var helper_navigation:RKLogisticsNavigation
 var bag_claims:Dictionary={}
 var corpse_claims:Dictionary={}
 var combat_claims:Dictionary={}
 var claim_motion:Dictionary={}
 
-const LogisticsNavigation=preload("res://scripts/logistics_navigation.gd")
 var assisted_bags:=0
 var next_bag:=1
 var delivered:=0
@@ -166,9 +165,10 @@ func bag_mesh(parent: Node3D) -> Node3D:
 	RKVisuals.shape(bag,"sphere",Vector3(0,0.56,0),Vector3(0.14,0.12,0.14),Color(0.21,0.28,0.29))
 	return bag
 
-func shared_navigation()->LogisticsNavigation:
+func shared_navigation()->RKLogisticsNavigation:
 	if helper_navigation==null:
-		helper_navigation=LogisticsNavigation.new(stage)
+		helper_navigation=RKLogisticsNavigation.new()
+		helper_navigation.configure(stage)
 		helper_navigation.configure_parking(vehicle)
 	return helper_navigation
 
