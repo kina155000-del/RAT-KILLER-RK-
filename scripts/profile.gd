@@ -1,13 +1,15 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 8
+const SCHEMA_VERSION = 9
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
 var matches: int = 0
 var wins: int = 0
 var career:Array=RKRules.career_empty()
+# Owner-requested access override; not a career certification or shop licence.
+var all_missions_unlocked:=false
 var equipment: Dictionary = {}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
@@ -38,7 +40,7 @@ func _ready() -> void:
 	load_profile()
 
 func _defaults() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),
+	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),"all_missions_unlocked":false,
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap","equipment":{},
 		"controls":{},"performance_mode":true,"fps_limit":60,"render_percent":0,"performance_overlay":false,"vsync_enabled":true,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
@@ -56,7 +58,7 @@ func _half(value: float) -> float:
 	return floorf(clampf(value,0.0,float(MAX_COUNTER))*2.0)*0.5
 
 func _snapshot() -> Dictionary:
-	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),
+	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),"all_missions_unlocked":all_missions_unlocked,
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
 		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"render_percent":render_percent,"performance_overlay":performance_overlay,"vsync_enabled":vsync_enabled,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
@@ -67,6 +69,7 @@ func _apply(data: Dictionary) -> void:
 	matches=data.matches
 	wins=data.wins
 	career=data.get("career",RKRules.career_empty()).duplicate(true)
+	all_missions_unlocked=data.get("all_missions_unlocked",false)
 	weapons=data.weapons.duplicate(true)
 	suits=data.suits.duplicate(true)
 	equipped_weapon=data.equipped_weapon
@@ -128,6 +131,9 @@ func _read_candidate(path: String) -> Dictionary:
 			if not saved_career[d] is Array:continue
 			for m in mini(3,saved_career[d].size()):
 				data.career[d][m]=_whole(saved_career[d][m],0,0,1000000)
+	var mission_override:Variant=raw.get("all_missions_unlocked",false)
+	if version>=9 and mission_override is bool:
+		data.all_missions_unlocked=mission_override
 	var loaded: Variant=raw.get("weapons",{})
 	if loaded is Dictionary:
 		for id in RKRules.WEAPON_ORDER:
@@ -344,8 +350,11 @@ func reset_controls()->bool:
 func unlocked_difficulty()->int:
 	return RKRules.unlocked_difficulty(career)
 
+func available_difficulty()->int:
+	return RKRules.DIFFICULTIES.size()-1 if all_missions_unlocked else unlocked_difficulty()
+
 func can_play(difficulty:int,mode:int)->bool:
-	return difficulty>=0 and difficulty<=unlocked_difficulty() and mode>=0 and mode<RKRules.MODES.size()
+	return difficulty>=0 and difficulty<=available_difficulty() and mode>=0 and mode<RKRules.MODES.size()
 
 func equipment_lock(id:String,level:int)->String:
 	var target:=RKRules.equipment_license(id,level)
@@ -486,7 +495,7 @@ func settle(earned: float, kills: int, success: bool, session_id: int, difficult
 # purchases; these do not change career statistics or multiply mission payouts.
 func redeem_secret_code(raw_code: String) -> Dictionary:
 	var code:=raw_code.strip_edges().to_upper()
-	if code not in ["RKMAX","RK10000"]:
+	if code not in ["RKMAX","RK10000","RKALL"]:
 		return {"ok":false,"message":"Código no reconocido."}
 	if active_session!=0:
 		return {"ok":false,"message":"Termina tu misión antes de canjear."}
@@ -498,6 +507,8 @@ func redeem_secret_code(raw_code: String) -> Dictionary:
 		if coins>float(MAX_COUNTER)-10000.0:
 			return {"ok":false,"message":"No hay espacio para otras 10.000 monedas."}
 		coins+=10000.0
+	elif code=="RKALL":
+		all_missions_unlocked=true
 	else:
 		for id in RKRules.WEAPON_ORDER:
 			weapons[id]=RKRules.MAX_WEAPON_LEVEL
@@ -507,4 +518,6 @@ func redeem_secret_code(raw_code: String) -> Dictionary:
 			equipment[id]=RKRules.EQUIPMENT_UPGRADES[id].values.size()
 	if not _commit(before):
 		return {"ok":false,"message":save_error if not save_error.is_empty() else "No se pudo guardar el canje."}
+	if code=="RKALL":
+		return {"ok":true,"message":"¡Todas las misiones desbloqueadas! Tu historial y equipo se conservan."}
 	return {"ok":true,"message":"+10.000 monedas añadidas." if code=="RK10000" else "¡Armería, trajes, trampas y equipo al máximo!"}

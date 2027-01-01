@@ -129,6 +129,10 @@ jobs:
           grep -E '^RK RAT SIZE ([0-9]+)/\1$' logs/rat-size.log
           LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret-codes.log
           grep -Fx 'RK SECRET CODES 38/38' logs/secret-codes.log
+          LIBGL_ALWAYS_SOFTWARE=1 RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/mission_unlock.tscn 2>&1 | tee logs/mission-unlock.log
+          grep -Fx 'RK MISSION CODE 26/26' logs/mission-unlock.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_code_qa" timeout -k 10s 90s godot --headless --path . res://tests/mission_unlock.tscn -- verify 2>&1 | tee logs/mission-unlock-restart.log
+          grep -Fx 'RK MISSION CODE 4/4' logs/mission-unlock-restart.log
           RK_ISOLATED_TEST=1 RK_PROFILE_FIX_QA=1 XDG_DATA_HOME="$qa/rk_profile_precision_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/profile_save_precision.tscn 2>&1 | tee logs/profile-precision.log
           grep -Fx 'RK PROFILE SAVE PRECISION 27/27' logs/profile-precision.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_rat_density_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/rat_escape_density.tscn 2>&1 | tee logs/rat-density.log
@@ -147,7 +151,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,mission-unlock,mission-unlock-restart,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

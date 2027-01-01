@@ -376,15 +376,17 @@ func options(parent: Node,items: Array,selected: int,change: Callable) -> Option
 func show_match_setup() -> void:
 	var list := page("PREPARAR CONTRATO","La casa · Cocina, sala, dormitorio, cuarto de servicio y jardín")
 	label(list,"Dificultad",18,MUTED)
-	var highest:=Profile.unlocked_difficulty()
+	var highest:=Profile.available_difficulty()
 	difficulty=clampi(difficulty,0,highest)
 	mode=clampi(mode,0,2)
 	var names: Array = []
 	for i in RKRules.DIFFICULTIES.size():
 		names.append(RKRules.DIFFICULTIES[i].name+(" · BLOQUEADO" if i>highest else ""))
 	var diff_select:=options(list,names,difficulty,func(i: int): difficulty=i; show_match_setup())
-	for i in range(highest+1,5):diff_select.set_item_disabled(i,true)
-	if highest<4:
+	for i in range(highest+1,RKRules.DIFFICULTIES.size()):diff_select.set_item_disabled(i,true)
+	if Profile.all_missions_unlocked and Profile.unlocked_difficulty()<RKRules.DIFFICULTIES.size()-1:
+		label(list,"Acceso por código: todas las misiones. Las licencias del equipo se consiguen jugando.",16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	elif highest<RKRules.DIFFICULTIES.size()-1:
 		var career_text:=label(list,RKRules.difficulty_requirement(Profile.career,highest+1),16,GOLD)
 		career_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	else:label(list,"Licencia máxima: Infestación",16,GOLD)
@@ -511,6 +513,8 @@ func show_stats() -> void:
 		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
 	label(list,"LICENCIAS DE CARRERA",19,GOLD)
+	if Profile.all_missions_unlocked:
+		label(list,"Todas las misiones disponibles por código. Estas licencias reflejan tu progreso real.",16,GOLD).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for d in 5:
 		var total:=RKRules.career_total(Profile.career,d)
 		var progress:="%d misiones certificadas" % total
