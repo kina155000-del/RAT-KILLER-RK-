@@ -31,6 +31,33 @@ var retry:Dictionary={}
 var floor_layer:=1
 var gesture:=0.0
 var gesture_pick:=true
+var idle_start:float=-1.0
+var park_retry:=0.0
+var parked_count:=0
+const PARKING_TARGET:=-2
+const PARKED_TARGET:=-3
+
+func has_work()->bool:
+	if active_bag!=0 or pending_bag!=0:return true
+	for rec in cleanup.records.values():
+		if rec.state=="floor":return true
+	return false
+
+func idle_parking()->void:
+	if has_work():
+		idle_start=-1.0
+		return
+	if idle_start<0.0:idle_start=clock
+	if clock-idle_start<1.4 or clock<park_retry:return
+	if not navigation.prepared:
+		navigation.prepare_step(128)
+		return
+	var route:=navigation.parking_route(global_position,vehicle,"collector")
+	if route.is_empty():
+		park_retry=clock+1.1
+		return
+	path=route;path_index=0;target_id=PARKING_TARGET;blocked_time=0.0
+
 
 func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shared:Navigation)->void:
 	cleanup=manager
@@ -39,6 +66,7 @@ func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shar
 	tier=clampi(level,1,3)
 	spec=RKRules.COLLECTORS[tier]
 	navigation=shared
+	navigation.configure_parking(vehicle)
 	name="CollectorRobot"
 	collision_layer=2
 	collision_mask=1
@@ -94,6 +122,7 @@ func collect_nearby()->bool:
 	target_id=0
 	path.clear()
 	idle_since=clock
+	idle_start=-1.0
 	action_delay=float(spec.delay)
 	gesture=.32
 	gesture_pick=true
@@ -113,6 +142,7 @@ func toss_working_bag()->bool:
 
 func choose_work()->void:
 	if action_delay>0.0 or pending_bag!=0:return
+	if has_work():idle_start=-1.0
 	if remaining()==0:
 		if not toss_working_bag():
 			plan_drop_area()
@@ -144,6 +174,7 @@ func choose_work()->void:
 		var exit_route:=navigation.idle_stair_exit(self)
 		if not exit_route.is_empty():
 			path=exit_route;path_index=0;target_id=-1;blocked_time=0.0
+		else:idle_parking()
 	decision_delay=.4
 
 func plan_drop_area()->void:
@@ -204,6 +235,10 @@ func _physics_process(delta:float)->void:
 	if target_id>0 and (not cleanup.records.has(target_id) or cleanup.records[target_id].state!="floor"):
 		target_id=0
 		path.clear()
+	if target_id in [PARKING_TARGET,PARKED_TARGET] and decision_delay<=0.0:
+		decision_delay=.28
+		if has_work():
+			target_id=0;path.clear();decision_delay=0;idle_start=-1.0
 	var collected:=collect_nearby()
 	if not collected and target_id==0 and decision_delay<=0.0:choose_work()
 	var stair_waiting:=navigation.stair_wait(self,path,path_index)
@@ -221,7 +256,9 @@ func _physics_process(delta:float)->void:
 				if not waiting:velocity.x=walk.x;velocity.z=walk.z
 				else:blocked_time+=delta*.45
 				navigation.face_step(self,next,delta)
-		elif target_id!=0:
+		elif target_id==PARKING_TARGET:
+			target_id=PARKED_TARGET;path.clear();parked_count+=1;decision_delay=.28
+		elif target_id!=0 and target_id!=PARKED_TARGET:
 			if target_id>0:retry[target_id]=clock+6.0
 			target_id=0
 			path.clear()
@@ -242,6 +279,7 @@ func _physics_process(delta:float)->void:
 		if not retreat.is_empty():
 			path=retreat;path_index=0;target_id=-1
 		else:
+			if target_id==PARKING_TARGET:park_retry=clock+1.1
 			target_id=0
 			path.clear()
 			decision_delay=.7

@@ -13,6 +13,36 @@ var sample_index:=0
 var link_index:=0
 var keys:Array=[]
 var probe:PhysicsShapeQueryParameters3D
+# Reservation strip (graph nodes), kept clear of all working paths even
+# before a helper reaches its assigned waiting position.
+var parking_slots:Array[Vector3]=[]
+var parking_nodes:Dictionary={}
+
+func configure_parking(truck:RKExtractionVehicle)->void:
+	if not parking_slots.is_empty():return
+	for role in ["transport","collector","combat"]:
+		parking_slots.append(truck.helper_parking_position(role))
+
+func _parking_index(p:Vector3)->int:
+	var best:=.96
+	var slot:=-1
+	for i in parking_slots.size():
+		var gap:=p.distance_to(parking_slots[i])
+		if gap<best:best=gap;slot=i
+	return slot
+
+func _prepare_parking_nodes()->void:
+	if not parking_nodes.is_empty():return
+	for i in parking_slots.size():
+		var nearby:Array[int]=[]
+		for item in _nearby(parking_slots[i],1.42,.35):
+			var point:Vector3=item.point
+			# Keep the x=4m approach corridor open; no route cuts
+			# diagonally through the neighboring robot's waiting cell.
+			if point.x>parking_slots[i].x-.95 and absf(point.z-parking_slots[i].z)<1.15:
+				nearby.append(item.id)
+		parking_nodes[i]=nearby
+
 # Shared single-file service lane. Robots have no dynamic collision with
 # one another, so a reservation keeps opposing missions off the same
 # physical slope instead of letting their models intersect.
@@ -288,15 +318,36 @@ func _nearby(p:Vector3,radius:float,height:float)->Array[Dictionary]:
 	result.sort_custom(func(a:Dictionary,b:Dictionary):return a.distance<b.distance)
 	return result
 
-func route(from:Vector3,to:Vector3,cargo_target:bool=false)->PackedVector3Array:
+func route(from:Vector3,to:Vector3,cargo_target:bool=false,parking_goal:bool=false)->PackedVector3Array:
+	if not prepared:return PackedVector3Array()
+	_prepare_parking_nodes()
+	var source_slot:=_parking_index(from)
+	var goal_slot:=_parking_index(to) if parking_goal else -1
+	# Temporary graph masks are synchronous; always restore before another
+	# NPC can plan. A worker can exit its own reserved cell, while all other
+	# parked cells are avoided during both travel and active work.
+	var disabled:Array[int]=[]
+	for i in parking_nodes:
+		if i==source_slot or i==goal_slot:continue
+		for id:int in parking_nodes[i]:
+			if not graph.is_point_disabled(id):
+				graph.set_point_disabled(id,true)
+				disabled.append(id)
+	var result:=_route(from,to,cargo_target)
+	for id in disabled:graph.set_point_disabled(id,false)
+	return result
+
+func _route(from:Vector3,to:Vector3,cargo_target:bool=false)->PackedVector3Array:
 	if not prepared:return PackedVector3Array()
 	var sources:=_nearby(from,.86,.55)
-	var goals:=_nearby(to,1.14,1.0 if not cargo_target else .50)
+	var goals:=_nearby(to,1.27 if _parking_index(to)>=0 else 1.14,1.0 if not cargo_target else .50)
 	for src in sources.slice(0,8):
+		if graph.is_point_disabled(src.id):continue
 		if not _source_connection(from,src.point):continue
 		var line:=PhysicsRayQueryParameters3D.create(from+Vector3.UP*.60,src.point+Vector3.UP*.60,1,door_rids)
 		if not stage.get_world_3d().direct_space_state.intersect_ray(line).is_empty():continue
-		for dst in goals.slice(0,12):
+		for dst in goals.slice(0,16):
+			if graph.is_point_disabled(dst.id):continue
 			# A pickup has to be reachable from a real adjacent standing point.
 			if not cargo_target:
 				var q:=PhysicsRayQueryParameters3D.create(dst.point+Vector3.UP*.50,to+Vector3.UP*.23,1,door_rids)
@@ -304,3 +355,16 @@ func route(from:Vector3,to:Vector3,cargo_target:bool=false)->PackedVector3Array:
 			var path:=graph.get_point_path(src.id,dst.id)
 			if not path.is_empty():return path
 	return PackedVector3Array()
+
+# Parking is an exact reserved endpoint, never the broad nearest cargo
+# fallback. A west-side approach leaves stationary helpers out of traffic.
+func parking_route(from:Vector3,truck:RKExtractionVehicle,role:String)->PackedVector3Array:
+	var goal:=truck.helper_parking_position(role)
+	var approach:=goal+Vector3(-1.2,0,0)
+	var route_to:=route(from,approach,true)
+	if route_to.is_empty() or route_to[-1].distance_to(approach)>.18:return PackedVector3Array()
+	var last:Vector3=route_to[-1]
+	var route_end:=route(last,goal,true,true)
+	if route_end.is_empty() or route_end[-1].distance_to(goal)>.18:return PackedVector3Array()
+	for i in range(1,route_end.size()):route_to.append(route_end[i])
+	return route_to

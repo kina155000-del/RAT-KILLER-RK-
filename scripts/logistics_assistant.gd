@@ -28,6 +28,32 @@ var status_lights:Array[MeshInstance3D]=[]
 var beacon:Node3D
 var wheels:Array[Node3D]=[]
 var chassis:Node3D
+var idle_start:float=-1.0
+var park_retry:=0.0
+var parked_count:=0
+
+func has_work()->bool:
+	if not cargo.is_empty():return true
+	if vehicle.free_bags()==0:return false
+	for bag in cleanup.bags.values():
+		if bag.state=="floor":return true
+	return false
+
+func idle_parking()->void:
+	if has_work():
+		idle_start=-1.0
+		return
+	if idle_start<0.0:idle_start=clock
+	if clock-idle_start<1.4 or clock<park_retry:return
+	if not navigation.prepared:
+		navigation.prepare_step(128)
+		return
+	var route:=navigation.parking_route(global_position,vehicle,"transport")
+	if route.is_empty():
+		park_retry=clock+1.1
+		return
+	path=route;path_index=0;destination="parking";target_id=0;blocked_time=0.0
+
 
 func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int)->void:
 	cleanup=manager
@@ -50,6 +76,7 @@ func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int)->vo
 	# Park beside the gate-side loading position, not in the player's view.
 	global_position=vehicle.load_position()+Vector3(-.65,.12,-.55)
 	navigation=Navigation.new(stage)
+	navigation.configure_parking(vehicle)
 	build_model()
 	refresh_cargo()
 
@@ -96,7 +123,8 @@ func grab_nearby()->void:
 			cargo.append(id)
 			refresh_cargo()
 			action_delay=float(spec.delay)
-			if destination=="bag":
+			if destination in ["bag","parking","parked"]:
+				idle_start=-1.0
 				destination="idle"
 				path.clear()
 			return
@@ -130,12 +158,15 @@ func plan(to:Vector3,kind:String,id:int=0)->bool:
 
 func choose_work()->void:
 	if action_delay>0.0:return
+	if has_work():idle_start=-1.0
 	if vehicle.free_bags()==0:
 		if not cargo.is_empty():return_cargo()
 		var exit_route:=navigation.idle_stair_exit(self)
 		if not exit_route.is_empty():
 			path=exit_route;path_index=0;destination="stair_exit";blocked_time=0.0
-		else:destination="idle";path.clear();decide_in=.55
+		else:
+			destination="idle";path.clear();decide_in=.55
+			idle_parking()
 		return
 	var candidates:Array[Dictionary]=[]
 	if cargo.size()<mini(int(spec.bags),vehicle.free_bags()):
@@ -165,6 +196,7 @@ func choose_work()->void:
 		return
 	destination="idle"
 	decide_in=.55
+	idle_parking()
 
 func return_cargo()->void:
 	for id in cargo.duplicate():
@@ -223,6 +255,10 @@ func _physics_process(delta:float)->void:
 	if destination=="bag" and (vehicle.free_bags()<=cargo.size() or not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor"):
 		destination="idle"
 		path.clear()
+	if destination in ["parking","parked"] and decide_in<=0.0:
+		decide_in=.28
+		if has_work():
+			destination="idle";path.clear();decide_in=0;idle_start=-1.0
 	if destination=="idle" and decide_in<=0.0:choose_work()
 	var stair_waiting:=navigation.stair_wait(self,path,path_index)
 	if path_index<path.size() and destination!="idle" and not stair_waiting:
@@ -240,6 +276,8 @@ func _physics_process(delta:float)->void:
 			navigation.face_step(self,next,delta)
 	elif destination!="idle" and not stair_waiting:
 		if action_delay<=0:
+			if destination=="parking":
+				destination="parked";path.clear();parked_count+=1
 			if destination=="stair_exit":
 				destination="idle";path.clear();decide_in=.2
 			if destination=="bag":
@@ -287,7 +325,8 @@ func _physics_process(delta:float)->void:
 			# Preserve every carried bag while backing off a blocked stair.
 			path=retreat;path_index=0;destination="stair_exit";blocked_time=0.0
 		else:
-			if destination!="bag" and not navigation.in_stair_lane(global_position):return_cargo()
+			if destination=="parking":park_retry=clock+1.1
+			if destination!="bag" and not cargo.is_empty() and not navigation.in_stair_lane(global_position):return_cargo()
 			destination="idle"
 			path.clear()
 			decide_in=.7

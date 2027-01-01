@@ -32,6 +32,34 @@ var pulse_color:=Color(.30,.92,.85)
 var pulse_count:=0
 var floor_layer:=1
 var retry:Dictionary={}
+var idle_start:float=-1.0
+var park_retry:=0.0
+var parking:=false
+var parked:=false
+var parked_count:=0
+
+func cancel_parking()->void:
+	if parking or parked:
+		parking=false;parked=false;path.clear();waypoint=0
+		plan_clock=0
+	idle_start=-1.0
+
+func idle_parking()->void:
+	if parking or parked:return
+	if idle_start<0.0:idle_start=phase
+	if phase-idle_start<1.4 or phase<park_retry:return
+	if not navigation.prepared:
+		navigation.prepare_step(128)
+		return
+	var route:=navigation.parking_route(global_position,game.vehicle,"combat")
+	if route.is_empty():
+		park_retry=phase+1.1
+		return
+	path=route;waypoint=0;parking=true;parked=false;blocked=0
+
+func finish_parking()->void:
+	if parking and waypoint>=path.size():
+		parking=false;parked=true;path.clear();waypoint=0;parked_count+=1
 
 func setup(owner:Node,level:int)->void:
 	game=owner;stage=game.stage
@@ -48,6 +76,7 @@ func setup(owner:Node,level:int)->void:
 	global_position=game.vehicle.load_position()+Vector3(-.65,.12,.70)
 	# Reuse the transport employee's lazily generated graph, when present.
 	navigation=game.cleanup.assistant.navigation if is_instance_valid(game.cleanup.assistant) else (game.cleanup.collector.navigation if is_instance_valid(game.cleanup.collector) else Navigation.new(stage))
+	navigation.configure_parking(game.vehicle)
 	make_model()
 
 func make_model()->void:
@@ -86,7 +115,8 @@ func show_arcade_pulse(point:Vector3)->void:
 	tween.tween_callback(pulse.queue_free)
 
 func cease()->void:
-	stopped=true;target=null;path.clear();velocity=Vector3.ZERO
+	stopped=true;target=null;velocity=Vector3.ZERO
+	if not parking and not parked:path.clear();waypoint=0
 
 func valid_target(rat:Variant)->bool:
 	return is_instance_valid(rat) and rat is RKRat and not rat.dead and rat.get_parent()==game.world
@@ -129,6 +159,13 @@ func candidates()->Array[Dictionary]:
 
 func choose_target()->void:
 	var choices:=candidates()
+	if choices.is_empty():
+		target=null
+		if not parking and not parked:
+			if idle_start<0.0:path.clear();waypoint=0
+			idle_parking()
+		return
+	cancel_parking()
 	for entry in choices:
 		if entry.distance>float(spec.range)*float(spec.range):break
 		var rat:RKRat=entry.rat
@@ -186,10 +223,14 @@ func _physics_process(delta:float)->void:
 		velocity=Vector3.ZERO;return
 	if not is_instance_valid(target):target=null
 	if stopped or game.cleanup_mode:
-		# Combat is ceased; only clear a shared passage so other workers
-		# can finish their logistics. No damage or new target selection.
-		if waypoint>=path.size():
-			path=navigation.idle_stair_exit(self);waypoint=0
+		# Combat has ceased; move out of the work area to its own parking
+		# position. No damage or new target selection in cleanup.
+		phase+=delta
+		finish_parking()
+		if waypoint>=path.size() and not parked:
+			idle_parking()
+			if not parking:
+				path=navigation.idle_stair_exit(self);waypoint=0
 		var waiting:=navigation.stair_wait(self,path,waypoint)
 		velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
 		if not waiting and waypoint<path.size():
@@ -201,6 +242,11 @@ func _physics_process(delta:float)->void:
 				velocity.x=step.x;velocity.z=step.z;navigation.face_step(self,path[waypoint],delta)
 		var before_exit:=global_position
 		move_and_slide()
+		if parking and not waiting and Vector2(velocity.x,velocity.z).length()>.05 and global_position.distance_to(before_exit)<.001:blocked+=delta
+		else:blocked=maxf(0,blocked-delta*2)
+		if blocked>1.6:
+			parking=false;path.clear();waypoint=0;blocked=0;park_retry=phase+1.1
+		finish_parking()
 		update_art(delta,global_position.distance_to(before_exit)>.003)
 		return
 	phase+=delta
@@ -209,7 +255,8 @@ func _physics_process(delta:float)->void:
 		think_clock=.16 if navigation.prepared else .04
 		choose_target()
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
-	if waypoint>=path.size() and not valid_target(target):
+	finish_parking()
+	if waypoint>=path.size() and not valid_target(target) and not parked:
 		path=navigation.idle_stair_exit(self);waypoint=0
 	var stair_waiting:=navigation.stair_wait(self,path,waypoint)
 	var target_reachable:=in_range(target)
@@ -239,6 +286,7 @@ func _physics_process(delta:float)->void:
 		var retreat:=navigation.retreat_stair(self,failed_next)
 		if valid_target(target):retry[target.get_instance_id()]=phase+3.0
 		target=null
+		if parking:parking=false;park_retry=phase+1.1
 		path=retreat;waypoint=0;blocked=0;plan_clock=0
 		if not retreat.is_empty():think_clock=1.2
 	update_art(delta,moving)

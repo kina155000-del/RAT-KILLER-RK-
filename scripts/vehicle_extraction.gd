@@ -194,6 +194,12 @@ func load_position() -> Vector3:
 func board_position() -> Vector3:
 	return truck.to_global(BOARD_MARK)
 
+# Three off-lane waiting positions beyond the hood, well clear of the
+# gate, loading marker and driver's door. Relative to the actual truck.
+func helper_parking_position(role:String)->Vector3:
+	var lane:float=-3.70 if role=="transport" else (-2.10 if role=="collector" else -.50)
+	return truck.to_global(Vector3(lane,0,-5.20))
+
 func board(p: RKPlayer) -> bool:
 	if p!=player or not can_board(p.global_position):return false
 	state="driver"
