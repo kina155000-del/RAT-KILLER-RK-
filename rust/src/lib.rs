@@ -11,6 +11,7 @@ pub mod mission;
 pub mod nav;
 pub mod player;
 pub mod profile;
+mod profile_json;
 pub mod save_normalize;
 pub mod spatial;
 pub mod storage;
@@ -592,6 +593,25 @@ impl RKRustCore {
         controls_bridge::valid(raw, &family.to_string(), button_max, axis_max)
     }
     #[func]
+    fn install_input_bindings(
+        overrides: VarDictionary,
+        defaults: VarDictionary,
+        rows: VarArray,
+        aliases: VarArray,
+        ui_pairs: VarArray,
+        enter: i64,
+    ) -> bool {
+        controls_bridge::install(overrides, defaults, rows, aliases, ui_pairs, enter)
+    }
+    #[func]
+    fn capture_input_event(
+        event: Gd<godot::classes::InputEvent>,
+        family: GString,
+        emulation_device: i64,
+    ) -> VarDictionary {
+        controls_bridge::capture(event, &family.to_string(), emulation_device)
+    }
+    #[func]
     fn normalize_input_spec(raw: VarDictionary) -> VarDictionary {
         controls_bridge::normalize(raw)
     }
@@ -611,23 +631,59 @@ impl RKRustCore {
         controls_bridge::conflict(overrides, defaults, rows, id, family, spec)
     }
     #[func]
+    fn read_profile_candidate(
+        path: GString,
+        defaults: VarDictionary,
+        rows: VarArray,
+        button_max: i64,
+        axis_max: i64,
+    ) -> VarDictionary {
+        storage_bridge::Context::new(defaults, rows, button_max, axis_max)
+            .read(std::path::Path::new(&path.to_string()))
+    }
+    #[func]
+    fn select_profile_snapshot(
+        path: GString,
+        defaults: VarDictionary,
+        rows: VarArray,
+        button_max: i64,
+        axis_max: i64,
+    ) -> VarDictionary {
+        storage_bridge::Context::new(defaults, rows, button_max, axis_max).load(&path.to_string())
+    }
+    #[func]
     fn verify_profile_snapshot(
-        profile: Gd<Object>,
         path: GString,
         encoded: GString,
         data: VarDictionary,
         write_error: i64,
+        defaults: VarDictionary,
+        rows: VarArray,
+        button_max: i64,
+        axis_max: i64,
     ) -> VarDictionary {
-        storage_bridge::verify(profile, path, encoded, data, write_error)
+        storage_bridge::verify(
+            storage_bridge::Context::new(defaults, rows, button_max, axis_max),
+            path,
+            encoded,
+            data,
+            write_error,
+        )
     }
     #[func]
     fn commit_profile_snapshot(
-        profile: Gd<Object>,
         path: GString,
-        encoded: GString,
         data: VarDictionary,
+        defaults: VarDictionary,
+        rows: VarArray,
+        button_max: i64,
+        axis_max: i64,
     ) -> VarDictionary {
-        storage_bridge::commit(profile, path, encoded, data)
+        storage_bridge::commit(
+            storage_bridge::Context::new(defaults, rows, button_max, axis_max),
+            path,
+            data,
+        )
     }
     #[func]
     fn normalize_profile(

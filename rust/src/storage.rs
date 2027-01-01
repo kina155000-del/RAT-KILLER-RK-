@@ -11,6 +11,33 @@ pub enum Status {
     Valid,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recovery {
+    Primary,
+    Temporary,
+    Backup,
+    Fresh,
+    Future,
+    Damaged,
+}
+pub fn choose(primary: Status, temporary: Status, backup: Status) -> Recovery {
+    if [primary, temporary, backup].contains(&Status::Future) {
+        Recovery::Future
+    } else if primary == Status::Valid {
+        Recovery::Primary
+    } else if temporary == Status::Valid {
+        Recovery::Temporary
+    } else if backup == Status::Valid {
+        Recovery::Backup
+    } else if [primary, temporary, backup]
+        .iter()
+        .all(|s| *s == Status::Missing)
+    {
+        Recovery::Fresh
+    } else {
+        Recovery::Damaged
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Future,
     Recover,
@@ -125,6 +152,17 @@ mod tests {
             Ok(_) => Status::Valid,
             Err(_) => Status::Missing,
         }
+    }
+    #[test]
+    fn recovery_priority_and_future_protection() {
+        use Recovery::*;
+        use Status::{Invalid, Missing, Valid};
+        assert_eq!(choose(Valid, Status::Future, Valid), Future);
+        assert_eq!(choose(Valid, Valid, Valid), Primary);
+        assert_eq!(choose(Invalid, Valid, Valid), Temporary);
+        assert_eq!(choose(Missing, Invalid, Valid), Backup);
+        assert_eq!(choose(Missing, Missing, Missing), Fresh);
+        assert_eq!(choose(Missing, Invalid, Missing), Damaged);
     }
     #[test]
     fn commit_rotates_and_never_overwrites_future_or_bad_transaction() {

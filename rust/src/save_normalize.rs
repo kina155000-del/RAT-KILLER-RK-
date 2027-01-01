@@ -1,5 +1,5 @@
 //! Strict schema-11 normalization for stable RK save snapshots.
-//! Godot FileAccess/JSON remains only the byte IO/parser boundary.
+//! Rust storage and profile_json own the byte IO and JSON parser boundary.
 use crate::{array_from_variant, catalog::*, domain, encode, profile::ProfileState};
 use godot::prelude::*;
 const SCHEMA: i64 = 11;

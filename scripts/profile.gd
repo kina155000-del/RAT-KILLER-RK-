@@ -100,45 +100,18 @@ func _apply(data: Dictionary) -> void:
 # Reject unreadable/future profiles without overwriting their bytes. V1 was the
 # original unversioned format; normalize fields independently and retain valid data.
 func _read_candidate(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"status":"missing"}
-	var reader:=JSON.new()
-	if reader.parse(FileAccess.get_file_as_string(path))!=OK:
-		return {"status":"invalid"}
-	var parsed: Variant=reader.data
-	if not parsed is Dictionary:
-		return {"status":"invalid"}
-	var raw:Dictionary=parsed
-	return RKRustCore.normalize_profile(raw,_defaults(),RKInputBindings.sanitize(raw.get("controls",{})))
+	return RKRustCore.read_profile_candidate(ProjectSettings.globalize_path(path),_defaults(),RKInputBindings.ROWS,JOY_BUTTON_MAX,JOY_AXIS_MAX)
 
 func load_profile() -> bool:
-	var primary:=_read_candidate(SAVE_PATH)
-	var temporary:=_read_candidate(SAVE_PATH+".tmp")
-	var backup:=_read_candidate(SAVE_PATH+".bak")
-	profile_warning=""
+	var selected:=RKRustCore.select_profile_snapshot(ProjectSettings.globalize_path(SAVE_PATH),_defaults(),RKInputBindings.ROWS,JOY_BUTTON_MAX,JOY_AXIS_MAX)
+	profile_warning=selected.warning
 	save_error=""
-	write_blocked=false
+	write_blocked=not selected.ok
 	active_session=0
-	if primary.status=="future" or temporary.status=="future" or backup.status=="future":
-		write_blocked=true
-		profile_warning="Perfil de una versión más reciente. No se sobrescribirá."
+	if write_blocked:
 		push_warning(profile_warning)
 		return false
-	var selected:=primary
-	if selected.status!="valid":
-		# The temp is a fully written transaction if primary was rotated away.
-		selected=temporary if temporary.status=="valid" else backup
-		if selected.status=="valid":
-			profile_warning="Perfil recuperado de una copia local."
-		elif primary.status!="missing" or temporary.status!="missing" or backup.status!="missing":
-			write_blocked=true
-			profile_warning="Perfil dañado. Archivos conservados; guardado desactivado."
-			push_warning(profile_warning)
-			return false
-	if selected.status=="valid":
-		_apply(selected.data)
-	else:
-		_apply(_defaults())
+	_apply(selected.data)
 	# A commit-protected cargo journal survives an app kill. Recovery never pays
 	# uncollected rodents, and clears the journal in the same settlement write.
 	if cargo_session>last_settled_session:
@@ -172,13 +145,12 @@ func _remove(path: String) -> Error:
 # Only that sub-picounit camera sensitivity difference is normalized; currency,
 # inventory, controls, career, journal and all other fields remain exact.
 func _verify_written_snapshot(path:String,encoded:String,data:Dictionary,write_error:Error) -> Dictionary:
-	return RKRustCore.verify_profile_snapshot(self,ProjectSettings.globalize_path(path),encoded,data,write_error)
+	return RKRustCore.verify_profile_snapshot(ProjectSettings.globalize_path(path),encoded,data,write_error,_defaults(),RKInputBindings.ROWS,JOY_BUTTON_MAX,JOY_AXIS_MAX)
 
 func save_profile() -> bool:
 	if write_blocked:return _fail(profile_warning)
 	var data:=_snapshot()
-	var encoded:=JSON.stringify(data,"",true,true)
-	var result:Dictionary=RKRustCore.commit_profile_snapshot(self,ProjectSettings.globalize_path(SAVE_PATH),encoded,data)
+	var result:Dictionary=RKRustCore.commit_profile_snapshot(ProjectSettings.globalize_path(SAVE_PATH),data,_defaults(),RKInputBindings.ROWS,JOY_BUTTON_MAX,JOY_AXIS_MAX)
 	if not result.ok:
 		if result.get("future",false):write_blocked=true
 		return _fail(String(result.message))

@@ -149,3 +149,201 @@ pub fn conflict(
     }
     GString::new()
 }
+
+// Godot exposes InputMap as an engine singleton. Dynamic calls preserve the
+// lean API feature set while Rust owns the binding policy and event creation.
+fn event_for(spec: &Spec) -> Option<Gd<godot::classes::InputEvent>> {
+    use godot::classes::ClassDb;
+    let class = match spec.kind {
+        Kind::Key => "InputEventKey",
+        Kind::Mouse => "InputEventMouseButton",
+        Kind::Pad => "InputEventJoypadButton",
+        Kind::Axis => "InputEventJoypadMotion",
+    };
+    let mut event = ClassDb::singleton()
+        .instantiate(class)
+        .try_to::<Gd<godot::classes::InputEvent>>()
+        .ok()?;
+    match spec.kind {
+        Kind::Key => event.set("physical_keycode", &spec.code.to_variant()),
+        Kind::Mouse => event.set("button_index", &spec.code.to_variant()),
+        Kind::Pad => {
+            event.set_device(-1);
+            event.set("button_index", &spec.code.to_variant());
+        }
+        Kind::Axis => {
+            event.set_device(-1);
+            event.set("axis", &spec.code.to_variant());
+            event.set("axis_value", &(spec.direction as f64).to_variant());
+        }
+    }
+    Some(event)
+}
+
+fn action_name(row: &VarArray, spec: &Spec, enter: i64) -> GString {
+    let field = |i| {
+        row.get(i)
+            .and_then(|v| v.try_to::<GString>().ok())
+            .unwrap_or_default()
+    };
+    let id = field(0).to_string();
+    if id == "attack" {
+        match spec.kind {
+            Kind::Mouse => return "rk_mouse_attack".into(),
+            Kind::Axis => return "rk_attack_trigger".into(),
+            Kind::Pad => return "rk_attack_pad_rb".into(),
+            Kind::Key if spec.code == enter => return "rk_attack_enter".into(),
+            _ => {}
+        }
+    }
+    if ["forward", "back", "left", "right"].contains(&id.as_str()) && spec.kind == Kind::Axis {
+        field(3)
+    } else {
+        field(2)
+    }
+}
+pub fn install(
+    overrides: VarDictionary,
+    defaults: VarDictionary,
+    rows: VarArray,
+    aliases: VarArray,
+    ui_pairs: VarArray,
+    enter: i64,
+) -> bool {
+    use godot::classes::{Engine, Input};
+    let Some(mut map) = Engine::singleton().get_singleton("InputMap") else {
+        return false;
+    };
+    let mut actions: Vec<GString> = aliases
+        .iter_shared()
+        .filter_map(|v| v.try_to::<GString>().ok())
+        .collect();
+    for row in rows.iter_shared() {
+        let row = array_from_variant(&row);
+        for i in [2, 3] {
+            if let Some(name) = row.get(i).and_then(|v| v.try_to::<GString>().ok()) {
+                if !actions.contains(&name) {
+                    actions.push(name);
+                }
+            }
+        }
+    }
+    let mut input = Input::singleton();
+    for id in &actions {
+        let name = id.to_variant();
+        let present = map
+            .call("has_action", &[name.clone()])
+            .try_to::<bool>()
+            .unwrap_or(false);
+        if !present {
+            map.call("add_action", &[name.clone()]);
+        } else {
+            input.action_release(&StringName::from(id));
+            map.call("action_erase_events", &[name.clone()]);
+        }
+        let id = id.to_string();
+        let deadzone: f64 = if id.starts_with("rk_aim") {
+            0.18
+        } else if id.starts_with("rk_pad_") {
+            0.20
+        } else {
+            0.5
+        };
+        map.call("action_set_deadzone", &[name, deadzone.to_variant()]);
+    }
+    for row in rows.iter_shared() {
+        let row = array_from_variant(&row);
+        let Some(id) = row.get(0).and_then(|v| v.try_to::<GString>().ok()) else {
+            continue;
+        };
+        for family in ["keyboard", "gamepad"] {
+            for spec in bindings(&overrides, &defaults, &id, family)
+                .iter_shared()
+                .filter_map(parse)
+            {
+                if let Some(event) = event_for(&spec) {
+                    map.call(
+                        "action_add_event",
+                        &[
+                            action_name(&row, &spec, enter).to_variant(),
+                            event.to_variant(),
+                        ],
+                    );
+                }
+            }
+        }
+    }
+    // Navigation controls are fixed so a custom gameplay map never traps a player in menus.
+    for pair in ui_pairs.iter_shared() {
+        let pair = array_from_variant(&pair);
+        let Some(name) = pair.get(0) else {
+            continue;
+        };
+        let Some(code) = pair.get(1).and_then(exact_int) else {
+            continue;
+        };
+        if let Some(event) = event_for(&Spec {
+            kind: Kind::Pad,
+            code,
+            direction: 0,
+        }) {
+            let args = [name, event.to_variant()];
+            if !map
+                .call("action_has_event", &args)
+                .try_to::<bool>()
+                .unwrap_or(false)
+            {
+                map.call("action_add_event", &args);
+            }
+        }
+    }
+    true
+}
+pub fn capture(
+    event: Gd<godot::classes::InputEvent>,
+    family: &str,
+    emulation_device: i64,
+) -> VarDictionary {
+    if event.is_echo() || i64::from(event.get_device()) == emulation_device {
+        return VarDictionary::new();
+    }
+    let read = |property| exact_int(event.get(property)).unwrap_or(0);
+    let make = |kind, code, direction| {
+        to_dict(&Spec {
+            kind,
+            code,
+            direction,
+        })
+    };
+    if family == "keyboard" {
+        if event.is_class("InputEventKey") && event.is_pressed() {
+            let physical = read("physical_keycode");
+            return make(
+                Kind::Key,
+                if physical != 0 {
+                    physical
+                } else {
+                    read("keycode")
+                },
+                0,
+            );
+        }
+        if event.is_class("InputEventMouseButton") && event.is_pressed() {
+            let code = read("button_index");
+            if [1, 2, 3, 8, 9].contains(&code) {
+                return make(Kind::Mouse, code, 0);
+            }
+        }
+    } else {
+        if event.is_class("InputEventJoypadButton") && event.is_pressed() {
+            return make(Kind::Pad, read("button_index"), 0);
+        }
+        if event.is_class("InputEventJoypadMotion") {
+            let value = event.get("axis_value").try_to::<f64>().unwrap_or(0.0);
+            if value.abs() > 0.72 {
+                return make(Kind::Axis, read("axis"), if value > 0.0 { 1 } else { -1 });
+            }
+        }
+    }
+    VarDictionary::new()
+}

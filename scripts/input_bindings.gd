@@ -69,62 +69,13 @@ static func bindings(overrides:Dictionary,id:String,family:String)->Array:
 static func conflict(overrides:Dictionary,id:String,family:String,spec:Dictionary)->String:
 	return RKRustCore.input_conflict(overrides,defaults(),ROWS,id,family,spec)
 
-static func event_for(spec:Dictionary)->InputEvent:
-	match spec.type:
-		"key":
-			var e:=InputEventKey.new();e.physical_keycode=int(spec.code);return e
-		"mouse":
-			var e:=InputEventMouseButton.new();e.button_index=int(spec.code);return e
-		"pad":
-			var e:=InputEventJoypadButton.new();e.device=-1;e.button_index=int(spec.code);return e
-		"axis":
-			var e:=InputEventJoypadMotion.new();e.device=-1;e.axis=int(spec.code);e.axis_value=float(spec.dir);return e
-	return null
-
 static func capture(event:InputEvent,family:String)->Dictionary:
-	if event.is_echo() or event.device==InputEvent.DEVICE_ID_EMULATION:return {}
-	if family=="keyboard":
-		if event is InputEventKey and event.pressed:
-			return key(event.physical_keycode if event.physical_keycode!=0 else event.keycode)
-		if event is InputEventMouseButton and event.pressed and event.button_index in [1,2,3,8,9]:
-			return mouse(event.button_index)
-	else:
-		if event is InputEventJoypadButton and event.pressed:return pad(event.button_index)
-		if event is InputEventJoypadMotion and absf(event.axis_value)>.72:return axis(event.axis,1 if event.axis_value>0 else -1)
-	return {}
-
-static func action_name(row:Array,spec:Dictionary)->String:
-	if row[0]=="attack":
-		if spec.type=="mouse":return "rk_mouse_attack"
-		if spec.type=="axis":return "rk_attack_trigger"
-		if spec.type=="pad":return "rk_attack_pad_rb"
-		if spec.type=="key" and spec.code==KEY_ENTER:return "rk_attack_enter"
-	if row[0] in ["forward","back","left","right"] and spec.type=="axis":return row[3]
-	return row[2]
+	return RKRustCore.capture_input_event(event,family,InputEvent.DEVICE_ID_EMULATION)
 
 static func install(overrides:Dictionary)->void:
-	var actions:Array=ALIASES.duplicate()
-	for row in ROWS:
-		for name_id in [row[2],row[3]]:
-			if name_id not in actions:actions.append(name_id)
-	for id in actions:
-		if not InputMap.has_action(id):InputMap.add_action(id)
-		else:
-			Input.action_release(id)
-			InputMap.action_erase_events(id)
-		InputMap.action_set_deadzone(id,.18 if String(id).begins_with("rk_aim") else (.20 if String(id).begins_with("rk_pad_") else .5))
-	var base:=defaults()
-	for row in ROWS:
-		var id:String=row[0]
-		for family in ["keyboard","gamepad"]:
-			var events:Array=overrides.get(id,{}).get(family,base[id][family])
-			for spec in events:
-				var event:=event_for(spec)
-				if event!=null:InputMap.action_add_event(action_name(row,spec),event)
-	# Fixed UI navigation; gameplay customization cannot strand the player in menus.
-	for pair in [["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]:
-		var event:=event_for(pad(pair[1]))
-		if not InputMap.action_has_event(pair[0],event):InputMap.action_add_event(pair[0],event)
+	var ui_pairs:Array=[["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B],["ui_up",JOY_BUTTON_DPAD_UP],["ui_down",JOY_BUTTON_DPAD_DOWN],["ui_left",JOY_BUTTON_DPAD_LEFT],["ui_right",JOY_BUTTON_DPAD_RIGHT]]
+	if not RKRustCore.install_input_bindings(overrides,defaults(),ROWS,ALIASES,ui_pairs,KEY_ENTER):
+		push_error("Motor nativo de entradas no disponible")
 
 static func spec_label(spec:Dictionary)->String:
 	match spec.type:

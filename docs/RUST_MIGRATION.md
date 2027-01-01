@@ -32,9 +32,9 @@ final escrita enteramente en Rust.
 - `rust/src/mission.rs`: estado de contrato en Rust (contador, objetivos, reloj, reaparición por piso y bonificación dorada). El controlador de escena confirma las eliminaciones y escenifica llegada/salida.
 - `rust/src/player.rs`: postura, salto, desplazamiento y salud virtual; Godot mantiene la cápsula, barridos y cámara real.
 - `rust/src/vehicle.rs`: ciclo de llegada, embarque, salida, carga y cruce de bolsa por la caja física.
-- `rust/src/save_normalize.rs`: normalización/validación estricta de schema 1–11, credenciales, sensibilidad, monedas y journal. El parser JSON y la selección inicial usan adaptadores.
-- `rust/src/controls.rs` y `controls_bridge.rs`: identidad, validez, normalización, conflictos y filtrado de asignaciones de teclado/mando; Godot instala los eventos en InputMap.
-- `rust/src/storage.rs` y `storage_bridge.rs`: rotación, recuperación de temporal, escritura síncrona y verificación exacta del perfil mediante Rust; conserva copias dañadas/futuras sin sobrescribir. El parser JSON y la selección inicial de copia todavía son adaptadores.
+- `rust/src/save_normalize.rs`: normalización/validación estricta de schema 1–11, credenciales, sensibilidad, monedas y journal. La normalización trabaja junto al codec JSON nativo y la selección de recuperación.
+- `rust/src/controls.rs` y `controls_bridge.rs`: identidad, validez, normalización, conflictos y filtrado de asignaciones de teclado/mando; Rust construye, instala y captura los eventos reales en InputMap del motor, sin alterar la navegación fija de menús.
+- `rust/src/storage.rs` y `storage_bridge.rs`: rotación, recuperación de temporal, escritura síncrona y verificación exacta del perfil mediante Rust; conserva copias dañadas/futuras sin sobrescribir. `profile_json.rs` serializa/parsea los perfiles en Rust con números de precisión completa; Rust selecciona la copia primaria, temporal o de respaldo y conserva las futuras/dañadas.
 - `rust/src/lib.rs`: frontera de integración tipada. No existe una ruta
   silenciosa que vuelva a GDScript si falla la biblioteca; el juego debe
   cargar `rk_native` para arrancar.
@@ -82,7 +82,7 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
 | 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; estados, reservas y locomoción física por migrar |
 | 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, ciclo de camioneta/carga nativos; escena, interacción y HUD restantes |
-| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, transacciones/IO/rotación atómica y validación de controles nativas; parser, instalación de InputMap, tienda y menús pendientes |
+| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, codec JSON, selección/recuperación, transacciones/IO/rotación atómica, instalación/captura y validación de controles nativas; tienda y menús pendientes |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
 | 6 | Eliminar GDScript de runtime restante, pruebas de paridad, builds nativos de todas las plataformas | Pendiente |
 

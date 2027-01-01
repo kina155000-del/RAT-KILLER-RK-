@@ -1,14 +1,83 @@
-use crate::storage::{self, Status};
-use godot::classes::Object;
+use crate::{
+    controls_bridge, profile_json, save_normalize,
+    storage::{self, Recovery, Status},
+};
 use godot::prelude::*;
 use std::path::Path;
 
-fn candidate(profile: &mut Gd<Object>, path: &Path) -> VarDictionary {
-    let p = path.to_string_lossy().into_owned();
-    profile
-        .call("_read_candidate", &[p.to_variant()])
-        .try_to::<VarDictionary>()
-        .unwrap_or_default()
+pub struct Context {
+    defaults: VarDictionary,
+    rows: VarArray,
+    button_max: i64,
+    axis_max: i64,
+}
+impl Context {
+    pub fn new(defaults: VarDictionary, rows: VarArray, button_max: i64, axis_max: i64) -> Self {
+        Self {
+            defaults,
+            rows,
+            button_max,
+            axis_max,
+        }
+    }
+    pub fn read(&self, path: &Path) -> VarDictionary {
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return status_dict("missing");
+            }
+            Err(_) => return status_dict("invalid"),
+        };
+        let Some(raw) = profile_json::parse(&bytes) else {
+            return status_dict("invalid");
+        };
+        let controls = controls_bridge::sanitize(
+            raw.get_or_nil("controls"),
+            self.rows.clone(),
+            self.button_max,
+            self.axis_max,
+        );
+        save_normalize::normalize(&raw, &self.defaults, controls)
+    }
+    pub fn load(&self, path: &str) -> VarDictionary {
+        let primary = self.read(Path::new(path));
+        let temporary = self.read(Path::new(&format!("{path}.tmp")));
+        let backup = self.read(Path::new(&format!("{path}.bak")));
+        let choice = storage::choose(status(&primary), status(&temporary), status(&backup));
+        let mut result = VarDictionary::new();
+        let (selected, warning) = match choice {
+            Recovery::Primary => (primary.get_or_nil("data"), ""),
+            Recovery::Temporary => (
+                temporary.get_or_nil("data"),
+                "Perfil recuperado de una copia local.",
+            ),
+            Recovery::Backup => (
+                backup.get_or_nil("data"),
+                "Perfil recuperado de una copia local.",
+            ),
+            Recovery::Fresh => (self.defaults.to_variant(), ""),
+            Recovery::Future => (
+                Variant::nil(),
+                "Perfil de una versión más reciente. No se sobrescribirá.",
+            ),
+            Recovery::Damaged => (
+                Variant::nil(),
+                "Perfil dañado. Archivos conservados; guardado desactivado.",
+            ),
+        };
+        result.set(
+            "ok",
+            !matches!(choice, Recovery::Future | Recovery::Damaged),
+        );
+        result.set("warning", warning);
+        result.set("data", &selected);
+        result
+    }
+}
+fn status_dict(value: &str) -> VarDictionary {
+    let mut result = VarDictionary::new();
+    result.set("status", value);
+    result
 }
 fn status(data: &VarDictionary) -> Status {
     match data
@@ -25,7 +94,7 @@ fn status(data: &VarDictionary) -> Status {
     }
 }
 fn verify_candidate(
-    profile: &mut Gd<Object>,
+    ctx: &Context,
     path: &Path,
     encoded: &[u8],
     data: &VarDictionary,
@@ -33,7 +102,7 @@ fn verify_candidate(
     if std::fs::read(path).ok().as_deref() != Some(encoded) {
         return None;
     }
-    let checked = candidate(profile, path);
+    let checked = ctx.read(path);
     if status(&checked) != Status::Valid {
         return None;
     }
@@ -50,7 +119,7 @@ fn verify_candidate(
     Some(restored)
 }
 pub fn verify(
-    mut profile: Gd<Object>,
+    ctx: Context,
     path: GString,
     encoded: GString,
     data: VarDictionary,
@@ -62,27 +131,22 @@ pub fn verify(
     }
     let path = path.to_string();
     let encoded = encoded.to_string();
-    if let Some(s) = verify_candidate(&mut profile, Path::new(&path), encoded.as_bytes(), &data) {
+    if let Some(s) = verify_candidate(&ctx, Path::new(&path), encoded.as_bytes(), &data) {
         result.set("sensitivity", s);
     }
     result
 }
-pub fn commit(
-    profile: Gd<Object>,
-    path: GString,
-    encoded: GString,
-    data: VarDictionary,
-) -> VarDictionary {
+pub fn commit(ctx: Context, path: GString, data: VarDictionary) -> VarDictionary {
     let path = path.to_string();
-    let encoded = encoded.to_string();
-    let mut inspect_profile = profile.clone();
-    let mut verify_profile = profile;
-    let result = storage::commit(
-        Path::new(&path),
-        encoded.as_bytes(),
-        |p| status(&candidate(&mut inspect_profile, p)),
-        |p| verify_candidate(&mut verify_profile, p, encoded.as_bytes(), &data),
-    );
+    let result = match profile_json::encode(&data) {
+        Some(encoded) => storage::commit(
+            Path::new(&path),
+            encoded.as_bytes(),
+            |p| status(&ctx.read(p)),
+            |p| verify_candidate(&ctx, p, encoded.as_bytes(), &data),
+        ),
+        None => Err(storage::SaveError::Verify),
+    };
     let mut out = VarDictionary::new();
     match result {
         Ok(s) => {
