@@ -30,11 +30,11 @@ impl RKHouseMaterials{
         })
     }
     #[func]
-    fn contact()->Gd<StandardMaterial3D>{
+    pub(crate) fn contact()->Gd<StandardMaterial3D>{
         cached("contact",||{let mut m=StandardMaterial3D::new_gd();m.set_texture(TextureParam::ALBEDO,&texture("res://assets/house/contact_shadow.png"));m.set_transparency(Transparency::ALPHA);m.set_shading_mode(ShadingMode::UNSHADED);m.set_cull_mode(CullMode::DISABLED);m.set_depth_draw_mode(DepthDrawMode::DISABLED);m})
     }
     #[func]
-    fn wear()->Gd<StandardMaterial3D>{
+    pub(crate) fn wear()->Gd<StandardMaterial3D>{
         cached("wear",||{let mut m=StandardMaterial3D::new_gd();m.set_texture(TextureParam::ALBEDO,&texture("res://assets/house/floor_wear.png"));m.set_transparency(Transparency::ALPHA);m.set_cull_mode(CullMode::DISABLED);m.set_depth_draw_mode(DepthDrawMode::DISABLED);m.set_roughness(0.98);m})
     }
 }

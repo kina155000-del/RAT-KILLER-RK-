@@ -45,7 +45,8 @@ func make_decor(optimized:bool)->Dictionary:
 	Profile.performance_mode=optimized
 	var root:=Node3D.new()
 	add_child(root)
-	var decor:=RKHouseDecor.new(root,1)
+	var decor:=RKHouseDecor.new()
+	decor.configure(root,1)
 	decor.street(RKBasement.aperture())
 	decor.furnishing_details()
 	decor.garden()

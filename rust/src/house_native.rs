@@ -221,7 +221,7 @@ impl RKHouse{
   for x in [-HALF_WIDTH,HALF_WIDTH]{Self::box_(this.clone(),v(x,3.08,-1.4),v(0.40,0.2,15.1),trim,false,false,Vector3::ZERO);}for z in [REAR_Z,FRONT_Z]{Self::box_(this.clone(),v(0.,3.08,z),v(21.2,0.20,0.40),trim,false,false,Vector3::ZERO);}
   for side in [-1.,1.]{Self::box_(this.clone(),v(side*5.2,3.76,-1.4),v(11.9,0.20,15.5),c(0.24,0.30,0.32),false,false,v(0.,0.,-side*0.17)).set_cast_shadows_setting(ShadowCastingSetting::OFF);}for z in [REAR_Z-0.10,FRONT_Z+0.10]{Self::roof_gable(this.clone(),z as f64,wall);}
   if !lobby{Self::box_(this.clone(),v(0.,3.25,-1.4),v(21.2,0.14,15.2),c(0.61,0.64,0.59),false,false,Vector3::ZERO).set_cast_shadows_setting(ShadowCastingSetting::OFF);}
-  let mut decor=godot::classes::ResourceLoader::singleton().load("res://scripts/house_decor.gd").unwrap().cast::<godot::classes::Script>().call("new",&[this.to_variant(),quality.to_variant()]).to::<Gd<Object>>();
+  let mut decor=crate::house_decor_native::RKHouseDecor::new_gd();decor.bind_mut().configure(this.clone().upcast(),quality);
   decor.call("street",&[if !lobby{Rect2::from_components(5.,-7.72,4.58,1.54).to_variant()}else{Rect2::default().to_variant()}]);layout.call("furnishing",&[decor.to_variant()]);layout.call("exterior_details",&[decor.to_variant()]);decor.call("finish",&[]);
   let parent=this.clone().upcast();Self::pictures(&mut this,parent,1,false);
   for p in [v(-12.,0.,2.7),v(12.,0.,-4.2),v(-12.,0.,-9.3)]{RKVisuals::shape(this.clone().upcast(),"cylinder".into(),p+v(0.,1.15,0.),v(0.40,2.3,0.40),wood,Vector3::ZERO,0.);RKVisuals::shape(this.clone().upcast(),"sphere".into(),p+v(0.,2.75,0.),v(3.,2.6,3.),c(0.28,0.43,0.25),Vector3::ZERO,0.);Self::collider(this.clone(),p+v(0.,0.6,0.),v(0.55,1.2,0.55),true,Vector3::ZERO);}

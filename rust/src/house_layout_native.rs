@@ -92,7 +92,7 @@ impl RKHouseLayout {
  if let Ok(mut hide)=item.get_or_nil("hide").try_to::<VarDictionary>(){if !hide.is_empty(){hide=hide.duplicate_deep();let point=Self::vec(hide.get_or_nil("point").to::<VarArray>());hide.set("point",point);hides.push(&hide);}}}
  h.set("furniture_geometry",&entries.to_variant());hides.push(&dict!{"id":"tras_sofa","point":v(-9.83,0.,3.7),"height":1.4_f64,"radius":0.30_f64});
  }
- #[func] fn vec(a:VarArray)->Vector3{v(n(a.at(0)),n(a.at(1)),n(a.at(2)))}
+ #[func] pub(crate) fn vec(a:VarArray)->Vector3{v(n(a.at(0)),n(a.at(1)),n(a.at(2)))}
  #[func] fn lights(&mut self){let mut h=self.house.clone().unwrap();
  call!(h,"add_room_light","sala","Sala",v(-5.8,2.98,3.65),v(-1.64,1.35,3.93),Vector3::LEFT);
  call!(h,"add_room_light","cocina","Cocina",v(6.0,2.98,3.7),v(1.64,1.35,4.63),Vector3::RIGHT);
