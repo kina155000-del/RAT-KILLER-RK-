@@ -1,0 +1,85 @@
+name: RK Prueba resultado de partida y reintento
+on:
+  push:
+    branches: [qa-rk-result-precision]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 12
+    env:
+      GODOT_VERSION: "4.4.1"
+      RK_ISOLATED_TEST: "1"
+      RK_RESULT_QA: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resultado y guardado en juego real
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/setup_godot_ci.sh
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          XDG_DATA_HOME="$(mktemp -d)/rk_result_precision_qa" timeout -k 10 180 godot --headless --fixed-fps 60 --path . res://tests/result_precision_qa.tscn 2>&1 | tee logs/result.log
+          grep -Fx 'RK RESULT PRECISION 24/24' logs/result.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/*.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-result-fix-linux
+          path: logs/
+  windows-export-build:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 12
+    env:
+      GODOT_VERSION: "4.4.1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exportación de prueba con plantilla Windows release
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/setup_godot_ci.sh
+          sed -i 's#run/main_scene="res://startup.tscn"#run/main_scene="res://tests/result_precision_qa.tscn"#' project.godot
+          sed -i 's#tests/\*,tests/\*\*,##g' export_presets.cfg
+          grep -F 'run/main_scene="res://tests/result_precision_qa.tscn"' project.godot
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          timeout -k 10 240 godot --headless --path . --export-release "Windows Desktop" build/RK_QA.exe 2>&1 | tee logs/export.log
+          test -s build/RK_QA.exe
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/*.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK-result-fix-windows-exe
+          path: build/RK_QA.exe
+          retention-days: 1
+  windows-export-run:
+    needs: windows-export-build
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RK-result-fix-windows-exe
+          path: fixture
+      - name: Ejecutar el EXE release de prueba
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $env:APPDATA=Join-Path $env:RUNNER_TEMP ("rk_result_precision_qa_"+[guid]::NewGuid())
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $env:RK_ISOLATED_TEST="1"
+          $env:RK_RESULT_QA="1"
+          $log=Join-Path $env:GITHUB_WORKSPACE "logs/windows-release.log"
+          $logArg='"'+$log+'"'
+          $p=Start-Process -FilePath (Resolve-Path "fixture/RK_QA.exe") -ArgumentList @("--headless","--fixed-fps","60","--log-file",$logArg) -PassThru -Wait
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'RK RESULT PRECISION 24/24')) { throw "Windows release fixture failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-result-fix-windows-release
+          path: logs/
