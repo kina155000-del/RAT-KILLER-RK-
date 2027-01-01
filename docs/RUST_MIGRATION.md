@@ -29,6 +29,7 @@ final escrita enteramente en Rust.
   física y A* del motor conservan su comportamiento original.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
 - `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los cuerpos, animación, reservas físicas y estados temporales complejos siguen en adaptadores GDScript.
+- `rust/src/rat_stairs.rs`: controlador completo de transición de planta de roedores, incluyendo elección de entrada y salida, soporte, movimiento y reversión por bloqueo. Godot ejecuta la misma física barrida; el script anterior fue retirado.
 - `rust/src/mission.rs`: estado de contrato en Rust (contador, objetivos, reloj, reaparición por piso y bonificación dorada). El controlador de escena confirma las eliminaciones y escenifica llegada/salida.
 - `rust/src/player.rs`: postura, salto, desplazamiento y salud virtual; Godot mantiene la cápsula, barridos y cámara real.
 - `rust/src/vehicle.rs`: ciclo de llegada, embarque, salida, carga y cruce de bolsa por la caja física.
@@ -80,7 +81,7 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | Etapa | Sistemas | Estado |
 | --- | --- | --- |
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
-| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; estados, reservas y locomoción física por migrar |
+| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; controlador completo de escaleras roedor nativo; restantes estados, reservas y locomoción física por migrar |
 | 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, ciclo de camioneta/carga nativos; escena, interacción y HUD restantes |
 | 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, codec JSON, selección/recuperación, transacciones/IO/rotación atómica, instalación/captura y validación de controles nativas; tienda y menús pendientes |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |

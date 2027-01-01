@@ -69,8 +69,7 @@ var last_impact:Dictionary={}
 var impact_fx:Node
 var basement_level:=false
 var visual_floor_layer:=1
-const Stairs=preload("res://scripts/rat_stairs.gd")
-var stairs:Stairs
+var stairs:RKRustRatStairs
 var refuge_path: Array[Vector3]=[]
 var refuge_point:=Vector3.ZERO
 var refuge_id: String=""
@@ -107,7 +106,8 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:b
 	visual_floor_layer=2 if basement_level else 1
 	player = target
 	vertical=Vertical.new(self)
-	stairs=Stairs.new(self)
+	stairs=RKRustRatStairs.new()
+	stairs.bind_owner(self)
 	speed_factor = factor
 	rng.randomize()
 	escape=Escape.new(self)
