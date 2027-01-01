@@ -266,3 +266,55 @@ static func collector(root:Node3D)->Dictionary:
 	direct_batch(arm)
 	direct_batch(chassis)
 	return {"chassis":chassis,"wheels":wheels,"arm":arm,"head":head,"lamp":lamp}
+
+# Fictional tank-shaped service robot. A solid glowing energy orb and closed
+# decorative emitter form the visual attack prop; no functional mechanism.
+static func combat(root:Node3D,tier:int)->Dictionary:
+	root.set_meta("rk_robot_art","combat")
+	root.set_meta("rk_robot_tier",tier)
+	var armor:Color=[Color(.60,.26,.14),Color(.90,.47,.12),Color(.56,.22,.40)][tier-1]
+	var accent:Color=[Color(.30,.92,.85),Color(.42,.82,1.0),Color(.90,.44,1.0)][tier-1]
+	var chassis:=pivot(root,Vector3.ZERO,"TankRoverChassis")
+	panel(chassis,Vector3(0,.265,0),Vector3(.56,.22,.99),FRAME,.052)
+	panel(chassis,Vector3(0,.425,.015),Vector3(.61,.28,.92),armor,.075)
+	panel(chassis,Vector3(0,.555,-.05),Vector3(.50,.13,.72),STEEL,.033,Vector3.ZERO,.52)
+	panel(chassis,Vector3(0,.38,-.49),Vector3(.59,.18,.09),DARK,.035,Vector3(-.18,0,0))
+	for x:float in [-.19,.19]:
+		light(chassis,Vector3(x,.405,-.548),Vector3(.10,.035,.013),WHITE)
+	panel(chassis,Vector3(0,.30,-.54),Vector3(.60,.085,.075),FRAME,.025)
+	for side:float in [-1,1]:
+		panel(chassis,Vector3(side*.325,.485,0),Vector3(.10,.14,.80),FRAME,.03)
+		for z:float in [-.31,-.05,.22]:
+			panel(chassis,Vector3(side*.374,.49,z),Vector3(.028,.108,.21),armor,.012,Vector3(0,0,side*.08))
+		if tier>=2:
+			for z:float in [-.20,.18]:
+				panel(chassis,Vector3(side*.37,.58,z),Vector3(.045,.095,.27),STEEL,.018,Vector3(0,0,side*.20),.56)
+		badge(chassis,Vector3(side*.403,.505,.06),"RK–T%d" % tier,side,IVORY)
+	panel(chassis,Vector3(0,.39,.49),Vector3(.56,.15,.045),FRAME,.015)
+	for x:float in [-.20,.20]:light(chassis,Vector3(x,.41,.519),Vector3(.12,.034,.014),RED)
+	var wheels:Array[Node3D]=[]
+	var zs:=[-.31,.31] if tier==1 else [-.35,.0,.35]
+	for side:float in [-1,1]:
+		for z:float in zs:
+			wheels.append(wheel(root,side*.315,z,.145,wheels.size(),side))
+	part(chassis,"cylinder",Vector3(0,.64,0),Vector3(.43,.11,.43),DARK,Vector3.ZERO,0,.40)
+	var turret:=pivot(chassis,Vector3(0,.72,0),"EnergyTurret")
+	panel(turret,Vector3(0,.045,.07),Vector3(.47,.24,.40),armor,.058)
+	panel(turret,Vector3(0,.16,.10),Vector3(.41,.075,.32),FRAME,.022,Vector3.ZERO,.42)
+	panel(turret,Vector3(0,.043,-.155),Vector3(.34,.13,.04),GLASS,.011)
+	for x:float in [-.10,.10]:
+		light(turret,Vector3(x,.052,-.180),Vector3(.07,.027,.012),accent)
+	var emitter:=pivot(turret,Vector3(0,.053,-.14),"ArcadePulseEmitter")
+	panel(emitter,Vector3(0,0,-.12),Vector3(.23,.23,.32),FRAME,.056)
+	part(emitter,"cylinder",Vector3(0,0,-.27),Vector3(.19,.10,.19),STEEL,Vector3(PI/2,0,0),0,.50)
+	part(emitter,"cylinder",Vector3(0,0,-.33),Vector3(.22,.09,.22),armor,Vector3(PI/2,0,0))
+	part(emitter,"sphere",Vector3(0,0,-.392),Vector3(.14,.14,.065),accent,Vector3.ZERO,1.4,.1)
+	var muzzle:=pivot(emitter,Vector3(0,0,-.44),"PulseOrigin")
+	if tier==3:
+		for side:float in [-1,1]:
+			panel(turret,Vector3(side*.25,.045,.08),Vector3(.09,.19,.30),FRAME,.023)
+			light(turret,Vector3(side*.305,.075,.08),Vector3(.018,.03,.19),accent)
+	direct_batch(emitter)
+	direct_batch(turret)
+	direct_batch(chassis)
+	return {"chassis":chassis,"wheels":wheels,"turret":turret,"emitter":emitter,"muzzle":muzzle,"color":accent}

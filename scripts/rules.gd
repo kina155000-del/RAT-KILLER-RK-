@@ -76,7 +76,7 @@ const EQUIPMENT_UPGRADES = {
 	"collector":{"name":"Robot recolector de roedores","values":[0,1,2,3],"costs":[850,1850,4100]},
 	"assistant":{"name":"Asistente de logística","values":[0,1,2,3],"costs":[350,1100,3200]},
 	"truck":{"name":"Capacidad de camioneta","values":[8,12,18,26,38,55],"costs":[150,420,1050,2500,5400],"licenses":[0,1,2,3,4]},
-	"combat_assistant":{"name":"Ayudante exterminador","values":[0,1,2,3],"costs":[450,1600,5400],"licenses":[1,2,3]},
+	"combat_assistant":{"name":"Robot exterminador","values":[0,1,2,3],"costs":[450,1600,5400],"licenses":[1,2,3]},
 	"handling":{"name":"Soporte ergonómico de carga","values":[0.07,0.055,0.04,0.025,0.01],"costs":[100,250,550,1200]},
 	"reach":{"name":"Pinza telescópica de recogida","values":[2.5,2.75,3.0,3.25,3.5],"costs":[85,210,480,1000]},
 	"throw":{"name":"Fuerza de lanzamiento","values":[6.8,7.6,8.5,9.4,10.2],"costs":[60,140,320,750]},
@@ -105,9 +105,9 @@ const COLLECTORS=[
 const CAREER_REQUIRED=[2,3,3,4,0]
 const COMBAT_ASSISTANTS=[
 	{"name":"Sin ayudante de combate","speed":0.0,"damage":0,"range":0.0,"interval":0.0,"source":"broom"},
-	{"name":"Exterminador humano","speed":2.8,"damage":30,"range":2.2,"interval":1.30,"source":"broom"},
-	{"name":"Exterminador experto","speed":3.9,"damage":55,"range":7.0,"interval":.84,"source":"pistol"},
-	{"name":"Robot exterminador RK","speed":5.4,"damage":90,"range":10.0,"interval":.58,"source":"pulse_launcher"}
+	{"name":"Robot de combate RK-T1","speed":2.8,"damage":30,"range":2.2,"interval":1.30,"source":"broom"},
+	{"name":"Robot de combate RK-T2","speed":3.9,"damage":55,"range":7.0,"interval":.84,"source":"pistol"},
+	{"name":"Robot de combate RK-T3","speed":5.4,"damage":90,"range":10.0,"interval":.58,"source":"pulse_launcher"}
 ]
 
 static func career_empty()->Array:
