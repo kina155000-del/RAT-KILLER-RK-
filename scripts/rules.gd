@@ -73,6 +73,7 @@ const EQUIPMENT_UPGRADES = {
 	"trap_power":{"name":"Calidad de trampas","values":[0,1,2,3],"costs":[120,300,700]},
 	"bag":{"name":"Capacidad por bolsa","values":[12,16,20,26,32,40,48],"costs":[40,90,190,400,850,1700]},
 	"carry":{"name":"Arnés de múltiples bolsas","values":[1,2,3,4,5],"costs":[75,180,450,950]},
+	"collector":{"name":"Robot recolector de roedores","values":[0,1,2,3],"costs":[850,1850,4100]},
 	"assistant":{"name":"Asistente de logística","values":[0,1,2,3],"costs":[350,1100,3200]},
 	"truck":{"name":"Capacidad de camioneta","values":[8,12,18,26,38,55],"costs":[150,420,1050,2500,5400],"licenses":[0,1,2,3,4]},
 	"combat_assistant":{"name":"Ayudante exterminador","values":[0,1,2,3],"costs":[450,1600,5400],"licenses":[1,2,3]},
@@ -88,6 +89,15 @@ const ASSISTANTS=[
 	{"name":"Ayudante humano","speed":2.65,"bags":1,"delay":0.68},
 	{"name":"Operario experto","speed":3.85,"bags":2,"delay":0.38},
 	{"name":"Robot logístico RK","speed":7.2,"bags":5,"delay":0.06,"reach":2.2}
+]
+
+# Independent collector only packages already defeated rodents. It leaves bags
+# for the player or the logistics worker; it never grants rewards by itself.
+const COLLECTORS=[
+	{"name":"Sin recolector","speed":0.0,"reach":0.0,"delay":0.0},
+	{"name":"Recolector RK-C1","speed":2.95,"reach":1.0,"delay":.55},
+	{"name":"Recolector RK-C2","speed":4.25,"reach":1.25,"delay":.32},
+	{"name":"Recolector RK-C3","speed":5.65,"reach":1.5,"delay":.15}
 ]
 
 # A separate career licence is earned by delivering work, not merely farming kills.
@@ -172,10 +182,14 @@ static func equipment_description(id: String, level: int) -> String:
 			var fighter:Dictionary=COMBAT_ASSISTANTS[int(value)]
 			if value==0:return fighter.name
 			return "%s · %d daño · %.1f m alcance · %.2f s/ataque" % [fighter.name,fighter.damage,fighter.range,fighter.interval]
+		"collector":
+			var worker:Dictionary=COLLECTORS[int(value)]
+			if value==0:return worker.name
+			return "%s · %.2f m/s · %.2f s/recogida · llena y lanza bolsas al suelo" % [worker.name,worker.speed,worker.delay]
 		"assistant":
 			var worker:Dictionary=ASSISTANTS[int(value)]
 			if value==0:return worker.name
-			return "%s · %d bolsa(s)/viaje · %.2f m/s%s" % [worker.name,worker.bags,worker.speed," · brazo magnético y faro" if worker.has("reach") else ""]
+			return "%s · %d bolsa(s)/viaje · %.2f m/s%s" % [worker.name,worker.bags,worker.speed," · pinza de carga y faro" if worker.has("reach") else ""]
 		"handling":return "-%s%% velocidad por bolsa adicional" % money(value*100)
 		"reach":return "%.2f m de alcance apuntado" % value
 		"throw":return "%d%% fuerza de lanzamiento" % roundi(value/6.8*100.0)

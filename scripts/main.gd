@@ -405,7 +405,7 @@ func show_match_setup() -> void:
 	label(list,"%s roedores iniciales   ·   Mutantes: hasta %.0f%% (condicionales)" % [d.population,d.mutants*100],16,MUTED)
 	label(list,"Las recompensas NO aumentan por dificultad. Solo una rata dorada activa ×2.",15,GOLD)
 	label(list,"Rango: %s  ·  %d bajas  ·  Siguiente: %s\nBolsa: %s unidades  ·  %d trampas  ·  +%s por rata" % [RKRules.RANKS[RKRules.rank_index(Profile.total_kills)].name,Profile.total_kills,RKRules.next_rank_text(Profile.total_kills),RKRules.money(float(Profile.equipment_value("bag"))*.5),int(Profile.equipment_value("trap_slots")),RKRules.money(float(Profile.equipment_value("bounty")))],16,MUTED)
-	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name],15,MUTED)
+	label(list,"%d bolsas en mano · camioneta %d bolsas\n%s · %s\n%s" % [int(Profile.equipment_value("carry")),int(Profile.equipment_value("truck")),RKRules.ASSISTANTS[int(Profile.equipment_value("assistant"))].name,RKRules.COMBAT_ASSISTANTS[int(Profile.equipment_value("combat_assistant"))].name,RKRules.COLLECTORS[int(Profile.equipment_value("collector"))].name],15,MUTED)
 	button(list,"MEJORAR EQUIPO",show_equipment_upgrades)
 	button(list,"INICIAR MISIÓN",request_match,true)
 	focus_menu(list)
@@ -449,7 +449,7 @@ func show_equipment_upgrades() -> void:
 		var level:=Profile.equipment_level(id)
 		var maximum: int=data.values.size()
 		var desc: String="Nivel %d/%d · %s" % [level,maximum,RKRules.equipment_description(id,level)]
-		if id in ["assistant","combat_assistant"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
+		if id in ["assistant","combat_assistant","collector"]:desc="Evolución %d/3 · %s" % [level-1,RKRules.equipment_description(id,level)]
 		var price: int=0
 		if level<maximum:
 			price=data.costs[level-1]
@@ -457,7 +457,7 @@ func show_equipment_upgrades() -> void:
 		var lock:=Profile.equipment_lock(id,level) if level<maximum else ""
 		if not lock.is_empty():desc+=" · "+lock
 		var row:=item_row(list,data.name,desc)
-		var verb:="CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant"] else "MEJORAR")
+		var verb:="ADQUIRIR" if id=="collector" and level==1 else ("CONTRATAR" if id in ["assistant","combat_assistant"] and level==1 else ("EVOLUCIONAR" if id in ["assistant","combat_assistant","collector"] else "MEJORAR"))
 		var upgrade:=button(row,"MÁXIMO" if level>=maximum else "%s · %d" % [verb,price],func(): Profile.upgrade_equipment(id,level); show_equipment_upgrades(),true)
 		RKCoin.mark_button(upgrade,level<maximum)
 		upgrade.disabled=level>=maximum or Profile.coins<price or Profile.write_blocked or not lock.is_empty()
@@ -819,6 +819,7 @@ func _on_arrived() -> void:
 	state="playing"
 	player.resume_inputs()
 	cleanup.start_assistant()
+	cleanup.start_collector()
 	var fighter_tier:=int(Profile.equipment_value("combat_assistant"))
 	if fighter_tier>0:
 		combat_helper=RKCombatAssistant.new()
