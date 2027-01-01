@@ -8,6 +8,7 @@ var batches: Dictionary = {}
 var primitive_meshes: Dictionary = {}
 var artwork_loaded: Dictionary={}
 static var art_cache: Dictionary={}
+static var instance_material:StandardMaterial3D
 var art_root: Node3D
 var zone := "Exterior"
 var offset:=Vector3.ZERO
@@ -25,12 +26,18 @@ func _init(root: Node3D, level: int) -> void:
 	quality = level
 
 func piece(pos: Vector3, size: Vector3, color: Color, kind: String = "box", rot: Vector3 = Vector3.ZERO, emission: float = 0.0) -> void:
-	var key := zone + "|" + kind + "|" + str(color) + "|" + str(emission)
+	# Same colour fidelity as the existing neighbourhood MultiMeshes.
+	# Keep luminous and textured grass materials separate; group ordinary
+	# opaque colours by room + primitive, not by every paint shade.
+	var grass:=zone=="Avenida" and kind=="box" and color==Color(0.24,0.33,0.29)
+	var colored:=Profile.performance_mode and emission==0.0 and not grass and color.a==1.0
+	var key := zone + "|" + kind + "|" + ("instance_color" if colored else str(color) + "|" + str(emission))
 	if not batches.has(key):
-		batches[key] = {"zone":zone,"kind":kind,"color":color,"emission":emission,"transforms":[]}
+		batches[key] = {"zone":zone,"kind":kind,"color":color,"emission":emission,"transforms":[],"colors":[],"colored":colored}
 	# Godot 4.4.1: rotation * diagonal scale applies local-axis scaling.
 	# Basis.scaled_local() is not available in the CI engine version.
 	batches[key].transforms.append(Transform3D(Basis.from_euler(rot) * Basis.from_scale(size),pos+offset))
+	batches[key].colors.append(color)
 
 func mesh_for(kind: String) -> PrimitiveMesh:
 	if not primitive_meshes.has(kind):
@@ -59,13 +66,23 @@ func finish() -> void:
 		var mesh := MultiMesh.new()
 		mesh.transform_format=MultiMesh.TRANSFORM_3D
 		mesh.mesh=mesh_for(data.kind)
+		mesh.use_colors=data.colored
 		mesh.instance_count=data.transforms.size()
 		for i in mesh.instance_count:
 			mesh.set_instance_transform(i,data.transforms[i])
+			if data.colored:mesh.set_instance_color(i,data.colors[i])
 		var batch := MultiMeshInstance3D.new()
 		batch.name=data.zone+"_"+str(root.get_child_count())
 		batch.multimesh=mesh
-		batch.material_override=RKVisuals.material(data.color,0.82,data.emission)
+		if data.colored:
+			if instance_material==null:
+				instance_material=StandardMaterial3D.new()
+				instance_material.albedo_color=Color.WHITE
+				instance_material.vertex_color_use_as_albedo=true
+				instance_material.vertex_color_is_srgb=true
+				instance_material.roughness=.82
+			batch.material_override=instance_material
+		else:batch.material_override=RKVisuals.material(data.color,0.82,data.emission)
 		if data.zone=="Avenida" and data.kind=="box" and data.color==Color(0.24,0.33,0.29):
 			batch.material_override=RKHouseMaterials.surface("garden_grass",0.65)
 		# Static props have no shadow casting, including on medium/high. Core

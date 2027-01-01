@@ -202,6 +202,48 @@ static func rat_model(species: String, low_detail: bool) -> Node3D:
 	apply_rat_surfaces(figure,id,low_detail)
 	return wrapper
 
+# Far rodents use the exact original lite geometry, baked once per species
+# into one shared mesh with one surface per material (not one per body part).
+# This is a visual-only LOD; the articulated rig is restored for close views
+# and before death/effects. No hidden or removed rodents.
+static var distant_rat_meshes:Dictionary={}
+
+static func rat_distant_model(id:String)->Node3D:
+	if not distant_rat_meshes.has(id):
+		var rig:=rat_model(id,true)
+		var surfaces:Dictionary={}
+		for node in rig.find_children("*","MeshInstance3D",true,false):
+			var part:=node as MeshInstance3D
+			if part.mesh==null:continue
+			var tx:=Transform3D.IDENTITY
+			var cursor:Node3D=part
+			while cursor!=rig:
+				tx=cursor.transform*tx
+				cursor=cursor.get_parent() as Node3D
+			for i in part.mesh.get_surface_count():
+				var mat:=part.get_active_material(i)
+				var key:=mat.get_instance_id() if mat!=null else 0
+				if not surfaces.has(key):
+					var builder:=SurfaceTool.new()
+					builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+					builder.set_material(mat)
+					surfaces[key]=builder
+				var surface:SurfaceTool=surfaces[key]
+				surface.append_from(part.mesh,i,tx)
+		var merged:=ArrayMesh.new()
+		for builder in surfaces.values():
+			builder.commit(merged)
+		rig.free()
+		distant_rat_meshes[id]=merged
+	var figure:=Node3D.new()
+	figure.name="RatDistant_"+id
+	figure.set_meta("rk_rat_rig",id)
+	var view:=MeshInstance3D.new()
+	view.mesh=distant_rat_meshes[id]
+	view.name="DistantMesh"
+	figure.add_child(view)
+	return figure
+
 # Direct colour accents and the original fur texture keep one coherent
 # species family with subtle, recognisable variant palettes.
 const VARIANT_COATS={

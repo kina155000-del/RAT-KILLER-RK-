@@ -1493,3 +1493,22 @@ REGISTRO — RK-013 / RK-017: carrera con licencias, camioneta y ayudante de com
 - Pruebas CI nuevas: career y combat_crew, regresiones de catálogo,
   economía, logística, física, controles y 200 roedores. Pendiente
   validación gráfica y de ritmo de progresión en partidas reales.
+
+REGISTRO — RK-018: optimización avanzada PC
+- Tres LOD visuales por roedor: original, lite articulado y lite consolidado
+  por material. Caché compartida por especie, histéresis, hasta 5 cambios
+  por tick y rig articulado restaurado antes de los efectos de derrota.
+  IA, físicas, poblaciones, colisiones, volumen y recompensas intactos.
+- Animaciones de juntas escalonadas según distancia y orientación de
+  cámara; las ratas nunca dejan de moverse, reaccionar ni recibir impactos.
+- Decoración estática opaca consolidada mediante MultiMesh con colores por
+  instancia; se mantienen emisivos, superficies especiales y transformaciones.
+  Las bolsas en vuelo actualizan capa visual solo cuando cruzan de planta.
+- Controles persistentes PC: resolución interna 50–100% o automática,
+  VSync, límite FPS y monitor opcional (FPS, tiempos CPU y draw calls).
+- QA local headless: 13 comprobaciones dedicadas. Las 7 especies pasan
+  de 138 a 31 superficies y de 36.544 a 11.424 triángulos en el LOD lejano;
+  los lotes de decoración del mapa/sótano pasan de 35 a 8.
+- Verificado: regresión de infestación 200 roedores, arte, física, economía,
+  efectos, recogida, HUD y arranque. Falta medir FPS y latencia en PC real;
+  estas métricas de geometría no equivalen a un aumento fijo de FPS.

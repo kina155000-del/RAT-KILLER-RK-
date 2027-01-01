@@ -20,6 +20,9 @@ var quality: int = 1
 var controls:Dictionary={}
 var performance_mode:=true
 var fps_limit:=60
+var render_percent:=0 # 0 follows the chosen quality preset.
+var performance_overlay:=false
+var vsync_enabled:=true
 var violence: int = 2
 var touch: bool = false
 var last_settled_session: int = 0
@@ -38,7 +41,7 @@ func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
 		"traps":["snap"],"equipped_trap":"snap","equipment":{},
-		"controls":{},"performance_mode":true,"fps_limit":60,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
+		"controls":{},"performance_mode":true,"fps_limit":60,"render_percent":0,"performance_overlay":false,"vsync_enabled":true,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
 func _whole(value: Variant, fallback: int, lower: int = 0, upper: int = MAX_COUNTER) -> int:
@@ -56,7 +59,7 @@ func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
 		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
-		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
+		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"render_percent":render_percent,"performance_overlay":performance_overlay,"vsync_enabled":vsync_enabled,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
 	coins=data.coins
@@ -76,6 +79,9 @@ func _apply(data: Dictionary) -> void:
 	controls=data.get("controls",{}).duplicate(true)
 	performance_mode=data.get("performance_mode",true)
 	fps_limit=data.get("fps_limit",60)
+	render_percent=data.get("render_percent",0)
+	performance_overlay=data.get("performance_overlay",false)
+	vsync_enabled=data.get("vsync_enabled",true)
 	violence=data.get("violence",2)
 	touch=data.touch
 	last_settled_session=data.last_settled_session
@@ -154,6 +160,10 @@ func _read_candidate(path: String) -> Dictionary:
 	data.performance_mode=raw.get("performance_mode",true) if raw.get("performance_mode",true) is bool else true
 	var cap:=_whole(raw.get("fps_limit",60),60,0,240)
 	data.fps_limit=cap if cap in [0,30,60,90,120,144] else 60
+	var render:=_whole(raw.get("render_percent",0),0,0,100)
+	data.render_percent=render if render in [0,50,60,70,80,90,100] else 0
+	data.performance_overlay=raw.get("performance_overlay",false) if raw.get("performance_overlay",false) is bool else false
+	data.vsync_enabled=raw.get("vsync_enabled",true) if raw.get("vsync_enabled",true) is bool else true
 	data.violence=_whole(raw.get("violence",2),2,0,2)
 	var tactile: Variant=raw.get("touch",data.touch)
 	data.touch=tactile if tactile is bool else data.touch

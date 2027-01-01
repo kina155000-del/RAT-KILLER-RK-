@@ -245,3 +245,16 @@ Cada mejora de arma cuesta el 15 % del arma (mínimo 15 monedas) y sube un 25 % 
 
 ### Modelos y efectos de impacto (RK-007/010/011)
 Siete roedores, cada uno con GLB detallado y ligero: hocico, ojos, garras, pelo y piel renovados. El detalle completo usa mapas normales compartidos. En Configuración se puede elegir Sin sangre, Reducidos o Completos (solo apariencia). Escoba/cepo tienen marcas discretas; jaula/placa no las generan. Los disparos y el lanzapulsos separan piezas articuladas del propio modelo en modo completo, con física de escenario, partículas, caída breve y marcas irregulares. Las piezas no tienen colisión jugable ni recompensa; recoger el ejemplar retira sus efectos. Límites por calidad para piezas, manchas, partículas, animaciones y cadáveres detallados. El lanzapulsos es ficticio; todavía no hay bombas convencionales ni ragdoll integral. Prueba dedicada: `tests/damage_fx.tscn`.
+
+## Optimización avanzada de PC (sin reducir la población)
+
+Activada por defecto mediante **Optimización avanzada de hordas y escenario**. Cada roedor conserva su IA, posición, daño, tamaño, hitbox, recompensa y cadencia física. Se usan tres niveles visuales: rig original cerca, articulación ligera a media distancia y una malla ligera consolidada lejana por especie. Se conservan las texturas, los materiales y todos los triángulos del modelo ligero. La transición tiene histéresis y un máximo de cinco cambios por tick; el cuerpo articulado se recupera antes de aplicar los efectos de derrota. Los roedores distantes siguen siendo visibles, vulnerables y activos; no se ocultan por planta.
+
+La decoración opaca estática se agrupa por zona y primitiva con colores por instancia, sin modificar colisiones, emisivos, texturas especiales ni objetos interactivos. Las bolsas en vuelo cambian sus capas de luz solo al cruzar de planta, no recorriendo sus nodos a cada tick.
+
+En PC, **Configuración** ofrece resolución interna 3D independiente (automática o 50–100%, con HUD a resolución normal), VSync, límite de FPS y monitor opcional de FPS, tiempo de proceso/física y llamadas de dibujo. Los ajustes se guardan; la optimización puede desactivarse. Recomendación inicial: Equilibrada, 80–90%, VSync y límite de 60 FPS. Para comprobar el margen, usar 100% y desactivar temporalmente VSync/límite.
+
+Mediciones de estructura en Godot 4.8 headless (no son FPS ni tiempos de GPU):
+- Siete especies: 138 superficies del rig original frente a 31 de la malla lejana (-77,5%); 36.544 frente a 11.424 triángulos (-68,7%).
+- En la casa y sótano completos, 35 frente a 8 lotes de decoración agrupada (-77,1%). Esta cifra incluye solo dichos lotes, no todo el escenario.
+- Prueba `tests/pc_performance.tscn` (13 comprobaciones), más la regresión de infestación con 200 roedores. Pendiente medición de FPS y frame pacing sobre Windows con GPU real.

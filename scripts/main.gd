@@ -51,6 +51,8 @@ var respawn_queue := 0
 var respawn_floors:Array[bool]=[]
 var spawn_cooldown := 0.0
 var hud_tick := 0.0
+var perf_label:Label
+var perf_clock:=0.0
 var clock := 0.0
 var settled := false
 var mission_id := 0
@@ -87,16 +89,51 @@ func _ready() -> void:
 	apply_quality()
 	layer = CanvasLayer.new()
 	add_child(layer)
+	setup_performance_overlay()
 	build_lobby()
 	show_lobby()
 	if get_tree().root.has_meta("rk_boot_art"):get_tree().root.remove_meta("rk_boot_art")
 	print("RK LOBBY READY")
 
 func apply_quality() -> void:
-	if DisplayServer.get_name()!="headless":Engine.max_fps=Profile.fps_limit
-	get_viewport().scaling_3d_scale = [0.70,0.88,1.0][Profile.quality]
+	if DisplayServer.get_name()!="headless":
+		Engine.max_fps=Profile.fps_limit
+		if not OS.has_feature("mobile") and not tv_mode:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Profile.vsync_enabled else DisplayServer.VSYNC_DISABLED)
+	get_viewport().scaling_3d_scale = float(Profile.render_percent)/100.0 if Profile.render_percent>0 else [0.70,0.88,1.0][Profile.quality]
 	if is_instance_valid(stage) and is_instance_valid(stage.lighting):
 		stage.lighting.shadow_enabled = Profile.quality > 0 and not stage.is_lobby
+
+func setup_performance_overlay()->void:
+	var overlay:=CanvasLayer.new()
+	overlay.layer=20
+	add_child(overlay)
+	perf_label=Label.new()
+	perf_label.name="PCPerformanceOverlay"
+	perf_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	perf_label.add_theme_color_override("font_color",Color(.86,1,.79))
+	perf_label.add_theme_color_override("font_outline_color",Color(.025,.045,.035))
+	perf_label.add_theme_constant_override("outline_size",5)
+	perf_label.add_theme_font_size_override("font_size",14)
+	overlay.add_child(perf_label)
+	perf_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	perf_label.offset_left=-285
+	perf_label.offset_top=8
+	perf_label.offset_right=-8
+	perf_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	perf_label.hide()
+
+func update_performance_overlay(delta:float)->void:
+	if not is_instance_valid(perf_label):return
+	perf_label.visible=Profile.performance_overlay
+	if not perf_label.visible:return
+	perf_clock-=delta
+	if perf_clock>0:return
+	perf_clock=.5
+	perf_label.text="%d FPS · proceso %.1f ms · física %.1f ms\n%d llamadas de dibujo · %d roedores" % [
+		Engine.get_frames_per_second(),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),active_rats]
 
 func create_theme() -> Theme:
 	var t := Theme.new()
@@ -488,10 +525,24 @@ func show_settings() -> void:
 	label(list,"Calidad gráfica",18,MUTED)
 	options(list,["Rendimiento · sin sombras","Equilibrada","Alta"],Profile.quality,func(i: int): Profile.quality=i; Profile.save_profile(); apply_quality())
 	var optimize:=CheckButton.new()
-	optimize.text="Optimización de hordas y escenario"
+	optimize.text="Optimización avanzada de hordas y escenario"
 	optimize.button_pressed=Profile.performance_mode
 	optimize.toggled.connect(func(value:bool):Profile.performance_mode=value; Profile.save_profile())
 	list.add_child(optimize)
+	if not OS.has_feature("mobile") and not tv_mode:
+		label(list,"Resolución interna 3D (el HUD conserva su resolución)",18,MUTED)
+		var scales:=[0,50,60,70,80,90,100]
+		options(list,["Automática","50%","60%","70%","80%","90%","100%"],scales.find(Profile.render_percent),func(i:int):Profile.render_percent=scales[i];Profile.save_profile();apply_quality())
+		var sync:=CheckButton.new()
+		sync.text="Sincronización vertical (VSync)"
+		sync.button_pressed=Profile.vsync_enabled
+		sync.toggled.connect(func(value:bool):Profile.vsync_enabled=value;Profile.save_profile();apply_quality())
+		list.add_child(sync)
+	var monitor:=CheckButton.new()
+	monitor.text="Mostrar FPS, tiempos y llamadas de dibujo"
+	monitor.button_pressed=Profile.performance_overlay
+	monitor.toggled.connect(func(value:bool):Profile.performance_overlay=value;Profile.save_profile())
+	list.add_child(monitor)
 	label(list,"Límite de FPS",18,MUTED)
 	var caps:=[30,60,90,120,144,0]
 	options(list,["30","60","90","120","144","Sin límite"],caps.find(Profile.fps_limit),func(i:int):Profile.fps_limit=caps[i];Profile.save_profile();apply_quality())
@@ -875,7 +926,7 @@ func spawn_rat(lower:bool=false) -> RKRat:
 	world.add_child(rat)
 	rat.basement_level=lower and is_instance_valid(stage.basement)
 	rat.position=stage.basement.spawn_point(float(RKRules.SPECIES[id].size),player.global_position) if rat.basement_level else stage.spawn_point(player.position,0.34*float(RKRules.SPECIES[id].size),difficulty>1)
-	rat.setup(id,stage,player,RKRules.DIFFICULTIES[difficulty].speed)
+	rat.setup(id,stage,player,RKRules.DIFFICULTIES[difficulty].speed,true)
 	rat.impact_fx=cleanup.effects
 	rat.add_to_group("rats")
 	rat.eliminated.connect(on_rat_eliminated)
@@ -1024,6 +1075,7 @@ func finish_match(success: bool, reason: String) -> void:
 		button(p,"REINTENTAR GUARDADO",func(): finish_match(success,reason),true).grab_focus()
 
 func _process(delta: float) -> void:
+	update_performance_overlay(delta)
 	if controls_open and capture_id!="" and Time.get_ticks_msec()-capture_since>=15000:
 		cancel_capture()
 		if is_instance_valid(controls_status):controls_status.text="Captura cancelada por tiempo. Selecciona otra acción."

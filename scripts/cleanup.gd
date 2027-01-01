@@ -339,7 +339,10 @@ func throw_bag() -> bool:
 	var bag: Dictionary=bags[id]
 	bag.state="flying"
 	bag.object=body
-	flying[id]={"body":body,"age":0.0,"fallback":player.global_position}
+	var visuals:=body.find_children("*","VisualInstance3D",true,false)
+	var floor_layer:=2 if start.y < -1.60 else 1
+	for node in visuals:node.layers=floor_layer
+	flying[id]={"body":body,"age":0.0,"fallback":player.global_position,"visuals":visuals,"floor_layer":floor_layer}
 	hand.erase(id)
 	refresh_hand()
 	changed.emit()
@@ -383,7 +386,11 @@ func _physics_process(delta: float) -> void:
 		body.velocity.y-=9.8*delta
 		var contact:=body.move_and_collide(body.velocity*delta)
 		var at:=body.global_position
-		for node in body.find_children("*","VisualInstance3D",true,false):node.layers=2 if at.y < -1.60 else 1
+		var floor_layer:=2 if at.y < -1.60 else 1
+		if floor_layer!=flight.floor_layer:
+			flight.floor_layer=floor_layer
+			for node in flight.visuals:
+				if is_instance_valid(node):node.layers=floor_layer
 		if is_instance_valid(vehicle) and vehicle.accepts_thrown(at,body.velocity):
 			if _deposit_bag(id):
 				body.queue_free()

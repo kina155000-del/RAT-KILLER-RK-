@@ -77,6 +77,14 @@ var hide_cooldown:=0.0
 var route_clock:=0.0
 var shortcut_clock:=0.0
 var gait_elapsed:=0.0
+# 0 = original rig, 1 = articulated lite, 2 = shared baked lite.
+var visual_lod:=0
+var adaptive_visuals:=false
+var visual_figure:Node3D
+var lod_clock:=0.0
+static var lod_frame:=-1
+static var lod_swaps:=0
+const LOD_SWAPS_PER_TICK:=5
 var rng := RandomNumberGenerator.new()
 const Vertical=preload("res://scripts/rat_vertical.gd")
 var vertical:Vertical
@@ -86,7 +94,7 @@ var escape:Escape
 const Explore=preload("res://scripts/rat_explore.gd")
 var explore:Explore
 
-func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
+func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:bool=false) -> void:
 	species = id
 	data = RKRules.SPECIES[id]
 	hp = data.hp
@@ -116,28 +124,72 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float) -> void:
 	model = Node3D.new()
 	model.scale = Vector3.ONE * size
 	add_child(model)
-	# Each species has an original articulated GLB and a lighter mesh variant.
-	var figure := RKVisuals.rat_model(id, Profile.quality == 0)
-	model.add_child(figure)
-	# Diagonal gait pairs alternate. The pivot is at the leg joint, not its centre.
-	for leg_name in ["LegFrontL","LegRearL","LegFrontR","LegRearR"]:
-		var leg := figure.find_child(leg_name,true,false) as Node3D
-		if leg != null:
-			legs.append(leg)
-	tail_base = figure.find_child("TailBase",true,false) as Node3D
-	tail_tip = figure.find_child("TailTip",true,false) as Node3D
-	head = figure.find_child("RatHead",true,false) as Node3D
-	# The imported geometry is entirely visual; hitbox and gameplay stats above
-	# are intentionally unchanged. Only a handful of joints animate per rat.
-	for mesh in figure.find_children("*","MeshInstance3D",true,false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	adaptive_visuals=adaptive
+	lod_clock=rng.randf_range(.04,.24)
+	var initial:=1 if Profile.quality==0 else 0
+	if adaptive_visuals and Profile.performance_mode and is_instance_valid(player):
+		initial=desired_visual_lod(initial)
+	set_visual_lod(initial)
+
+func desired_visual_lod(previous:int)->int:
+	var minimum:=1 if Profile.quality==0 else 0
+	if not adaptive_visuals or not Profile.performance_mode:return minimum
+	var offset:=player.global_position-global_position
+	var distance_sq:=offset.length_squared()
+	# Hysteresis avoids repeated allocations at a distance boundary.
+	# Across storeys a distant rodent stays visible with the same silhouette.
+	var other_floor:=absf(offset.y)>2.2
+	if distance_sq>(81.0 if previous==2 else 121.0) or (other_floor and distance_sq>36.0):
+		return 2
+	if minimum==1:return 1
+	if distance_sq>(20.25 if previous!=0 else 36.0) or other_floor:return 1
+	return 0
+
+func set_visual_lod(level:int)->void:
+	if is_instance_valid(visual_figure):
+		model.remove_child(visual_figure)
+		visual_figure.free()
+	legs.clear()
+	head=null
+	tail_base=null
+	tail_tip=null
+	visual_lod=level
+	visual_figure=RKVisuals.rat_distant_model(species) if level==2 else RKVisuals.rat_model(species,level==1)
+	model.add_child(visual_figure)
+	if level!=2:
+		for leg_name in ["LegFrontL","LegRearL","LegFrontR","LegRearR"]:
+			var leg:=visual_figure.find_child(leg_name,true,false) as Node3D
+			if leg!=null:legs.append(leg)
+		tail_base=visual_figure.find_child("TailBase",true,false) as Node3D
+		tail_tip=visual_figure.find_child("TailTip",true,false) as Node3D
+		head=visual_figure.find_child("RatHead",true,false) as Node3D
+	for mesh in visual_figure.find_children("*","MeshInstance3D",true,false):
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh.layers=2 if basement_level else 1
+
+func refresh_visual_lod(delta:float)->void:
+	if not adaptive_visuals:return
+	lod_clock-=delta
+	if lod_clock>0:return
+	lod_clock=.18+float(get_instance_id()%11)*.011
+	var desired:=desired_visual_lod(visual_lod)
+	if desired==visual_lod:return
+	var frame:=Engine.get_physics_frames()
+	if lod_frame!=frame:
+		lod_frame=frame
+		lod_swaps=0
+	if lod_swaps>=LOD_SWAPS_PER_TICK:
+		lod_clock=.035+float(get_instance_id()%7)*.01
+		return
+	lod_swaps+=1
+	set_visual_lod(desired)
 
 func _physics_process(delta: float) -> void:
 	if dead or not is_instance_valid(player):
 		return
 	advance_arcade_status(delta)
 	if dead:return
+	refresh_visual_lod(delta)
 	model.rotation.z=move_toward(model.rotation.z,0.0,delta*2.5)
 	recalc -= delta
 	bite_timer -= delta
@@ -318,7 +370,12 @@ func _physics_process(delta: float) -> void:
 	# Physical movement, reactions and collisions still run every tick.
 	# Distant joint animation uses fewer transform writes and real elapsed time.
 	gait_elapsed+=delta
-	if not Profile.performance_mode or (visible_level and flat_threat<8.0) or gait_elapsed>=.05:
+	var gait_interval:=.05
+	if adaptive_visuals and Profile.performance_mode:
+		gait_interval=.13 if visual_lod==2 or not visible_level else (.05 if visual_lod==1 else 0.0)
+		if model!=null and player is RKPlayer and is_instance_valid(player.camera) and flat_threat>3.0:
+			if player.camera.is_position_behind(global_position):gait_interval=maxf(gait_interval,.15)
+	if not Profile.performance_mode or gait_elapsed>=gait_interval or (not adaptive_visuals and visible_level and flat_threat<8.0):
 		animate_gait(gait_elapsed,pace)
 		gait_elapsed=0.0
 
@@ -401,6 +458,7 @@ func hit(amount: int, source:String="generic", point:Vector3=Vector3.INF, impuls
 	if hiding or not refuge_path.is_empty():leave_refuge(.12)
 	if escape!=null:escape.alert_from_hit()
 	if hp <= 0:
+		if visual_lod==2:set_visual_lod(1)
 		dead = true
 		arcade_statuses.clear()
 		if is_instance_valid(status_badge):
