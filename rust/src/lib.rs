@@ -7,8 +7,11 @@ pub mod catalog;
 pub mod domain;
 pub mod mission;
 pub mod nav;
+pub mod player;
 pub mod profile;
+pub mod save_normalize;
 pub mod spatial;
+pub mod vehicle;
 use domain::Career;
 use profile::ProfileState;
 
@@ -572,6 +575,14 @@ impl RKRustCore {
         result
     }
     #[func]
+    fn normalize_profile(
+        raw: VarDictionary,
+        defaults: VarDictionary,
+        controls: VarDictionary,
+    ) -> VarDictionary {
+        save_normalize::normalize(&raw, &defaults, controls)
+    }
+    #[func]
     fn checkpoint(
         p: VarDictionary,
         active: i64,
@@ -911,5 +922,187 @@ impl RKRustMission {
             step.completion.code() as i32,
             step.respawn.map_or(-1, i32::from),
         )
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct RKRustLocomotion {
+    state: player::Locomotion,
+}
+#[godot_api]
+impl RKRustLocomotion {
+    #[func]
+    fn get_crouch_requested(&self) -> bool {
+        self.state.crouch_requested
+    }
+    #[func]
+    fn set_crouch_requested(&mut self, v: bool) {
+        self.state.crouch_requested = v;
+    }
+    #[func]
+    fn get_crouch_height(&self) -> f64 {
+        self.state.crouch_height
+    }
+    #[func]
+    fn set_crouch_height(&mut self, v: f64) {
+        self.state.crouch_height = v;
+    }
+    #[func]
+    fn get_pending_jump(&self) -> f64 {
+        self.state.pending_jump
+    }
+    #[func]
+    fn set_pending_jump(&mut self, v: f64) {
+        self.state.pending_jump = v;
+    }
+    #[func]
+    fn get_jump_count(&self) -> i64 {
+        self.state.jump_count
+    }
+    #[func]
+    fn set_jump_count(&mut self, v: i64) {
+        self.state.jump_count = v;
+    }
+    #[func]
+    fn is_crouching(&self) -> bool {
+        self.state.is_crouching()
+    }
+    #[func]
+    fn toggle(&mut self, enabled: bool) {
+        self.state.toggle(enabled);
+    }
+    #[func]
+    fn queue_jump(&mut self, enabled: bool) {
+        self.state.queue_jump(enabled);
+    }
+    #[func]
+    fn posture(&mut self, delta: f64, clearance: bool) -> f64 {
+        self.state.posture(delta, clearance)
+    }
+    #[func]
+    fn eye(&self) -> f64 {
+        self.state.eye()
+    }
+    #[func]
+    fn step(
+        &mut self,
+        basis: Basis,
+        input: Vector2,
+        sprint: bool,
+        grounded: bool,
+        vertical: f64,
+        delta: f64,
+        mobility: f64,
+        cargo: f64,
+        crouch_training: f64,
+    ) -> VarDictionary {
+        let pace = self.state.pace(sprint, mobility, cargo, crouch_training);
+        let y = self.state.vertical(grounded, vertical, delta);
+        let world = basis * Vector3::new(input.x, 0.0, input.y);
+        let mut result = VarDictionary::new();
+        result.set(
+            "velocity",
+            Vector3::new(
+                (world.x as f64 * pace) as f32,
+                y as f32,
+                (world.z as f64 * pace) as f32,
+            ),
+        );
+        result.set("pace", pace);
+        result
+    }
+    #[func]
+    fn health_after(hp: i64, damage: i64, mitigation: f64) -> i64 {
+        player::health_after(hp, damage, mitigation)
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct RKRustVehicle {
+    state: vehicle::Vehicle,
+}
+#[godot_api]
+impl RKRustVehicle {
+    #[func]
+    fn get_state(&self) -> GString {
+        self.state.state.name().into()
+    }
+    #[func]
+    fn get_loaded_bags(&self) -> i64 {
+        self.state.loaded
+    }
+    #[func]
+    fn get_capacity(&self) -> i64 {
+        self.state.capacity
+    }
+    #[func]
+    fn set_capacity(&mut self, v: i64) {
+        self.state.capacity = v;
+    }
+    #[func]
+    fn get_progress(&self) -> f64 {
+        self.state.progress
+    }
+    #[func]
+    fn get_boarding(&self) -> f64 {
+        self.state.boarding
+    }
+    #[func]
+    fn get_depart_queued(&self) -> bool {
+        self.state.depart_queued
+    }
+    #[func]
+    fn get_arrived_emitted(&self) -> bool {
+        self.state.arrived_emitted
+    }
+    #[func]
+    fn get_departed_emitted(&self) -> bool {
+        self.state.departed_emitted
+    }
+    #[func]
+    fn begin_arrival(&mut self) -> bool {
+        self.state.begin_arrival()
+    }
+    #[func]
+    fn begin_board(&mut self) -> bool {
+        self.state.begin_board()
+    }
+    #[func]
+    fn request_departure(&mut self) -> i64 {
+        self.state.request_departure()
+    }
+    #[func]
+    fn tick(&mut self, delta: f64) -> i64 {
+        self.state.tick(delta)
+    }
+    #[func]
+    fn free_bags(&self) -> i64 {
+        self.state.free_bags()
+    }
+    #[func]
+    fn add_cargo(&mut self, count: i64) -> bool {
+        self.state.add_cargo(count)
+    }
+    #[func]
+    fn accepts_bag_point(&self, at: Vector3, vertical_velocity: f64) -> bool {
+        self.state.state == vehicle::State::Parked
+            && vertical_velocity < 0.0
+            && vehicle::accepts_bag_point(at.x as f64, at.y as f64, at.z as f64)
+    }
+    #[func]
+    fn accepts_bag_segment(&self, a: Vector3, b: Vector3, vertical_velocity: f64) -> bool {
+        if self.state.state != vehicle::State::Parked || vertical_velocity >= 0.0 {
+            return false;
+        }
+        if vehicle::accepts_bag_point(b.x as f64, b.y as f64, b.z as f64) {
+            return true;
+        }
+        if (a.y as f64) < 1.60 || (b.y as f64) > 1.60 || a.y <= b.y {
+            return false;
+        }
+        let at = a.lerp(b, ((a.y as f64 - 1.60) / (a.y - b.y) as f64) as f32);
+        (at.x as f64).abs() < 0.69 && (at.z as f64) > 0.63 && (at.z as f64) < 2.30
     }
 }

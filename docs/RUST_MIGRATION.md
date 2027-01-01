@@ -30,6 +30,9 @@ final escrita enteramente en Rust.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
 - `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los cuerpos, animación, reservas físicas y estados temporales complejos siguen en adaptadores GDScript.
 - `rust/src/mission.rs`: estado de contrato en Rust (contador, objetivos, reloj, reaparición por piso y bonificación dorada). El controlador de escena confirma las eliminaciones y escenifica llegada/salida.
+- `rust/src/player.rs`: postura, salto, desplazamiento y salud virtual; Godot mantiene la cápsula, barridos y cámara real.
+- `rust/src/vehicle.rs`: ciclo de llegada, embarque, salida, carga y cruce de bolsa por la caja física.
+- `rust/src/save_normalize.rs`: normalización/validación estricta de schema 1–11, credenciales, sensibilidad, monedas y journal. El IO y rotación atómica aún usan los adaptadores.
 - `rust/src/lib.rs`: frontera de integración tipada. No existe una ruta
   silenciosa que vuelva a GDScript si falla la biblioteca; el juego debe
   cargar `rk_native` para arrancar.
@@ -77,8 +80,8 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | --- | --- | --- |
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
 | 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; estados, reservas y locomoción física por migrar |
-| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: núcleo de sesión/reloj/reaparición/objetivos nativo; controlador de escena y jugador por migrar |
-| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | Migrar adaptadores restantes; preservación de datos |
+| 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, ciclo de camioneta/carga nativos; escena, interacción y HUD restantes |
+| 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas y transacciones nativas; IO/rotación, controles y menús pendientes |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
 | 6 | Eliminar GDScript de runtime restante, pruebas de paridad, builds nativos de todas las plataformas | Pendiente |
 

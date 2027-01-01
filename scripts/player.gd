@@ -17,13 +17,22 @@ const FOOT_CLEARANCE:=0.02
 const STANDING_EYE:=1.56
 const CROUCH_EYE:=0.94
 const POSTURE_SPEED:=2.9
-var crouch_requested:=false
+var native_locomotion:=RKRustLocomotion.new()
+var crouch_requested:bool:
+	get:return native_locomotion.get_crouch_requested()
+	set(value):native_locomotion.set_crouch_requested(value)
 const JUMP_SPEED:=4.5
 const GRAVITY:=12.0
 const JUMP_BUFFER:=.12
-var pending_jump:=0.0
-var jump_count:=0
-var crouch_height:=STANDING_HEIGHT
+var pending_jump:float:
+	get:return native_locomotion.get_pending_jump()
+	set(value):native_locomotion.set_pending_jump(value)
+var jump_count:int:
+	get:return native_locomotion.get_jump_count()
+	set(value):native_locomotion.set_jump_count(value)
+var crouch_height:float:
+	get:return native_locomotion.get_crouch_height()
+	set(value):native_locomotion.set_crouch_height(value)
 var stand_clearance: CapsuleShape3D
 var weapon_model: Node3D
 var view_home := Vector3(0.30,-0.34,-0.38)
@@ -185,7 +194,7 @@ func queue_attack() -> void:
 		pending_attack = 0.10
 
 func queue_jump()->void:
-	if enabled and not crouch_requested and not is_crouching():pending_jump=JUMP_BUFFER
+	native_locomotion.queue_jump(enabled)
 
 func _input(event: InputEvent) -> void:
 	if not enabled:
@@ -239,10 +248,10 @@ func look(relative: Vector2,scale_factor: float) -> void:
 	pivot.rotation.x = pitch
 
 func toggle_crouch() -> void:
-	if enabled:crouch_requested=not crouch_requested
+	native_locomotion.toggle(enabled)
 
 func is_crouching() -> bool:
-	return crouch_height<STANDING_HEIGHT-0.005
+	return native_locomotion.is_crouching()
 
 func can_stand() -> bool:
 	if not is_instance_valid(body_collision) or not is_inside_tree():return false
@@ -262,17 +271,15 @@ func can_stand() -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func update_posture(delta: float) -> void:
-	var target:=CROUCH_HEIGHT if crouch_requested else STANDING_HEIGHT
-	if not crouch_requested and is_crouching() and not can_stand():
-		target=CROUCH_HEIGHT
-	var next_height:=move_toward(crouch_height,target,POSTURE_SPEED*delta)
-	if is_equal_approx(next_height,crouch_height):return
-	crouch_height=next_height
+	var old_height:=crouch_height
+	var clear:=true
+	if not crouch_requested and is_crouching():clear=can_stand()
+	var next_height:float=native_locomotion.posture(delta,clear)
+	if is_equal_approx(next_height,old_height):return
 	var capsule:=body_collision.shape as CapsuleShape3D
-	capsule.height=crouch_height
-	body_collision.position.y=crouch_height*0.5+FOOT_CLEARANCE
-	var amount:=inverse_lerp(CROUCH_HEIGHT,STANDING_HEIGHT,crouch_height)
-	pivot.position.y=lerpf(CROUCH_EYE,STANDING_EYE,amount)
+	capsule.height=next_height
+	body_collision.position.y=next_height*0.5+FOOT_CLEARANCE
+	pivot.position.y=native_locomotion.eye()
 
 func _physics_process(delta: float) -> void:
 	if not enabled:
@@ -292,22 +299,9 @@ func _physics_process(delta: float) -> void:
 	if touch_enabled and touch_move.length() > 0.06:
 		move = touch_move
 	update_posture(delta)
-	var pace := 2.15 if crouch_requested or is_crouching() else (5.0 if action_ready("rk_sprint") else 3.5)
-	pace*=float(Profile.equipment_value("mobility"))*cargo_speed_factor
-	if crouch_requested or is_crouching():pace*=float(Profile.equipment_value("crouch_training"))
-	var local := Vector3(move.x,0,move.y)
-	var world := transform.basis * local
-	velocity.x = world.x * pace
-	velocity.z = world.z * pace
-	if is_on_floor():
-		velocity.y=-.1
-		if pending_jump>0.0 and not is_crouching() and not crouch_requested:
-			velocity.y=JUMP_SPEED
-			pending_jump=0
-			jump_count+=1
-	else:
-		velocity.y=maxf(-24.0,velocity.y-GRAVITY*delta)
-	pending_jump=maxf(0,pending_jump-delta)
+	var step:Dictionary=native_locomotion.step(transform.basis,move,action_ready("rk_sprint"),is_on_floor(),velocity.y,delta,float(Profile.equipment_value("mobility")),cargo_speed_factor,float(Profile.equipment_value("crouch_training")))
+	var pace:float=step.pace
+	velocity=step.velocity
 	move_and_slide()
 	var desired_layer:=2 if global_position.y < -1.60 else 1
 	if desired_layer!=visual_floor_layer:
@@ -372,7 +366,7 @@ func damage(amount: int) -> void:
 		return
 	if amount>0:
 		var mitigation:=float(Profile.equipment_value("bite_resistance"))
-		hp=maxi(0,hp-maxi(1,roundi(float(amount)*(1.0-mitigation))))
+		hp=RKRustLocomotion.health_after(hp,amount,mitigation)
 	health_changed.emit()
 	if hp == 0:
 		defeated.emit()

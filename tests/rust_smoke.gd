@@ -27,6 +27,28 @@ func run()->void:
 	var step:Vector2i=contract.advance(.02,true,0)
 	contract.spawn()
 	check(gold.reward==500.0 and mouse.reward==1.0 and step.y==1 and contract.get_active_rats()==19 and contract.get_respawn_queue()==1 and contract.get_kills()==2,"native contract state preserves gold reward, exact lower-floor respawn and live population")
+	var motion:=RKRustLocomotion.new()
+	motion.queue_jump(true)
+	var jump:Dictionary=motion.step(Basis.IDENTITY,Vector2(1,0),false,true,0.0,.016,1.0,1.0,1.0)
+	motion.toggle(true)
+	motion.posture(1.0,true)
+	check(is_equal_approx(float(jump.velocity.y),4.5) and motion.get_jump_count()==1 and is_equal_approx(motion.get_crouch_height(),1.05) and is_equal_approx(motion.eye(),.94),"native player owns jump buffer, posture and camera height")
+	var pickup:=RKRustVehicle.new()
+	var arrival:=pickup.begin_arrival()
+	var arrived:=pickup.tick(4.0)
+	var loaded:=pickup.add_cargo(8)
+	var overflow:=pickup.add_cargo(1)
+	var boarded:=pickup.begin_board()
+	var go:=pickup.request_departure()
+	var start_departure:=pickup.tick(.8)
+	var departed:=pickup.tick(4.0)
+	check(arrival and arrived==1 and loaded and not overflow and boarded and go==1 and start_departure==3 and departed==4 and pickup.tick(1.0)==0,"native pickup lifecycle accepts only one departure and respects real cargo capacity")
+	var future:=Profile._defaults()
+	future.schema_version=12
+	var bad:=Profile._defaults()
+	bad.coins="not money"
+	check(RKRustCore.normalize_profile(future,Profile._defaults(),{}).status=="future" and RKRustCore.normalize_profile(bad,Profile._defaults(),{}).status=="invalid","Rust save validator rejects future schemas and corrupt value types")
+
 	var same:=true
 	for id in RKRules.WEAPON_ORDER:
 		for level in range(1,11):

@@ -20,7 +20,9 @@ const BOARD_MARK:=Vector3(-1.45,0,-0.38)
 const REACH:=1.55
 const MAX_VISIBLE_BAGS:=12
 
-var state: String="idle"
+var native_vehicle:=RKRustVehicle.new()
+var state:String:
+	get:return native_vehicle.get_state()
 var player: RKPlayer
 var house: RKHouse
 var truck: Node3D
@@ -30,15 +32,23 @@ var collision: StaticBody3D
 var throw_collision: StaticBody3D
 var camera: Camera3D
 var wheels: Array[Node3D]=[]
-var loaded_bags:=0
-var cargo_capacity:=8
+var loaded_bags:int:
+	get:return native_vehicle.get_loaded_bags()
+var cargo_capacity:int:
+	get:return native_vehicle.get_capacity()
+	set(value):native_vehicle.set_capacity(value)
 var truck_level:=1
-var progress:=0.0
-var boarding_progress:=0.0
+var progress:float:
+	get:return native_vehicle.get_progress()
+var boarding_progress:float:
+	get:return native_vehicle.get_boarding()
 var boarding_from: Transform3D
-var depart_queued:=false
-var arrived_emitted:=false
-var departed_emitted:=false
+var depart_queued:bool:
+	get:return native_vehicle.get_depart_queued()
+var arrived_emitted:bool:
+	get:return native_vehicle.get_arrived_emitted()
+var departed_emitted:bool:
+	get:return native_vehicle.get_departed_emitted()
 var old_position:=Vector3.ZERO
 var spin:=0.0
 var bag_material: StandardMaterial3D
@@ -117,7 +127,7 @@ func build_capacity_upgrade()->void:
 	for mesh in frame.find_children("*","MeshInstance3D",true,false):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func free_bags()->int:
-	return maxi(0,cargo_capacity-loaded_bags)
+	return native_vehicle.free_bags()
 
 func _throw_box(at: Vector3, dimensions: Vector3) -> void:
 	var col:=CollisionShape3D.new()
@@ -152,26 +162,14 @@ func aimed_cargo_target(view: Camera3D, strength: float) -> Vector3:
 	return truck.to_global(Vector3(0,1.38,clampf(local.z,1.25,1.55)))
 
 func accepts_thrown(point: Vector3, velocity: Vector3) -> bool:
-	if state!="parked" or velocity.y>=0:return false
-	var local:=truck.to_local(point)
-	return absf(local.x)<.69 and local.z>.63 and local.z<2.30 and local.y>=1.23 and local.y<=1.60
+	return native_vehicle.accepts_bag_point(truck.to_local(point),velocity.y)
 
-# Only inspect the segment the collision solver actually moved through.
-# At low frame rates or after a bounce the bag may cross the bed opening
-# between two samples. Never count a segment stopped outside a rail.
+# Checks only the actual physical swept movement, never a missed bag.
 func accepts_thrown_segment(previous:Vector3,point:Vector3,velocity:Vector3)->bool:
-	if state!="parked" or velocity.y>=0.0:return false
-	if accepts_thrown(point,velocity):return true
-	var a:=truck.to_local(previous)
-	var b:=truck.to_local(point)
-	if a.y<1.60 or b.y>1.60 or a.y<=b.y:return false
-	var at:=a.lerp(b,(a.y-1.60)/(a.y-b.y))
-	return absf(at.x)<.69 and at.z>.63 and at.z<2.30
+	return native_vehicle.accepts_bag_segment(truck.to_local(previous),truck.to_local(point),velocity.y)
 
 func begin_arrival() -> bool:
-	if state!="idle" or not is_instance_valid(player):return false
-	state="arrival"
-	progress=0
+	if not is_instance_valid(player) or not native_vehicle.begin_arrival():return false
 	player.suspend()
 	camera.make_current()
 	_follow_arrival(0)
@@ -216,9 +214,8 @@ func helper_spawn_position(role:String,slot:int)->Vector3:
 
 func board(p: RKPlayer) -> bool:
 	if p!=player or not can_board(p.global_position):return false
-	state="driver"
+	if not native_vehicle.begin_board():return false
 	player.suspend()
-	boarding_progress=0.0
 	boarding_from=player.camera.global_transform
 	camera.global_transform=boarding_from
 	camera.fov=player.camera.fov
@@ -227,14 +224,12 @@ func board(p: RKPlayer) -> bool:
 	return true
 
 func begin_departure() -> bool:
-	if state!="driver" or depart_queued or departed_emitted:return false
-	depart_queued=true
-	if boarding_progress>=BOARD_SECONDS:_start_departure()
+	var decision:int=native_vehicle.request_departure()
+	if decision==0:return false
+	if decision==2:_start_departure()
 	return true
 
 func _start_departure() -> void:
-	state="departure"
-	progress=0.0
 	collision.collision_layer=0
 	throw_collision.collision_layer=0
 	camera.fov=67
@@ -242,8 +237,7 @@ func _start_departure() -> void:
 	set_process(true)
 
 func add_cargo(count: int) -> bool:
-	if count<=0 or state!="parked" or count>free_bags():return false
-	loaded_bags+=count
+	if not native_vehicle.add_cargo(count):return false
 	# A limited representative physical stack bounds GPU cost regardless of mission length.
 	while cargo.get_child_count()<mini(loaded_bags,MAX_VISIBLE_BAGS):
 		_make_bag(cargo.get_child_count())
@@ -301,13 +295,13 @@ func _follow_departure(t: float) -> void:
 	camera.look_at(p+Vector3(0,1.05,0),Vector3.UP)
 
 func _process(delta: float) -> void:
-	match state:
+	var phase:=state
+	var event:int=native_vehicle.tick(delta)
+	match phase:
 		"arrival":
-			progress=minf(1,progress+delta/ARRIVE_SECONDS)
 			_pose_truck(ENTRY.lerp(PARK,1.0-pow(1.0-progress,2.0)))
 			_follow_arrival(progress)
-			if progress>=1.0:
-				state="parked"
+			if event==1:
 				collision.collision_layer=1
 				throw_collision.collision_layer=64
 				player.global_position=Vector3(0.65,0.10,16.05)
@@ -316,31 +310,24 @@ func _process(delta: float) -> void:
 				player.pivot.rotation.x=player.pitch
 				player.camera.make_current()
 				set_process(false)
-				if not arrived_emitted:
-					arrived_emitted=true
-					arrived.emit()
+				arrived.emit()
 		"driver":
-			boarding_progress=minf(BOARD_SECONDS,boarding_progress+delta)
 			var seat:=Transform3D(truck.global_basis,truck.to_global(CAB_SEAT))
 			camera.global_transform=boarding_from.interpolate_with(seat,_ease(boarding_progress/BOARD_SECONDS))
 			camera.fov=lerpf(80.0,76.0,_ease(boarding_progress/BOARD_SECONDS))
-			if boarding_progress>=BOARD_SECONDS:
+			if event==2 or event==3:
 				player.global_position=truck.to_global(Vector3(-0.47,1.10,-0.02))
 				player.rotation.y=YAW
 				player.collision_layer=0
 				player.collision_mask=0
-				if depart_queued:_start_departure()
+				if event==3:_start_departure()
 				else:
 					set_process(false)
 					driver_ready.emit()
 		"departure":
-			progress=minf(1,progress+delta/DEPART_SECONDS)
 			_pose_truck(PARK.lerp(EXIT,pow(progress,1.42)))
 			player.global_position=truck.to_global(Vector3(-0.47,1.10,-0.02))
 			_follow_departure(progress)
-			if progress>=1.0:
-				state="departed"
+			if event==4:
 				set_process(false)
-				if not departed_emitted:
-					departed_emitted=true
-					departed.emit()
+				departed.emit()
