@@ -14,6 +14,7 @@ concurrency:
 
 env:
   GODOT_VERSION: "4.4.1"
+  CARGO_BUILD_JOBS: "1"
 
 jobs:
   verify:

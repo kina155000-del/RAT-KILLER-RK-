@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-godot = { version = "=0.5.5", default-features = false, features = ["api-4-4"] }
+godot = { version = "=0.5.5", default-features = false, features = ["api-4-4", "__codegen-full"] }
 serde_json = { version = "=1.0.149", features = ["float_roundtrip"] }
 
 [profile.release]

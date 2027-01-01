@@ -1221,3 +1221,5 @@ impl RKRustVehicle {
         (at.x as f64).abs() < 0.69 && (at.z as f64) > 0.63 && (at.z as f64) < 2.30
     }
 }
+
+mod rat_body;

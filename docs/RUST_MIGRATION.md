@@ -28,7 +28,8 @@ final escrita enteramente en Rust.
   de ocupación y altura en el puente nativo. Las puertas móviles, escaleras,
   física y A* del motor conservan su comportamiento original.
 - `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
-- `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los cuerpos, animación, reservas físicas y estados temporales complejos siguen en adaptadores GDScript.
+- `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los controladores completos y el cuerpo de los roedores son también nativos. Las reservas y estados de los ayudantes siguen por migrar.
+- `rust/src/rat_body.rs`: clase RKRat nativa de CharacterBody3D; configuración del cuerpo, movimiento físico, animación, refugios, LOD, estado de efectos virtuales y ciclo de retirada. Se eliminó rat.gd. Mantiene los modelos originales del catálogo visual.
 - `rust/src/rat_vertical.rs`: controlador completo de salto y descenso de muebles, selección de apoyos, arco físico con barridos, pose, caída y soporte de recogida. Se retiró GDScript.
 - `rust/src/rat_escape.rs`: controlador táctico completo con percepción localizada, memoria temporal, consultas físicas del entorno, rutas limitadas por fotograma y selección de refugios. Se retiró GDScript.
 - `rust/src/rat_explore.rs`: exploración completa de roedores, selección de destinos, memoria, límite de planificación compartido, pausas naturales y reacción de interrupción. Se retiró el controlador GDScript.
@@ -55,7 +56,7 @@ En el futuro, la importación de una copia de partida será una acción explíci
 
 ## Compilar
 
-Requisito: Rust 1.101.0 (Cargo.lock fijado), Godot 4.4.1.
+Requisito: Rust 1.101.0 (Cargo.lock fijado), Godot 4.4.1. La API Godot completa se activa para clases de escena nativas; la compilación inicial es más pesada que la API mínima.
 
 En Linux:
 
@@ -84,7 +85,7 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | Etapa | Sistemas | Estado |
 | --- | --- | --- |
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
-| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; controladores completos de escaleras, exploración, percepción/huida y saltos roedor nativos; restantes estados, reservas y locomoción física por migrar |
+| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; cuerpo RKRat y controladores completos de escaleras, exploración, percepción/huida y saltos nativos; restantes estados, reservas y locomoción física de ayudantes por migrar |
 | 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | En curso: sesión, locomoción/postura/saltos, ciclo de camioneta/carga nativos; escena, interacción y HUD restantes |
 | 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | En curso: normalización schemas, codec JSON, selección/recuperación, transacciones/IO/rotación atómica, instalación/captura y validación de controles nativas; tienda y menús pendientes |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
