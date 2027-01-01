@@ -234,7 +234,7 @@ impl RKHouse{
   if !lobby{this.call("create_light_prompt",&[]);Self::bind_light_input();}else{this.set_physics_process(false);this.set_process(false);}
  }
  fn pictures(this:&mut Gd<Self>,parent:Gd<Node3D>,layer:i64,lower:bool){
-  let mut art=godot::classes::ClassDb::singleton().instantiate("RKHousePictures").to::<Gd<Object>>();art.call("configure",&[parent.to_variant(),layer.to_variant()]);art.call(if lower{"lower"}else{"upper"},&[]);let records=art.get("records").to::<Array<VarDictionary>>();let mut a=this.bind_mut();for r in records.iter_shared(){a.picture_records.push(&r);}
+  let mut art=crate::house_pictures_native::RKHousePictures::new_gd();let records={let mut a=art.bind_mut();a.configure(parent,layer);if lower{a.lower();}else{a.upper();}a.records.clone()};let mut a=this.bind_mut();for r in records.iter_shared(){a.picture_records.push(&r);}
  }
  fn environment(mut this:Gd<Self>,lightweight:bool,quality:i64){
   use godot::classes::{Environment,environment::{BgMode,AmbientSource,ToneMapper}};

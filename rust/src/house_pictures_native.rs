@@ -19,14 +19,14 @@ fn textured(id:&str)->Gd<StandardMaterial3D>{
 }
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
-struct RKHousePictures{
+pub(crate) struct RKHousePictures{
  #[var] root:Option<Gd<Node3D>>,
- #[var] records:Array<VarDictionary>,
+ #[var] pub(crate) records:Array<VarDictionary>,
  #[var] layer:i64,
 }
 #[godot_api]
 impl RKHousePictures{
- #[func] fn configure(&mut self,mut parent:Gd<Node3D>,visual_layer:i64){
+ #[func] pub(crate) fn configure(&mut self,mut parent:Gd<Node3D>,visual_layer:i64){
   self.layer=visual_layer;let mut root=Node3D::new_alloc();root.set_name("CuadrosYTexturasPNG");parent.add_child(&root);self.root=Some(root);
  }
  #[func] fn textured_material(&self,id:GString)->Gd<StandardMaterial3D>{textured(&id.to_string())}
@@ -53,7 +53,7 @@ impl RKHousePictures{
   if !caption.is_empty(){let mut label=Label3D::new_alloc();label.set_name("TextoImpresso");label.set_text(caption);label.set_font_size(24);label.set_pixel_size(0.0019);label.set_outline_size(0);label.set_modulate(Color::from_rgb(0.23,0.14,0.075));label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);label.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);label.set_position(Vector3::new(0.,0.,front+0.0008));label.set_layer_mask(self.layer as u32);holder.add_child(&label);}
   let mut rec=VarDictionary::new();rec.set("id",id);rec.set("texture",texture);rec.set("room",room);rec.set("surface",surface);rec.set("normal",normal);rec.set("front",surface+normal*front);rec.set("image_size",image_size);rec.set("outer",outer);rec.set("kind",kind);rec.set("node",&print);rec.set("layer",self.layer);self.records.push(&rec);
  }
- #[func] fn upper(&mut self){
+ #[func] pub(crate) fn upper(&mut self){
 let zplus=Vector3::BACK;let zminus=Vector3::FORWARD;
 self.place("paisaje_andino","andes","sala",Vector3::new(-4.90,2.0,1.46),zplus,Vector2::new(0.82,0.60),Vector2::new(0.455,0.455),"existing","");
 self.place("mar_dormitorio","mar","dormitorio",Vector3::new(-7.35,1.90,-2.96),zplus,Vector2::new(0.82,0.60),Vector2::new(0.455,0.455),"existing","");
@@ -76,7 +76,7 @@ self.place("portada_cuaderno","botanica","dormitorio",Vector3::new(-4.94,0.7975,
 self.place("portada_revista","calle_lluvia","sala",Vector3::new(-6.56,0.7475,3.58),Vector3::UP,Vector2::new(0.17,0.17),Vector2::new(0.17,0.17),"cover","");
 self.place("rotulo_despensa","etiqueta","cocina",Vector3::new(9.52,1.52,4.937),zminus,Vector2::new(0.20,0.20),Vector2::new(0.20,0.20),"label","HARINA");
 }
- #[func] fn lower(&mut self){
+ #[func] pub(crate) fn lower(&mut self){
 let y=-3.25_f32;
 self.place("cartel_taller_sotano","taller","sotano",Vector3::new(6.10,y+1.77,5.26),Vector3::FORWARD,Vector2::new(0.70,0.70),Vector2::new(0.65,0.65),"paper","");
 self.place("cartel_almacen_sotano","etiqueta","sotano",Vector3::new(0.24,y+1.72,-5.45),Vector3::RIGHT,Vector2::new(0.58,0.58),Vector2::new(0.52,0.52),"paper","ALMACÉN");

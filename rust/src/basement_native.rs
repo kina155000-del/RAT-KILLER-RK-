@@ -65,7 +65,7 @@ impl RKBasement{
   let mut a=this.bind_mut();if blocking{a.obstacles.push(rect);}if climbable{let name=format!("sotano_prop_{}",a.perches.len());a.perches.push(&dict!{"rect":rect,"top":(p.y+dims.y*0.5) as f64,"bottom":(p.y-dims.y*0.5) as f64,"name":name});}
  }
  #[func(gd_self)] fn build(mut this:Gd<Self>,quality:i64){
-  this.set_name("Sotano");get!(this,rng).randomize();let mut art=script("res://scripts/house_decor.gd").call("new",&[this.to_variant(),quality.to_variant()]).to::<Gd<Object>>();art.set("zone",&"Sotano".to_variant());this.bind_mut().art=Some(art.clone());
+  this.set_name("Sotano");get!(this,rng).randomize();let mut decor=crate::house_decor_native::RKHouseDecor::new_gd();decor.bind_mut().configure(this.clone().upcast(),quality);let mut art=decor.upcast::<Object>();art.set("zone",&"Sotano".to_variant());this.bind_mut().art=Some(art.clone());
   let room=room();let ap=aperture();let center=room.center();let end=room.end();let a_end=ap.end();
   let p=v(center.x,FLOOR-0.09,center.y);let size=v(room.size.x,0.18,room.size.y);Self::mesh(this.clone(),p,size,WALL,"concrete_floor".into(),Vector3::ZERO);Self::solid(this.clone(),p,size,Vector3::ZERO);
   for x in [room.position.x,end.x]{Self::built_wall(this.clone(),v(x,FLOOR+1.42,center.y),v(0.28,2.84,room.size.y+0.28));}
