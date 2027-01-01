@@ -435,9 +435,14 @@ func _refresh() -> void:
 	elif item.kind=="robot":
 		description.text=item_data.description
 		var tier:=Profile.equipment_level(item.id)-1
-		var next_level:=mini(tier+2,RKRules.EQUIPMENT_UPGRADES[item.id].values.size())
-		stats.text="EVOLUCIÓN    %d / 3\nSIGUIENTE: %s" % [tier,RKRules.equipment_description(item.id,next_level)]
-		if item.id=="assistant" and tier<3:stats.text+="\nVISTA: ROBOT FINAL"
+		var display_tier:=mini(tier+1,3)
+		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.id=="collector" else RKRules.ASSISTANTS[display_tier]
+		stats.text="EVOLUCIÓN    %d / 3\n%s    %s\nVELOCIDAD    %.2f m/s" % [tier,"ACTUAL" if tier==3 else "SIGUIENTE",worker.name,worker.speed]
+		if item.id=="collector":
+			stats.text+="\nRECOGIDA    %.2f s\nBOLSAS    AL SUELO" % worker.delay
+		else:
+			stats.text+="\nCARGA    %d bolsas" % worker.bags
+			if tier<3:stats.text+="\nVISTA    ROBOT FINAL"
 	else:
 		description.text="Traje de protección del exterminador."
 		stats.text="SALUD MÁXIMA    %d\nPROTECCIÓN    %s" % [item_data.health,item_data.name.replace("Traje ","").to_upper()]
