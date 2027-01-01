@@ -129,9 +129,9 @@ func run()->void:
 	all_max=true
 	for id in RKRules.EQUIPMENT_UPGRADES:all_max=all_max and Profile.equipment_level(id)==RKRules.EQUIPMENT_UPGRADES[id].values.size()
 	check(all_max,"all equipment upgrades reach individual caps")
-	check(Profile.equipment_value("assistant")==3 and Profile.equipment_value("carry")==5 and Profile.equipment_value("bag")==48,"robot logistics, five bags and 24 units each")
+	check(Profile.equipment_value("assistant")==3 and Profile.equipment_value("collector")==3 and Profile.equipment_value("carry")==5 and Profile.equipment_value("bag")==48,"transport and collection robots, five bags and 24 units each")
 	check(Profile.total_kills==27 and Profile.matches==4 and Profile.wins==2 and Profile.equipped_weapon=="pistol","career history and equipment selection preserved")
-	check(Profile.career==before.career and Profile.unlocked_difficulty()==0 and Profile.equipment_value("truck")==55 and Profile.equipment_value("combat_assistant")==3 and Profile.weapons.get("nova_launcher",0)==RKRules.MAX_WEAPON_LEVEL,"new truck, exterminator and expanded arsenal maxed without fabricating licence history")
+	check(Profile.career==before.career and Profile.unlocked_difficulty()==0 and Profile.available_difficulty()==0 and Profile.equipment_value("truck")==55 and Profile.equipment_value("combat_assistant")==3 and Profile.weapons.get("nova_launcher",0)==RKRules.MAX_WEAPON_LEVEL,"new truck, exterminator and expanded arsenal maxed without fabricating licence history")
 	await capture("RK_Secret_Max.png")
 	var maxed:=Profile._snapshot()
 	check(Profile.redeem_secret_code(" rkmax ").ok and Profile._snapshot()==maxed,"case insensitive repeated max is idempotent")
