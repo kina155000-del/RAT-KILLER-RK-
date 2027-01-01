@@ -28,7 +28,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $dest="$env:APPDATA/Godot/export_templates/4.4.1.stable"
           New-Item -ItemType Directory -Force $dest | Out-Null
-          7z e "$env:RUNNER_TEMP/templates.zip" windows_release_x86_64.exe "-o$dest" -y
+          7z e "$env:RUNNER_TEMP/templates.zip" "templates/windows_release_x86_64.exe" "-o$dest" -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item "$dest/windows_release_x86_64.exe"
       - name: Ejecutar arranque y cierres reales con Godot
