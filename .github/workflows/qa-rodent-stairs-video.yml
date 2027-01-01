@@ -1,0 +1,49 @@
+name: Captura escaleras roedores RK
+on:
+  push:
+    branches: [qa/rk-rodent-stairs-video]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RK_ISOLATED_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render genuino Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          bash tools/setup_godot_ci.sh
+          mkdir -p captures
+          touch captures/.gdignore
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit > captures/import.log 2>&1
+          ! grep -E 'SCRIPT ERROR|Parse Error' captures/import.log
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 15 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/captures/stairs.avi" res://tests/rodent_stairs_preview.tscn 2>&1 | tee captures/stairs.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|FAIL:' captures/stairs.log
+          start=$(sed -nE 's/.*CLIP_START rendered_frame=([0-9]+).*/\1/p' captures/stairs.log | tail -1)
+          end=$(sed -nE 's/.*CLIP_END rendered_frame=([0-9]+).*/\1/p' captures/stairs.log | tail -1)
+          test -n "$start" && test -n "$end" && test "$end" -gt "$start"
+          seek=$(awk -v frames="$start" 'BEGIN {printf "%.6f",frames/30}')
+          duration=$(awk -v frames="$((end-start))" 'BEGIN {printf "%.6f",frames/30}')
+          ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i captures/stairs.avi -t "$duration" -an -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart captures/RK_Ratas_Escaleras.mp4
+          ffprobe -v error -show_entries stream=width,height,nb_frames:format=duration,size -of json captures/RK_Ratas_Escaleras.mp4 | tee captures/video.json
+          ffmpeg -hide_banner -loglevel error -i captures/RK_Ratas_Escaleras.mp4 -vf 'fps=1/3,scale=480:-1,tile=3x3' -frames:v 1 captures/contact.jpg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-ratas-escaleras
+          retention-days: 3
+          path: |
+            captures/*.mp4
+            captures/*.jpg
+            captures/*.log
+            captures/video.json
