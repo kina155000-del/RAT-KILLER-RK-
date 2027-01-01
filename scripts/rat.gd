@@ -89,8 +89,7 @@ static var lod_frame:=-1
 static var lod_swaps:=0
 const LOD_SWAPS_PER_TICK:=5
 var rng := RandomNumberGenerator.new()
-const Vertical=preload("res://scripts/rat_vertical.gd")
-var vertical:Vertical
+var vertical:RKRustRatVertical
 var ground_probe_clock:=0.0
 var escape:RKRustRatEscape
 var explore:RKRustRatExplore
@@ -103,7 +102,8 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:b
 	basement_level=basement_level or position.y<-1.60
 	visual_floor_layer=2 if basement_level else 1
 	player = target
-	vertical=Vertical.new(self)
+	vertical=RKRustRatVertical.new()
+	vertical.bind_owner(self)
 	stairs=RKRustRatStairs.new()
 	stairs.bind_owner(self)
 	speed_factor = factor
@@ -262,7 +262,7 @@ func _physics_process(delta: float) -> void:
 		vertical.cooldown=2.0+rng.randf_range(0,1.2)
 		if rng.randf()<.62:
 			if vertical.reserve_plan():
-				if vertical.choose(player.global_position):return
+				if vertical.choose(player.global_position,""):return
 			else:vertical.cooldown=.12+rng.randf_range(0,.08)
 	if data.damage==0 and lure_time<=0 and escape.awake() and hide_cooldown<=0 and route_clock<=0 and refuge_path.is_empty():
 		if escape.reserve_route():

@@ -15,6 +15,7 @@ mod profile_json;
 mod rat_escape;
 mod rat_explore;
 mod rat_stairs;
+mod rat_vertical;
 pub mod save_normalize;
 pub mod spatial;
 pub mod storage;
