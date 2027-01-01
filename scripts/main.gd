@@ -13,6 +13,8 @@ var trap_kit: RKTrapKit
 var cleanup: RKCleanup
 var vehicle: RKExtractionVehicle
 var combat_helper:RKCombatAssistant
+var combat_helpers:Array[RKCombatAssistant]=[]
+var active_helper_slots:Dictionary={}
 # Choices belong to the current contract preparation, never the save file.
 const MISSION_HELPER_IDS=["combat_assistant","collector","assistant"]
 var helper_selection:Dictionary={}
@@ -179,6 +181,7 @@ func reset_world() -> void:
 	add_child(world)
 	player = null
 	combat_helper=null
+	combat_helpers.clear()
 	lobby_avatar = null
 
 func build_lobby() -> void:
@@ -894,7 +897,14 @@ func start_match() -> void:
 		return
 	mission_id=new_id
 	mission_helpers.clear()
-	for id:String in MISSION_HELPER_IDS:mission_helpers[id]=helper_selected(id)
+	active_helper_slots.clear()
+	for id:String in MISSION_HELPER_IDS:
+		var slots:Array[int]=[]
+		for slot in 3:
+			var selected:bool=call("helper_selected",id,slot) if Profile.has_method("helper_levels") else (slot==0 and helper_selected(id))
+			if selected:slots.append(slot)
+		active_helper_slots[id]=slots
+		mission_helpers[id]=not slots.is_empty()
 	helper_selection.clear()
 	credited_rats.clear()
 	pending_success=false
@@ -952,17 +962,35 @@ func start_match() -> void:
 	vehicle.begin_arrival()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+func mission_helper_tier(role:String,slot:int)->int:
+	return int(Profile.call("helper_level",role,slot)) if Profile.has_method("helper_level") else (int(Profile.equipment_value(role)) if slot==0 else 0)
+
+func cease_combat_helpers()->void:
+	for fighter in combat_helpers:
+		if is_instance_valid(fighter):fighter.cease()
+
+func combat_helper_kills()->int:
+	var result:=0
+	for fighter in combat_helpers:
+		if is_instance_valid(fighter):result+=fighter.kills
+	return result
+
 func _on_arrived() -> void:
 	if state!="arrival":return
 	state="playing"
 	player.resume_inputs()
-	if mission_helpers.get("assistant",false):cleanup.start_assistant()
-	if mission_helpers.get("collector",false):cleanup.start_collector()
-	var fighter_tier:=int(Profile.equipment_value("combat_assistant"))
-	if mission_helpers.get("combat_assistant",false) and fighter_tier>0:
-		combat_helper=RKCombatAssistant.new()
-		world.add_child(combat_helper)
-		combat_helper.setup(self,fighter_tier)
+	for slot:int in active_helper_slots.get("assistant",[]):
+		cleanup.start_assistant(slot,mission_helper_tier("assistant",slot))
+	for slot:int in active_helper_slots.get("collector",[]):
+		cleanup.start_collector(slot,mission_helper_tier("collector",slot))
+	for slot:int in active_helper_slots.get("combat_assistant",[]):
+		var fighter_tier:=mission_helper_tier("combat_assistant",slot)
+		if fighter_tier<=0:continue
+		var fighter:=RKCombatAssistant.new()
+		world.add_child(fighter)
+		combat_helpers.append(fighter)
+		fighter.setup(self,fighter_tier,slot)
+		if not is_instance_valid(combat_helper):combat_helper=fighter
 	var population:int=int(RKRules.DIFFICULTIES[difficulty].population)
 	var downstairs:int=roundi(population*.55)
 	for i in population:
@@ -982,7 +1010,7 @@ func enter_cleanup(success: bool, reason: String) -> void:
 	player.combat_enabled=false
 	player.clear_touch()
 	trap_kit.process_mode=Node.PROCESS_MODE_DISABLED
-	if is_instance_valid(combat_helper):combat_helper.cease()
+	cease_combat_helpers()
 	# End scoring immediately, but retain every registered corpse and bag.
 	for rat in get_tree().get_nodes_in_group("rats"):
 		if rat.get_parent()==world and not rat.dead:
@@ -1021,7 +1049,7 @@ func interact() -> void:
 		"deposit":cleanup.deposit()
 		"board":
 			if vehicle.board(player):
-				if is_instance_valid(combat_helper):combat_helper.cease()
+				cease_combat_helpers()
 				player.suspend()
 				state="driver"
 				status_line=""
@@ -1202,8 +1230,8 @@ func finish_match(success: bool, reason: String) -> void:
 	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(p,reason,30,GOLD)
 	label(p,"Eliminados: %d · Entregados: %d" % [kills,cleanup.delivered],23)
-	if cleanup.assisted_bags>0 or is_instance_valid(combat_helper):
-		label(p,"Logística: %d bolsas · Ayudante combate: %d bajas" % [cleanup.assisted_bags,combat_helper.kills if is_instance_valid(combat_helper) else 0],17,MUTED)
+	if cleanup.assisted_bags>0 or not combat_helpers.is_empty():
+		label(p,"Logística: %d bolsas · Ayudantes combate: %d bajas" % [cleanup.assisted_bags,combat_helper_kills()],17,MUTED)
 	coin_label(p,"Monedas obtenidas: +%s" % RKRules.money(earned),26,GOLD)
 	if contract>0:
 		coin_label(p,"Incluye pago por contrato: +%d" % contract,18,GOLD)

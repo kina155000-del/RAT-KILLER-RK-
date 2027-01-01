@@ -20,6 +20,14 @@ var carry_limit:=1
 var reach:=REACH
 var assistant:Node3D
 var collector:Node3D
+var assistants:Array[Node3D]=[]
+var collectors:Array[Node3D]=[]
+var helper_navigation:LogisticsNavigation
+var bag_claims:Dictionary={}
+var corpse_claims:Dictionary={}
+var combat_claims:Dictionary={}
+var claim_motion:Dictionary={}
+
 const Collector=preload("res://scripts/collector_robot.gd")
 const LogisticsNavigation=preload("res://scripts/logistics_navigation.gd")
 var assisted_bags:=0
@@ -159,23 +167,107 @@ func bag_mesh(parent: Node3D) -> Node3D:
 	RKVisuals.shape(bag,"sphere",Vector3(0,0.56,0),Vector3(0.14,0.12,0.14),Color(0.21,0.28,0.29))
 	return bag
 
-func start_assistant()->void:
-	var tier:=int(Profile.equipment_value("assistant"))
-	if tier<=0 or is_instance_valid(assistant):return
-	assistant=Transporter.new()
-	add_child(assistant)
-	assistant.setup(self,stage,vehicle,tier)
+func shared_navigation()->LogisticsNavigation:
+	if helper_navigation==null:
+		helper_navigation=LogisticsNavigation.new(stage)
+		helper_navigation.configure_parking(vehicle)
+	return helper_navigation
 
-func start_collector()->void:
-	var tier:=int(Profile.equipment_value("collector"))
-	if tier<=0 or is_instance_valid(collector):return
-	collector=Collector.new()
-	add_child(collector)
-	var graph:LogisticsNavigation=assistant.navigation if is_instance_valid(assistant) else LogisticsNavigation.new(stage)
-	collector.setup(self,stage,vehicle,tier,graph)
+func start_assistant(slot:int=0,tier:int=-1)->void:
+	if tier<0:tier=int(Profile.equipment_value("assistant")) if slot==0 else 0
+	if tier<=0 or slot<0 or slot>2:return
+	for worker in assistants:
+		if worker.slot==slot:return
+	var worker:=Transporter.new()
+	add_child(worker)
+	assistants.append(worker)
+	worker.setup(self,stage,vehicle,tier,shared_navigation(),slot)
+	if not is_instance_valid(assistant):assistant=worker
+
+func start_collector(slot:int=0,tier:int=-1)->void:
+	if tier<0:tier=int(Profile.equipment_value("collector")) if slot==0 else 0
+	if tier<=0 or slot<0 or slot>2:return
+	for worker in collectors:
+		if worker.slot==slot:return
+	var worker:=Collector.new()
+	add_child(worker)
+	collectors.append(worker)
+	worker.setup(self,stage,vehicle,tier,shared_navigation(),slot)
+	if not is_instance_valid(collector):collector=worker
 
 func assistant_busy()->bool:
-	return is_instance_valid(assistant) and not assistant.cargo.is_empty()
+	for worker in assistants:
+		if is_instance_valid(worker) and not worker.cargo.is_empty():return true
+	return false
+
+func free_for_assistant(who:Node3D)->int:
+	var free:=vehicle.free_bags()
+	for worker in assistants:
+		if is_instance_valid(worker) and worker!=who:free-=worker.cargo.size()
+	return maxi(0,free)
+
+# Claims coordinate planning only; the state + bag owner checks below are
+# the final atomic authority. Stale workers cannot lock a target forever.
+func _claims(role:String)->Dictionary:
+	return bag_claims if role=="transport" else (corpse_claims if role=="collector" else combat_claims)
+
+func _claim_key(role:String,id:int)->String:return role+":"+str(id)
+
+func clear_claim(role:String,who:Node3D,id:int=0)->void:
+	var claims:=_claims(role)
+	for key in claims.keys():
+		if (id==0 or key==id) and int(claims[key])==who.get_instance_id():
+			claims.erase(key)
+			claim_motion.erase(_claim_key(role,key))
+
+func claim_available(role:String,id:int,who:Node3D)->bool:
+	var claims:=_claims(role)
+	if not claims.has(id):return true
+	var owner:=instance_from_id(int(claims[id]))
+	var key:=_claim_key(role,id)
+	if not is_instance_valid(owner) or not owner.is_physics_processing():
+		claims.erase(id);claim_motion.erase(key);return true
+	var stamp:Dictionary=claim_motion.get(key,{"at":owner.global_position,"frame":Engine.get_physics_frames()})
+	if owner.global_position.distance_to(stamp.at)>.50:
+		stamp={"at":owner.global_position,"frame":Engine.get_physics_frames()}
+	claim_motion[key]=stamp
+	# A stuck worker cannot hold another task forever. Only actual movement
+	# or a fresh assignment extends this lease, not repeated decisions.
+	if owner!=who and Engine.get_physics_frames()-int(stamp.frame)>420:
+		claims.erase(id);claim_motion.erase(key);return true
+	return owner==who
+
+# Send workers to different local jobs instead of having three large
+# bodies converge on the same tiny furniture corner. Exact claims are
+# still used for the final pickup and allow nearby opportunistic work.
+func _claim_point(role:String,id:int)->Vector3:
+	if role=="collector":return records[id].position if records.has(id) and records[id].state=="floor" else Vector3.INF
+	if role=="transport":return bags[id].position if bags.has(id) and bags[id].state=="floor" else Vector3.INF
+	var target:=instance_from_id(id)
+	return target.global_position if is_instance_valid(target) and target is RKRat and not target.dead else Vector3.INF
+
+func claim_zone_available(role:String,id:int,who:Node3D)->bool:
+	if not claim_available(role,id,who):return false
+	var members:=collectors.size() if role=="collector" else (assistants.size() if role=="transport" else 3)
+	if members<2:return true
+	var point:=_claim_point(role,id)
+	if not point.is_finite():return false
+	var claims:=_claims(role)
+	for other in claims.keys():
+		if int(claims[other])==who.get_instance_id():continue
+		if claim_available(role,other,who):continue
+		var assigned:=_claim_point(role,other)
+		if assigned.is_finite() and absf(point.y-assigned.y)<1.0 and point.distance_to(assigned)<2.25:return false
+	return true
+
+func claim_work(role:String,id:int,who:Node3D)->bool:
+	if not claim_available(role,id,who):return false
+	var claims:=_claims(role)
+	if claims.has(id) and int(claims[id])==who.get_instance_id():return true
+	clear_claim(role,who)
+	claims[id]=who.get_instance_id()
+	claim_motion[_claim_key(role,id)]={"at":who.global_position,"frame":Engine.get_physics_frames()}
+	return true
 
 func can_pickup()->bool:
 	return hand.size()<carry_limit
@@ -248,7 +340,7 @@ func _collect_record_into(id:int,bag_id:int)->void:
 	rec.stain=null
 
 func collector_reachable(id:int,who:Node3D)->bool:
-	if who!=collector or not is_instance_valid(who) or not records.has(id) or records[id].state!="floor" or vehicle.state!="parked":return false
+	if not is_instance_valid(who) or who not in collectors or not claim_available("collector",id,who) or not records.has(id) or records[id].state!="floor" or vehicle.state!="parked":return false
 	var point:Vector3=records[id].position
 	var offset:=point-who.global_position
 	if offset.length()>float(who.spec.reach) or absf(offset.y)>.9:return false
@@ -263,10 +355,11 @@ func collector_pickup(id:int,who:Node3D)->int:
 		if volume>capacity:return 0
 		bag_id=next_bag
 		next_bag+=1
-		bags[bag_id]={"ids":[],"units":0,"state":"collector","object":null,"position":Vector3.ZERO}
-	elif not bags.has(bag_id) or bags[bag_id].state!="collector" or int(bags[bag_id].units)+volume>capacity:
+		bags[bag_id]={"ids":[],"units":0,"state":"collector","object":null,"position":Vector3.ZERO,"owner":who.get_instance_id()}
+	elif not bags.has(bag_id) or bags[bag_id].state!="collector" or int(bags[bag_id].get("owner",0))!=who.get_instance_id() or int(bags[bag_id].units)+volume>capacity:
 		return 0
 	_collect_record_into(id,bag_id)
+	corpse_claims.erase(id)
 	changed.emit()
 	return bag_id
 
@@ -282,7 +375,7 @@ func collector_drop_safe(point:Vector3,ignore:int)->bool:
 	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func collector_throw(id:int,who:Node3D)->bool:
-	if who!=collector or not bags.has(id) or bags[id].state!="collector" or who.pending_bag!=0 or vehicle.state!="parked":return false
+	if who not in collectors or not bags.has(id) or bags[id].state!="collector" or int(bags[id].get("owner",0))!=who.get_instance_id() or who.pending_bag!=0 or vehicle.state!="parked":return false
 	# Short low arc onto nearby walkable ground, never into the cargo ledger.
 	# Use the actual physical floor, check the entire swept arc before releasing.
 	var position:Vector3=who.global_position
@@ -336,7 +429,7 @@ func collector_throw(id:int,who:Node3D)->bool:
 	for node in visuals:node.layers=floor_layer
 	bags[id].state="collector_flying"
 	bags[id].object=body
-	flying[id]={"body":body,"age":0.0,"fallback":position,"visuals":visuals,"floor_layer":floor_layer,"collector":true,"target":chosen}
+	flying[id]={"body":body,"age":0.0,"fallback":position,"visuals":visuals,"floor_layer":floor_layer,"collector":true,"target":chosen,"owner":who.get_instance_id()}
 	changed.emit()
 	return true
 
@@ -345,19 +438,27 @@ func _land_collector(id:int,point:Vector3)->void:
 	var body:CharacterBody3D=flight.body
 	var grounded:=stage.ground_support(point,point.y,point) if point.is_finite() else Vector3.INF
 	var safe:=collector_drop_safe(grounded,id)
+	var owner:=instance_from_id(int(flight.get("owner",0)))
 	body.queue_free()
 	flying.erase(id)
 	if safe:
 		place_floor_bag(id,grounded)
-		collector.dropped_bags+=1
+		if is_instance_valid(owner) and owner in collectors:owner.dropped_bags+=1
 	else:
 		# New obstacles or competing bag placement can spoil a throw.
 		# Retain the manifest in the robot rather than teleport or lose it.
 		bags[id].state="collector"
 		bags[id].object=null
-		collector.active_bag=id
-		collector.refresh_bag()
-	collector.pending_bag=0
+		if is_instance_valid(owner) and owner in collectors:
+			owner.active_bag=id
+			owner.refresh_bag()
+		else:
+			# A mission teardown frees all records together; if one worker
+			# disappears while playing, recover its manifest on nearby ground.
+			var fallback:Vector3=flight.fallback
+			var recovered:=stage.ground_support(fallback,fallback.y,fallback)
+			if recovered.is_finite():place_floor_bag(id,recovered)
+	if is_instance_valid(owner) and owner in collectors:owner.pending_bag=0
 	changed.emit()
 
 func drop() -> bool:
@@ -392,13 +493,14 @@ func bag_space_clear(point:Vector3,ignore:int=0)->bool:
 func place_floor_bag(id:int,point:Vector3)->void:
 	var bag:Dictionary=bags[id]
 	bag.state="floor"
+	bag.owner=0
 	bag.position=point
 	bag.object=bag_mesh(self)
 	bag.object.global_position=point
 	for node in bag.object.find_children("*","VisualInstance3D",true,false):node.layers=2 if point.y < -1.60 else 1
 
 func assistant_pickup(id:int,who:Node3D)->bool:
-	if who!=assistant or not bags.has(id) or bags[id].state!="floor" or vehicle.state!="parked" or vehicle.free_bags()<=who.cargo.size():return false
+	if who not in assistants or not bags.has(id) or bags[id].state!="floor" or not claim_available("transport",id,who) or vehicle.state!="parked" or mini(int(who.spec.bags),free_for_assistant(who))<=who.cargo.size():return false
 	var bag:Dictionary=bags[id]
 	if who.global_position.distance_to(bag.position)>float(who.spec.get("reach",1.28)) or absf(who.global_position.y-bag.position.y)>1.0:return false
 	var query:=PhysicsRayQueryParameters3D.create(who.global_position+Vector3.UP*.50,bag.position+Vector3.UP*.23,1)
@@ -406,11 +508,13 @@ func assistant_pickup(id:int,who:Node3D)->bool:
 	if is_instance_valid(bag.object):bag.object.queue_free()
 	bag.object=null
 	bag.state="assistant"
+	bag.owner=who.get_instance_id()
+	bag_claims.erase(id)
 	changed.emit()
 	return true
 
 func assistant_return(id:int,point:Vector3,who:Node3D)->bool:
-	if who!=assistant or not bags.has(id) or bags[id].state!="assistant":return false
+	if who not in assistants or not bags.has(id) or bags[id].state!="assistant" or int(bags[id].get("owner",0))!=who.get_instance_id():return false
 	if not stage.clear_floor_item(point,.26,true) or not bag_space_clear(point,id):return false
 	var volume:=BoxShape3D.new();volume.size=Vector3(.40,.26,.40)
 	var q:=PhysicsShapeQueryParameters3D.new();q.shape=volume;q.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*.24);q.collision_mask=1
@@ -420,8 +524,10 @@ func assistant_return(id:int,point:Vector3,who:Node3D)->bool:
 	return true
 
 func assistant_deposit(ids:Array[int],who:Node3D)->bool:
-	if who!=assistant or not vehicle.can_load(who.global_position):return false
+	if who not in assistants or not vehicle.can_load(who.global_position):return false
 	if vehicle.free_bags()==0:return false
+	for id in ids:
+		if not bags.has(id) or int(bags[id].get("owner",0))!=who.get_instance_id():return false
 	return _deposit_bags(ids.slice(0,vehicle.free_bags()),"assistant")
 
 func pickup(id: int, require_aim: bool=false) -> bool:
@@ -429,6 +535,7 @@ func pickup(id: int, require_aim: bool=false) -> bool:
 	var bag: Dictionary=bags[id]
 	if bag.state!="floor" or (nearby_bag()!=id if require_aim else not visible_reachable(bag.position)):return false
 	bag.state="carried"
+	bag_claims.erase(id)
 	if is_instance_valid(bag.object):bag.object.queue_free()
 	bag.object=null
 	hand.append(id)
@@ -584,9 +691,13 @@ func _deposit_bags(ids:Array[int],source:String)->bool:
 	if not Profile.checkpoint_cargo(mission_id,delivered_reward+amount,delivered+count):
 		notice.emit("No se pudo registrar la carga. Inténtalo otra vez.")
 		return false
-	for id in manifest:records[id].state="delivered"
+	for id in manifest:
+		records[id].state="delivered"
+		corpse_claims.erase(id)
 	for bag_id in unique:
 		bags[bag_id].state="delivered"
+		bags[bag_id].owner=0
+		bag_claims.erase(bag_id)
 		bags[bag_id].object=null
 		hand.erase(bag_id)
 	delivered+=count

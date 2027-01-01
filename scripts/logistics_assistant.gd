@@ -7,6 +7,7 @@ var stage:RKHouse
 var vehicle:RKExtractionVehicle
 var navigation:Navigation
 var tier:=1
+var slot:=0
 var spec:Dictionary
 var cargo:Array[int]=[]
 var completed_trips:=0
@@ -34,9 +35,9 @@ var parked_count:=0
 
 func has_work()->bool:
 	if not cargo.is_empty():return true
-	if vehicle.free_bags()==0:return false
+	if cleanup.free_for_assistant(self)==0:return false
 	for bag in cleanup.bags.values():
-		if bag.state=="floor":return true
+		if bag.state=="floor" and navigation.dispatch_available(self,"transport",bag.position) and navigation.basement_available(self,bag.position):return true
 	return false
 
 func idle_parking()->void:
@@ -48,20 +49,21 @@ func idle_parking()->void:
 	if not navigation.prepared:
 		navigation.prepare_step(128)
 		return
-	var route:=navigation.parking_route(global_position,vehicle,"transport")
+	var route:=navigation.parking_route(global_position,vehicle,"transport",slot)
 	if route.is_empty():
 		park_retry=clock+1.1
 		return
 	path=route;path_index=0;destination="parking";target_id=0;blocked_time=0.0
 
 
-func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int)->void:
+func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shared:Navigation=null,position_slot:int=0)->void:
 	cleanup=manager
 	stage=house
 	vehicle=truck
 	tier=clampi(level,1,3)
+	slot=clampi(position_slot,0,2)
 	spec=RKRules.ASSISTANTS[tier]
-	name="LogisticsAssistant"
+	name="LogisticsAssistant" if slot==0 else "LogisticsAssistant"+str(slot+1)
 	collision_layer=2
 	collision_mask=1
 	floor_snap_length=.32
@@ -74,9 +76,10 @@ func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int)->vo
 	shape.position.y=capsule.height*.5+.025
 	add_child(shape)
 	# Park beside the gate-side loading position, not in the player's view.
-	global_position=vehicle.load_position()+Vector3(-.65,.12,-.55)
-	navigation=Navigation.new(stage)
+	global_position=vehicle.helper_spawn_position("transport",slot)
+	navigation=shared if shared!=null else Navigation.new(stage)
 	navigation.configure_parking(vehicle)
+	navigation.register_worker(self,slot,"transport")
 	build_model()
 	refresh_cargo()
 
@@ -115,15 +118,16 @@ func build_robot()->void:
 
 # Magnetic arm: the robot takes any visible bag within its reach while passing.
 func grab_nearby()->void:
-	if not spec.has("reach") or action_delay>0.0 or cargo.size()>=mini(int(spec.bags),vehicle.free_bags()):return
+	if not spec.has("reach") or action_delay>0.0 or cargo.size()>=mini(int(spec.bags),cleanup.free_for_assistant(self)):return
 	for id in cleanup.bags:
 		var bag:Dictionary=cleanup.bags[id]
-		if bag.state!="floor" or float(retry.get(id,0))>clock:continue
+		if bag.state!="floor" or float(retry.get(id,0))>clock or not cleanup.claim_available("transport",id,self):continue
 		if cleanup.assistant_pickup(id,self):
 			cargo.append(id)
 			refresh_cargo()
 			action_delay=float(spec.delay)
 			if destination in ["bag","parking","parked"]:
+				cleanup.clear_claim("transport",self)
 				idle_start=-1.0
 				destination="idle"
 				path.clear()
@@ -147,8 +151,12 @@ func refresh_cargo()->void:
 		status_lights[i].material_override=RKVisuals.material(Color(.20,1.0,.45) if lit else Color(.20,.25,.28),.5,1.5 if lit else 0.0)
 
 func plan(to:Vector3,kind:String,id:int=0)->bool:
+	if not navigation.basement_available(self,to) or not navigation.dispatch_available(self,"transport",to):return false
 	var route:=navigation.route(global_position,to,kind=="truck")
 	if route.is_empty():return false
+	if kind=="bag" and not cleanup.claim_work("transport",id,self):return false
+	if not navigation.reserve_basement(self,to) or not navigation.reserve_dispatch(self,"transport",to):return false
+	if kind!="bag":cleanup.clear_claim("transport",self)
 	path=route
 	path_index=0
 	destination=kind
@@ -169,10 +177,10 @@ func choose_work()->void:
 			idle_parking()
 		return
 	var candidates:Array[Dictionary]=[]
-	if cargo.size()<mini(int(spec.bags),vehicle.free_bags()):
+	if cargo.size()<mini(int(spec.bags),cleanup.free_for_assistant(self)):
 		for id in cleanup.bags:
 			var bag:Dictionary=cleanup.bags[id]
-			if bag.state!="floor" or float(retry.get(id,0))>clock:continue
+			if bag.state!="floor" or float(retry.get(id,0))>clock or not cleanup.claim_zone_available("transport",id,self) or not navigation.basement_available(self,bag.position) or not navigation.dispatch_available(self,"transport",bag.position):continue
 			var distance:=global_position.distance_to(bag.position)
 			# Once carrying something, take nearby extra bags rather than
 			# endlessly hoarding from far rooms. The robot batches up to five.
@@ -190,7 +198,8 @@ func choose_work()->void:
 		# If blocked by an unusual drop location, keep all manifests safe and
 		# return them to reachable floor positions rather than teleport them.
 		return_cargo()
-	var exit_route:=navigation.idle_stair_exit(self)
+	var exit_route:=navigation.retreat_upstairs(self)
+	if exit_route.is_empty():exit_route=navigation.idle_stair_exit(self)
 	if not exit_route.is_empty():
 		path=exit_route;path_index=0;destination="stair_exit";blocked_time=0.0
 		return
@@ -243,16 +252,24 @@ func animate(delta:float,moving:bool)->void:
 
 func _physics_process(delta:float)->void:
 	if not is_instance_valid(vehicle) or vehicle.state!="parked":
-		if navigation!=null:navigation.release_stair(self)
+		if navigation!=null:
+			navigation.release_stair(self)
+			navigation.release_load(self)
+			navigation.release_basement(self)
+			navigation.release_dispatch(self,"transport")
+		if is_instance_valid(cleanup):cleanup.clear_claim("transport",self)
 		velocity=Vector3.ZERO
 		return
 	clock+=delta
+	navigation.maintain_basement(self,path,path_index)
+	navigation.maintain_dispatch(self,"transport",path,path_index)
 	action_delay=maxf(0.0,action_delay-delta)
 	decide_in=maxf(0.0,decide_in-delta)
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
 	grab_nearby()
 	if is_instance_valid(beacon):beacon.visible=fmod(clock,.7)<.45
-	if destination=="bag" and (vehicle.free_bags()<=cargo.size() or not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor"):
+	if destination=="bag" and (cleanup.free_for_assistant(self)<=cargo.size() or not cleanup.bags.has(target_id) or cleanup.bags[target_id].state!="floor" or not cleanup.claim_available("transport",target_id,self)):
+		cleanup.clear_claim("transport",self,target_id)
 		destination="idle"
 		path.clear()
 	if destination in ["parking","parked"] and decide_in<=0.0:
@@ -261,6 +278,12 @@ func _physics_process(delta:float)->void:
 			destination="idle";path.clear();decide_in=0;idle_start=-1.0
 	if destination=="idle" and decide_in<=0.0:choose_work()
 	var stair_waiting:=navigation.stair_wait(self,path,path_index)
+	var load_waiting:=navigation.loading_wait(self,vehicle,destination=="truck" and not cargo.is_empty())
+	stair_waiting=stair_waiting or load_waiting
+	# The real loading radius is authoritative, not one narrow graph point.
+	# A queued transport may unload as soon as it is in physical reach
+	# rather than trying to occupy the exact previous worker's endpoint.
+	if navigation.multi_workers and destination=="truck" and not stair_waiting and vehicle.can_load(global_position):path_index=path.size()
 	if path_index<path.size() and destination!="idle" and not stair_waiting:
 		var next:=path[path_index]
 		var offset:=next-global_position
@@ -286,6 +309,7 @@ func _physics_process(delta:float)->void:
 					refresh_cargo()
 					action_delay=float(spec.delay)
 				else:retry[target_id]=clock+5.0
+				cleanup.clear_claim("transport",self,target_id)
 				destination="idle"
 				decide_in=action_delay
 				path.clear()
@@ -308,6 +332,7 @@ func _physics_process(delta:float)->void:
 				else:
 					# Failed durable save retains cargo and retries.
 					action_delay=.8
+	velocity=navigation.peer_motion(self,velocity,delta,stair_waiting)
 	var before:=global_position
 	var following:=path_index<path.size() and destination!="idle"
 	var trying:=not stair_waiting and (Vector2(velocity.x,velocity.z).length()>.08 or (following and absf(path[path_index].y-global_position.y)>=.55))
@@ -320,7 +345,9 @@ func _physics_process(delta:float)->void:
 	if blocked_time>2.6:
 		var failed_next:=path[path_index] if path_index<path.size() else Vector3.INF
 		var retreat:=navigation.retreat_stair(self,failed_next)
-		if destination=="bag":retry[target_id]=clock+6.0
+		if destination=="bag":
+			retry[target_id]=clock+6.0
+			cleanup.clear_claim("transport",self,target_id)
 		if not retreat.is_empty():
 			# Preserve every carried bag while backing off a blocked stair.
 			path=retreat;path_index=0;destination="stair_exit";blocked_time=0.0

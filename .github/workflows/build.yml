@@ -107,6 +107,8 @@ jobs:
           grep -Fx 'RK RODENT STAIRS 26/26' logs/rodent-stairs.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_helper_parking_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/helper_parking.tscn 2>&1 | tee logs/helper-parking.log
           grep -Fx 'RK HELPER PARKING 40/40' logs/helper-parking.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_multi_workers_qa" timeout -k 10s 240s godot --headless --fixed-fps 60 --path . res://tests/multi_workers.tscn 2>&1 | tee logs/multi-workers.log
+          grep -Fx 'RK MULTI WORKERS 18/18' logs/multi-workers.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_mission_helpers_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/mission_helpers.tscn 2>&1 | tee logs/mission-helpers.log
           grep -Fx 'RK MISSION HELPERS 25/25' logs/mission-helpers.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
@@ -169,7 +171,7 @@ jobs:
             RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/$mode" timeout -k 10s 90s godot --headless --path . res://tests/economy_close.tscn -- verify 2>&1 | tee "logs/reload-$mode.log"
             grep -Fx 'CLOSE RESTART WITH EXACT ONE PAYOUT: true' "logs/reload-$mode.log"
           done
-          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,mastery,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,collector-robot,robot-stairs,rodent-stairs,helper-parking,mission-helpers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,helper-roster,helper-roster-restart,mission-unlock,mission-unlock-restart,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/{controls,move-fire,player-controls,performance,pc-performance,career,mastery,combat-crew,hud-ui,shop-catalog,arsenal,arsenal-visuals,economy,cleanup,cargo-throw,progression,logistics,logistics-tiers,collector-robot,robot-stairs,rodent-stairs,helper-parking,multi-workers,mission-helpers,vehicle,crouch,house,house-realism,lights,house-art,house-pictures,curtains,basement,rat-jump,rat-escape,rat-explore,damage-fx,damage-visibility,arcade-items,rat-size,secret-codes,helper-roster,helper-roster-restart,mission-unlock,mission-unlock-restart,profile-precision,rat-density,rat-stress-*,close-*,reload-*}.log; then exit 1; fi
       - name: Conservar diagnóstico
         if: always()
         uses: actions/upload-artifact@v4

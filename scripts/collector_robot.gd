@@ -7,6 +7,7 @@ var stage:RKHouse
 var vehicle:RKExtractionVehicle
 var navigation:Navigation
 var tier:=1
+var slot:=0
 var spec:Dictionary
 var active_bag:=0
 var pending_bag:=0
@@ -34,17 +35,19 @@ var gesture_pick:=true
 var idle_start:float=-1.0
 var park_retry:=0.0
 var parked_count:=0
+var rotate_home:=false
+var rotation_bags:=0
 const PARKING_TARGET:=-2
 const PARKED_TARGET:=-3
 
 func has_work()->bool:
 	if active_bag!=0 or pending_bag!=0:return true
 	for rec in cleanup.records.values():
-		if rec.state=="floor":return true
+		if rec.state=="floor" and navigation.dispatch_available(self,"collector",rec.position) and navigation.basement_available(self,rec.position):return true
 	return false
 
 func idle_parking()->void:
-	if has_work():
+	if has_work() and not rotate_home:
 		idle_start=-1.0
 		return
 	if idle_start<0.0:idle_start=clock
@@ -52,22 +55,24 @@ func idle_parking()->void:
 	if not navigation.prepared:
 		navigation.prepare_step(128)
 		return
-	var route:=navigation.parking_route(global_position,vehicle,"collector")
+	var route:=navigation.parking_route(global_position,vehicle,"collector",slot)
 	if route.is_empty():
 		park_retry=clock+1.1
 		return
 	path=route;path_index=0;target_id=PARKING_TARGET;blocked_time=0.0
 
 
-func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shared:Navigation)->void:
+func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shared:Navigation,position_slot:int=0)->void:
 	cleanup=manager
 	stage=house
 	vehicle=truck
 	tier=clampi(level,1,3)
+	slot=clampi(position_slot,0,2)
 	spec=RKRules.COLLECTORS[tier]
 	navigation=shared
 	navigation.configure_parking(vehicle)
-	name="CollectorRobot"
+	navigation.register_worker(self,slot,"collector")
+	name="CollectorRobot" if slot==0 else "CollectorRobot"+str(slot+1)
 	collision_layer=2
 	collision_mask=1
 	floor_snap_length=.32
@@ -79,7 +84,7 @@ func setup(manager:Node3D,house:RKHouse,truck:RKExtractionVehicle,level:int,shar
 	shape.shape=capsule
 	shape.position.y=capsule.height*.5+.025
 	add_child(shape)
-	global_position=vehicle.load_position()+Vector3(.65,.12,-.55)
+	global_position=vehicle.helper_spawn_position("collector",slot)
 	body_art=Node3D.new()
 	add_child(body_art)
 	var model:=Art.collector(body_art)
@@ -109,16 +114,18 @@ func collect_nearby()->bool:
 	var dist:=1000.0
 	for id in cleanup.records:
 		var rec:Dictionary=cleanup.records[id]
-		if rec.state!="floor" or int(rec.volume)>remaining():continue
+		if rec.state!="floor" or int(rec.volume)>remaining() or not navigation.dispatch_available(self,"collector",rec.position):continue
 		var distance:=global_position.distance_to(rec.position)
 		if distance<dist and cleanup.collector_reachable(id,self):
 			nearest=id
 			dist=distance
 	if nearest==0:return false
+	if not navigation.reserve_dispatch(self,"collector",cleanup.records[nearest].position):return false
 	var bag_id:int=cleanup.collector_pickup(nearest,self)
 	if bag_id==0:return false
 	active_bag=bag_id
 	collected_rods+=1
+	cleanup.clear_claim("collector",self)
 	target_id=0
 	path.clear()
 	idle_since=clock
@@ -142,6 +149,8 @@ func toss_working_bag()->bool:
 
 func choose_work()->void:
 	if action_delay>0.0 or pending_bag!=0:return
+	if rotate_home:
+		idle_parking();decision_delay=.35;return
 	if has_work():idle_start=-1.0
 	if remaining()==0:
 		if not toss_working_bag():
@@ -151,7 +160,7 @@ func choose_work()->void:
 	var targets:Array[Dictionary]=[]
 	for id in cleanup.records:
 		var rec:Dictionary=cleanup.records[id]
-		if rec.state!="floor" or int(rec.volume)>remaining() or float(retry.get(id,0))>clock:continue
+		if rec.state!="floor" or int(rec.volume)>remaining() or float(retry.get(id,0))>clock or not cleanup.claim_zone_available("collector",id,self) or not navigation.basement_available(self,rec.position) or not navigation.dispatch_available(self,"collector",rec.position):continue
 		targets.append({"id":id,"point":rec.position,"distance":global_position.distance_to(rec.position)})
 	# Both robots use a single lazy graph, prepared incrementally.
 	if not targets.is_empty() and not navigation.prepared:
@@ -163,6 +172,8 @@ func choose_work()->void:
 		if next_path.is_empty():
 			retry[item.id]=clock+8.0
 			continue
+		if not cleanup.claim_work("collector",item.id,self):continue
+		if not navigation.reserve_basement(self,item.point) or not navigation.reserve_dispatch(self,"collector",item.point):continue
 		path=next_path
 		path_index=0
 		target_id=item.id
@@ -171,7 +182,8 @@ func choose_work()->void:
 	# A final partially filled bag is useful to the logistics worker as well.
 	if active_bag!=0 and clock-idle_since>.75 and not toss_working_bag():plan_drop_area()
 	if active_bag==0 and pending_bag==0:
-		var exit_route:=navigation.idle_stair_exit(self)
+		var exit_route:=navigation.retreat_upstairs(self)
+		if exit_route.is_empty():exit_route=navigation.idle_stair_exit(self)
 		if not exit_route.is_empty():
 			path=exit_route;path_index=0;target_id=-1;blocked_time=0.0
 		else:idle_parking()
@@ -226,20 +238,33 @@ func animate(delta:float,moving:bool)->void:
 
 func _physics_process(delta:float)->void:
 	if not is_instance_valid(vehicle) or vehicle.state!="parked":
-		if navigation!=null:navigation.release_stair(self)
+		if navigation!=null:
+			navigation.release_stair(self)
+			navigation.release_basement(self)
+			navigation.release_dispatch(self,"collector")
+		if is_instance_valid(cleanup):cleanup.clear_claim("collector",self)
 		return
 	clock+=delta
+	navigation.maintain_basement(self,path,path_index)
+	navigation.maintain_dispatch(self,"collector",path,path_index)
+	if navigation.multi_workers and dropped_bags-rotation_bags>=2 and active_bag==0 and pending_bag==0:
+		rotation_bags=dropped_bags
+		if navigation.indoor_owner("collector")==self:
+			rotate_home=true;idle_start=clock-2.0
+			cleanup.clear_claim("collector",self)
+			target_id=0;path.clear();decision_delay=0
 	action_delay=maxf(0.0,action_delay-delta)
 	decision_delay=maxf(0.0,decision_delay-delta)
 	velocity=Vector3(0,-3 if not is_on_floor() else -.1,0)
-	if target_id>0 and (not cleanup.records.has(target_id) or cleanup.records[target_id].state!="floor"):
+	if target_id>0 and (not cleanup.records.has(target_id) or cleanup.records[target_id].state!="floor" or not cleanup.claim_available("collector",target_id,self)):
+		cleanup.clear_claim("collector",self,target_id)
 		target_id=0
 		path.clear()
 	if target_id in [PARKING_TARGET,PARKED_TARGET] and decision_delay<=0.0:
 		decision_delay=.28
-		if has_work():
+		if has_work() and not rotate_home:
 			target_id=0;path.clear();decision_delay=0;idle_start=-1.0
-	var collected:=collect_nearby()
+	var collected:=collect_nearby() if not rotate_home else false
 	if not collected and target_id==0 and decision_delay<=0.0:choose_work()
 	var stair_waiting:=navigation.stair_wait(self,path,path_index)
 	if not collected and not stair_waiting:
@@ -257,12 +282,15 @@ func _physics_process(delta:float)->void:
 				else:blocked_time+=delta*.45
 				navigation.face_step(self,next,delta)
 		elif target_id==PARKING_TARGET:
-			target_id=PARKED_TARGET;path.clear();parked_count+=1;decision_delay=.28
+			target_id=PARKED_TARGET;path.clear();parked_count+=1;decision_delay=.28;rotate_home=false
 		elif target_id!=0 and target_id!=PARKED_TARGET:
-			if target_id>0:retry[target_id]=clock+6.0
+			if target_id>0:
+				retry[target_id]=clock+6.0
+				cleanup.clear_claim("collector",self,target_id)
 			target_id=0
 			path.clear()
 			decision_delay=.2
+	velocity=navigation.peer_motion(self,velocity,delta,stair_waiting)
 	var before:=global_position
 	var following:=path_index<path.size() and target_id!=0
 	var trying:=not stair_waiting and (Vector2(velocity.x,velocity.z).length()>.08 or (following and absf(path[path_index].y-global_position.y)>=.55))
@@ -275,7 +303,9 @@ func _physics_process(delta:float)->void:
 	if blocked_time>2.6:
 		var failed_next:=path[path_index] if path_index<path.size() else Vector3.INF
 		var retreat:=navigation.retreat_stair(self,failed_next)
-		if target_id>0:retry[target_id]=clock+6.0
+		if target_id>0:
+			retry[target_id]=clock+6.0
+			cleanup.clear_claim("collector",self,target_id)
 		if not retreat.is_empty():
 			path=retreat;path_index=0;target_id=-1
 		else:

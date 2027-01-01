@@ -196,9 +196,23 @@ func board_position() -> Vector3:
 
 # Three off-lane waiting positions beyond the hood, well clear of the
 # gate, loading marker and driver's door. Relative to the actual truck.
-func helper_parking_position(role:String)->Vector3:
-	var lane:float=-3.70 if role=="transport" else (-2.10 if role=="collector" else -.50)
-	return truck.to_global(Vector3(lane,0,-5.20))
+func helper_parking_position(role:String,slot:int=0)->Vector3:
+	# Nine unique curb spaces. The first three are unchanged, three more
+	# mirror them across the bay, and the final three use the outer ends.
+	var row:float=-3.70 if role=="transport" else (-2.10 if role=="collector" else -.50)
+	if slot==0:return truck.global_position+Vector3(5.20,0,row)
+	if slot==1:return truck.global_position+Vector3(-5.20,0,row)
+	if role=="transport":return truck.global_position+Vector3(5.20,0,1.10)
+	if role=="collector":return truck.global_position+Vector3(-5.20,0,1.10)
+	return truck.global_position+Vector3(0,0,1.90)
+
+func helper_spawn_position(role:String,slot:int)->Vector3:
+	if slot==0:
+		var offset:=Vector3(-.65,.12,-.55) if role=="transport" else (Vector3(.65,.12,-.55) if role=="collector" else Vector3(-.65,.12,.70))
+		return load_position()+offset
+	var spot:=helper_parking_position(role,slot)
+	var inward:=Vector3(-signf(spot.x)*1.1,.10,0) if absf(spot.x)>1.0 else Vector3(3.6,.10,0)
+	return spot+inward
 
 func board(p: RKPlayer) -> bool:
 	if p!=player or not can_board(p.global_position):return false

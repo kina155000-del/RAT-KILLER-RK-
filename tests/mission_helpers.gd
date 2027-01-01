@@ -61,17 +61,17 @@ func start_selected()->void:
 	await tick(4)
 	assert(game.state=="arrival")
 	await Helper.arrival(game)
-func actual_subset(expected:Array)->bool:
+func actual_subset(expected:Array,all_slots:bool=false)->bool:
 	for id in IDS:
-		var expected_slots:Array=[0] if id in expected else []
+		var expected_slots:Array=([0,1,2] if all_slots else [0]) if id in expected else []
 		if game.active_helper_slots.get(id,[])!=expected_slots:return false
-	return is_instance_valid(game.combat_helper)==("combat_assistant" in expected) and is_instance_valid(game.cleanup.collector)==("collector" in expected) and is_instance_valid(game.cleanup.assistant)==("assistant" in expected)
+	var expected_count:=3 if all_slots else 1
+	return game.combat_helpers.size()==(expected_count if "combat_assistant" in expected else 0) and game.cleanup.collectors.size()==(expected_count if "collector" in expected else 0) and game.cleanup.assistants.size()==(expected_count if "assistant" in expected else 0) and is_instance_valid(game.combat_helper)==("combat_assistant" in expected) and is_instance_valid(game.cleanup.collector)==("collector" in expected) and is_instance_valid(game.cleanup.assistant)==("assistant" in expected)
 func finish_and_repeat()->void:
 	# Use the real board/departure and retry controls; keep a deterministic
 	# test fixture by preventing unrelated random kills while inspecting spawns.
-	if is_instance_valid(game.combat_helper):game.combat_helper.cease()
-	if is_instance_valid(game.cleanup.collector):game.cleanup.collector.set_physics_process(false)
-	if is_instance_valid(game.cleanup.assistant):game.cleanup.assistant.set_physics_process(false)
+	for worker in game.combat_helpers:worker.cease();worker.set_physics_process(false)
+	for worker in game.cleanup.collectors+game.cleanup.assistants:worker.set_physics_process(false)
 	for r in get_tree().get_nodes_in_group("rats"):r.queue_free()
 	await tick(2)
 	await Helper.depart(game)
@@ -155,7 +155,7 @@ func run()->void:
 	await tick()
 	check(all_on(),"back to lobby resets only abandoned preparation choices")
 	await start_selected()
-	check(actual_subset(IDS),"default mission retains historical all-owned behavior")
+	check(actual_subset(IDS,true),"default mission enables every owned slot including all nine")
 	await finish_and_repeat()
 	check(Profile.equipment==equipment and Profile.load_profile() and Profile.equipment==equipment,"all purchases intact after selections, departure and profile reload")
 	print("RK MISSION HELPERS ",checks-fails,"/",checks)
