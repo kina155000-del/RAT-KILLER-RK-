@@ -5,6 +5,7 @@ pub mod brain;
 pub mod cargo;
 pub mod catalog;
 pub mod domain;
+pub mod mission;
 pub mod nav;
 pub mod profile;
 pub mod spatial;
@@ -35,13 +36,36 @@ fn read_dict(d: &VarDictionary, key: &str) -> VarDictionary {
         .try_to::<VarDictionary>()
         .unwrap_or_default()
 }
+// Godot 4 distinguishes typed Array[int]/Array[String] from untyped
+// Array[Variant]. Normalized saves use typed arrays for extra helper slots.
+fn array_from_variant(v: &Variant) -> VarArray {
+    if let Ok(array) = v.try_to::<VarArray>() {
+        return array;
+    }
+    let mut result = VarArray::new();
+    if let Ok(array) = v.try_to::<Array<i64>>() {
+        for n in array.iter_shared() {
+            result.push(n);
+        }
+    } else if let Ok(array) = v.try_to::<Array<GString>>() {
+        for entry in array.iter_shared() {
+            result.push(&entry);
+        }
+    } else if let Ok(array) = v.try_to::<Array<bool>>() {
+        for entry in array.iter_shared() {
+            result.push(entry);
+        }
+    }
+    result
+}
 fn read_array(d: &VarDictionary, key: &str) -> VarArray {
-    d.get_or_nil(key).try_to::<VarArray>().unwrap_or_default()
+    array_from_variant(&d.get_or_nil(key))
 }
 fn read_career(rows: &VarArray) -> Career {
     let mut result = Career::default();
     for (i, row) in rows.iter_shared().take(5).enumerate() {
-        if let Ok(row) = row.try_to::<VarArray>() {
+        {
+            let row = array_from_variant(&row);
             for (j, n) in row.iter_shared().take(3).enumerate() {
                 result[i][j] = n.try_to::<i64>().unwrap_or(0);
             }
@@ -94,7 +118,7 @@ fn decode(d: &VarDictionary) -> ProfileState {
     let helper_slots = read_dict(d, "helper_slots")
         .iter_shared()
         .filter_map(|(k, v)| {
-            let a = v.try_to::<VarArray>().ok()?;
+            let a = array_from_variant(&v);
             Some((
                 k.try_to::<GString>().ok()?.to_string(),
                 [
@@ -785,5 +809,107 @@ impl RKRustServiceGraph {
     #[func]
     fn get_point_path(&self, a: i64, b: i64) -> PackedVector3Array {
         self.graph.path(a, b).into_iter().map(godot_point).collect()
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct RKRustMission {
+    state: mission::MissionState,
+}
+#[godot_api]
+impl RKRustMission {
+    #[func]
+    fn reset(&mut self, duration: f64) {
+        self.state.reset(duration);
+    }
+    #[func]
+    fn spawn(&mut self) {
+        self.state.spawn();
+    }
+    #[func]
+    fn clear_queue(&mut self) {
+        self.state.clear_queue();
+    }
+    #[func]
+    fn get_active_rats(&self) -> i64 {
+        self.state.active_rats
+    }
+    #[func]
+    fn set_active_rats(&mut self, n: i64) {
+        self.state.active_rats = n;
+    }
+    #[func]
+    fn get_kills(&self) -> i64 {
+        self.state.kills
+    }
+    #[func]
+    fn set_kills(&mut self, n: i64) {
+        self.state.kills = n;
+    }
+    #[func]
+    fn get_remaining_time(&self) -> f64 {
+        self.state.remaining_time
+    }
+    #[func]
+    fn set_remaining_time(&mut self, n: f64) {
+        self.state.remaining_time = n;
+    }
+    #[func]
+    fn get_gold_time(&self) -> f64 {
+        self.state.gold_time
+    }
+    #[func]
+    fn set_gold_time(&mut self, n: f64) {
+        self.state.gold_time = n;
+    }
+    #[func]
+    fn get_respawn_queue(&self) -> i64 {
+        self.state.respawn_queue
+    }
+    #[func]
+    fn set_respawn_queue(&mut self, n: i64) {
+        if n == 0 {
+            self.state.clear_queue();
+        } else {
+            self.state.respawn_queue = n;
+        }
+    }
+    #[func]
+    fn get_respawn_floors(&self) -> Array<bool> {
+        self.state.floors().into_iter().collect()
+    }
+    #[func]
+    fn get_spawn_cooldown(&self) -> f64 {
+        self.state.spawn_cooldown
+    }
+    #[func]
+    fn set_spawn_cooldown(&mut self, n: f64) {
+        self.state.spawn_cooldown = n;
+    }
+    #[func]
+    fn eliminate(
+        &mut self,
+        species: GString,
+        bounty: f64,
+        difficulty: i64,
+        mode: i64,
+        lower: bool,
+    ) -> VarDictionary {
+        let event = self
+            .state
+            .eliminate(&species.to_string(), bounty, difficulty, mode, lower);
+        let mut result = VarDictionary::new();
+        result.set("reward", event.reward);
+        result.set("completion", event.completion.code());
+        result
+    }
+    #[func]
+    fn advance(&mut self, delta: f64, timed: bool, difficulty: i64) -> Vector2i {
+        let step = self.state.advance(delta, timed, difficulty);
+        Vector2i::new(
+            step.completion.code() as i32,
+            step.respawn.map_or(-1, i32::from),
+        )
     }
 }

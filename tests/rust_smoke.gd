@@ -19,6 +19,14 @@ func reference_species(difficulty:int,rng:RandomNumberGenerator)->String:
 func run()->void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
 	check(RKRustCore.native_version()=="rk-native 0.1.0","native extension loaded, no GDScript fallback")
+	var contract:=RKRustMission.new()
+	contract.reset(180.0)
+	for i in 20:contract.spawn()
+	var gold:Dictionary=contract.eliminate("gold",0.0,0,0,true)
+	var mouse:Dictionary=contract.eliminate("mouse",0.0,0,0,false)
+	var step:Vector2i=contract.advance(.02,true,0)
+	contract.spawn()
+	check(gold.reward==500.0 and mouse.reward==1.0 and step.y==1 and contract.get_active_rats()==19 and contract.get_respawn_queue()==1 and contract.get_kills()==2,"native contract state preserves gold reward, exact lower-floor respawn and live population")
 	var same:=true
 	for id in RKRules.WEAPON_ORDER:
 		for level in range(1,11):
@@ -47,6 +55,17 @@ func run()->void:
 	var raw:=Profile._defaults()
 	var result:Dictionary=RKRustCore.redeem(raw,"RKMAX")
 	check(raw.weapons.size()==1 and result.weapons.size()==13 and result.career==raw.career and result.mastery==raw.mastery,"Rust returns a new transaction without inventing credentials")
+	# A real save/reload normalizes the extra-helper list to Array[int].
+	var typed:Array[int]=[1,0]
+	var owned:=Profile._defaults()
+	owned.coins=10000.5
+	owned.career[0][1]=2
+	owned.equipment["collector"]=3
+	owned.helper_slots["collector"]=typed
+	var changed:Dictionary=RKRustCore.change_profile(owned,"upgrade_helper","collector",1,1,0)
+	check(not changed.is_empty() and changed.coins==7040.5 and changed.helper_slots.collector==[2,0] and owned.helper_slots.collector==[1,0],"typed helper arrays survive native transaction after normalized reload")
+	Profile._apply(owned)
+	check(Profile.save_profile() and Profile.load_profile() and Profile.upgrade_helper("collector",1,1) and Profile.helper_levels("collector")==[2,2,0] and Profile.coins==7040.5 and not Profile.upgrade_helper("collector",1,1),"real normalized save, native upgrade and duplicate rejection preserve exact roster and wallet")
 	var bag_data:Dictionary={1:{"ids":[10,11],"units":3,"state":"carried"},2:{"ids":[12],"units":4,"state":"carried"}}
 	var records:Dictionary={10:{"state":"bag","reward":0.5},11:{"state":"bag","reward":1.0},12:{"state":"bag","reward":5.0}}
 	var ids:Array[int]=[1,2]

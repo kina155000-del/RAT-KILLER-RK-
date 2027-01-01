@@ -48,14 +48,30 @@ var difficulty := 0
 var mode := 0
 var duration := 180
 var rng := RandomNumberGenerator.new()
-var active_rats := 0
-var kills := 0
+# The live contract counters, timing and respawn journal live in native Rust.
+# Properties remain a compatibility view for HUD, scene actions and old tests.
+var native_mission:=RKRustMission.new()
+var active_rats:int:
+	get:return native_mission.get_active_rats()
+	set(value):native_mission.set_active_rats(value)
+var kills:int:
+	get:return native_mission.get_kills()
+	set(value):native_mission.set_kills(value)
 var earned := 0.0
-var remaining_time := 0.0
-var gold_time := 0.0
-var respawn_queue := 0
-var respawn_floors:Array[bool]=[]
-var spawn_cooldown := 0.0
+var remaining_time:float:
+	get:return native_mission.get_remaining_time()
+	set(value):native_mission.set_remaining_time(value)
+var gold_time:float:
+	get:return native_mission.get_gold_time()
+	set(value):native_mission.set_gold_time(value)
+var respawn_queue:int:
+	get:return native_mission.get_respawn_queue()
+	set(value):native_mission.set_respawn_queue(value)
+var respawn_floors:Array[bool]:
+	get:return native_mission.get_respawn_floors()
+var spawn_cooldown:float:
+	get:return native_mission.get_spawn_cooldown()
+	set(value):native_mission.set_spawn_cooldown(value)
 var hud_tick := 0.0
 var perf_label:Label
 var perf_clock:=0.0
@@ -936,14 +952,8 @@ func start_match() -> void:
 	player.trap_cycle_requested.connect(func():
 		if not cleanup_mode:trap_kit.cycle())
 	settled=false
-	kills=0
+	native_mission.reset(float(duration))
 	earned=0.0
-	gold_time=0
-	active_rats=0
-	respawn_queue=0
-	respawn_floors.clear()
-	spawn_cooldown=0
-	remaining_time=float(duration)
 	status_line=""
 	status_time=0
 	cleanup=RKCleanup.new()
@@ -1006,8 +1016,7 @@ func enter_cleanup(success: bool, reason: String) -> void:
 	cleanup_mode=true
 	pending_success=success
 	result_reason=reason
-	respawn_queue=0
-	respawn_floors.clear()
+	native_mission.clear_queue()
 	player.combat_enabled=false
 	player.clear_touch()
 	trap_kit.process_mode=Node.PROCESS_MODE_DISABLED
@@ -1099,7 +1108,7 @@ func spawn_rat(lower:bool=false) -> RKRat:
 	rat.add_to_group("rats")
 	rat.eliminated.connect(on_rat_eliminated)
 	rat.bite.connect(player.damage)
-	active_rats+=1
+	native_mission.spawn()
 	return rat
 
 func on_rat_eliminated(rat: RKRat) -> void:
@@ -1109,25 +1118,17 @@ func on_rat_eliminated(rat: RKRat) -> void:
 	if credited_rats.has(instance_id):
 		return
 	credited_rats[instance_id]=true
-	active_rats=maxi(0,active_rats-1)
-	kills+=1
-	var reward := RKRules.reward_for(rat.species,gold_time>0)+float(Profile.equipment_value("bounty"))
-	cleanup.register_death(rat,reward)
+	var event:Dictionary=native_mission.eliminate(rat.species,float(Profile.equipment_value("bounty")),difficulty,mode,rat.basement_level)
+	cleanup.register_death(rat,float(event.reward))
 	status_line=""
 	status_time=0
-	if rat.species=="gold":
-		gold_time=RKRules.GOLD_DURATION
-		status_line=""
-		status_time=0
-	if mode==0:
-		respawn_queue+=1
-		respawn_floors.append(rat.basement_level)
-	elif mode==1 and kills>=RKRules.target(difficulty,mode):
-		pending_success=true
-		enter_cleanup(true,"Contrato completado")
-	elif mode==2 and active_rats==0:
-		pending_success=true
-		enter_cleanup(true,"Exterminio total completado")
+	match int(event.completion):
+		1:
+			pending_success=true
+			enter_cleanup(true,"Contrato completado")
+		2:
+			pending_success=true
+			enter_cleanup(true,"Exterminio total completado")
 	update_hud()
 
 func build_hud() -> void:
@@ -1265,19 +1266,13 @@ func _process(delta: float) -> void:
 	if is_instance_valid(lobby_avatar):
 		RKVisuals.animate_exterminator(lobby_avatar,clock)
 	if state in ["playing","driver"]:
-		gold_time=maxf(0.0,gold_time-delta)
 		status_time=maxf(0.0,status_time-delta)
-		if state=="playing" and not cleanup_mode and mode==0:
-			remaining_time=maxf(0.0,remaining_time-delta)
-			if remaining_time<=0:
-				var enough:=kills>=RKRules.career_goal(difficulty)
-				enter_cleanup(enough,"Tiempo agotado · objetivo cumplido" if enough else "Tiempo agotado · objetivo mínimo no alcanzado")
-				return
-			spawn_cooldown-=delta
-			if respawn_queue>0 and spawn_cooldown<=0:
-				respawn_queue-=1
-				spawn_cooldown=0.15
-				spawn_rat(respawn_floors.pop_front() if not respawn_floors.is_empty() else false)
+		var step:Vector2i=native_mission.advance(delta,state=="playing" and not cleanup_mode and mode==0,difficulty)
+		if step.x==3 or step.x==4:
+			var enough:=step.x==3
+			enter_cleanup(enough,"Tiempo agotado · objetivo cumplido" if enough else "Tiempo agotado · objetivo mínimo no alcanzado")
+			return
+		if step.y>=0:spawn_rat(step.y==1)
 		hud_tick+=delta
 		if hud_tick>=0.1:
 			hud_tick=0
