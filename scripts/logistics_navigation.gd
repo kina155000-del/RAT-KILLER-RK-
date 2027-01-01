@@ -5,7 +5,7 @@ const CELL:=.40
 const RADIUS:=.24
 const HEIGHT:=1.52
 var stage:RKHouse
-var graph:=AStar3D.new()
+var graph:=RKRustServiceGraph.new()
 var cells:Dictionary={}
 var door_rids:Array[RID]=[]
 var prepared:=false

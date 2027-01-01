@@ -134,10 +134,7 @@ func valid(point:Vector3)->bool:
 	return rat.house.rat_clear_at(point,float(rat.data.size),true)
 
 func history_cost(point:Vector3)->float:
-	var cost:=0.0
-	for visited in recent:
-		cost+=maxf(0,1.6-visited.distance_to(point))*.65
-	return cost
+	return RKRustCore.escape_history(point,recent)
 
 func estimate(point:Vector3,from:Vector3,kind:String,id:String)->float:
 	var d:=separation(point,predicted_threat())
@@ -149,7 +146,7 @@ func estimate(point:Vector3,from:Vector3,kind:String,id:String)->float:
 		d=point.distance_to(predicted_threat())
 		travel=rat.global_position.distance_to(rat.stairs.own_portal())+2.0
 		bonus=4.8
-	return d*.72-travel*.78+bonus-history_cost(point)-(2.7 if id==last_refuge and id!="" else 0.0)
+	return RKRustCore.escape_score(d,travel,bonus,history_cost(point),id==last_refuge and id!="")
 
 func add_candidate(items:Array[Dictionary],point:Vector3,from:Vector3,kind:String,id:String)->void:
 	if kind!="stairs":point=flat(point)
@@ -278,22 +275,7 @@ func choose_hunt()->bool:
 	return false
 
 func local_direction(desired:Vector3)->Vector3:
-	var from:=flat(rat.global_position)
-	var size:=float(rat.data.size)
-	var stride:=clampf(.50+float(rat.data.speed)*.09,.65,1.0)
-	var options:Array[Dictionary]=[]
-	for angle in [0.0,.65,-.65,1.32,-1.32,2.15,-2.15,PI]:
-		var d:=desired.rotated(Vector3.UP,angle).normalized()
-		var near:=from+d*stride
-		var score:=d.dot(desired)*1.2+d.dot(rat.direction)*.38
-		if frantic() and rat.lure_time<=0:score+=(separation(near,predicted_threat())-separation(from,predicted_threat()))*1.8
-		score-=history_cost(near)*.16
-		options.append({"dir":d,"point":near,"score":score})
-	options.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return float(a.score)>float(b.score))
-	for option in options:
-		var d:Vector3=option.dir
-		if rat.house.rat_clear_at(option.point,size) and rat.house.rat_clear_at(from+d*.34,size):return d
-	return -rat.direction
+	return RKRustCore.local_direction(rat.house,flat(rat.global_position),desired,rat.direction,float(rat.data.size),float(rat.data.speed),predicted_threat(),frantic() and rat.lure_time<=0,recent)
 
 func movement_probe(delta:float)->bool:
 	stuck_clock+=delta
@@ -309,7 +291,4 @@ func movement_probe(delta:float)->bool:
 	return managed_route
 
 func pace_multiplier()->float:
-	if not frantic():return 1.0
-	# Bursts have a ceiling. Existing difficulty, damage, health, and rewards
-	# are untouched. Keep gold's evasiveness without an endless sprint.
-	return 1.0+panic*(.17 if rat.species=="gold" else .23)
+	return RKRustCore.pace_multiplier(frantic(),panic,rat.species=="gold")

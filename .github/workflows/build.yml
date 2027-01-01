@@ -40,6 +40,9 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error' logs/import.log; then exit 1; fi
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/rust_smoke.tscn 2>&1 | tee logs/rust-parity.log
           grep -Fx 'RK NATIVE PARITY 8/8' logs/rust-parity.log
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d)" timeout -k 10s 120s godot --headless --fixed-fps 60 --path . res://tests/rust_nav.tscn 2>&1 | tee logs/rust-nav.log
+          grep -E '^RK NATIVE NAV 4/4 routes=' logs/rust-nav.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/rust-{parity,nav}.log; then exit 1; fi
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$(mktemp -d /tmp/rk_startup_qa.XXXXXX)" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/startup.tscn 2>&1 | tee logs/startup.log
           grep -Fx 'RK STARTUP 14/14' logs/startup.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL' logs/startup.log; then exit 1; fi

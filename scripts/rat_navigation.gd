@@ -28,26 +28,22 @@ func _point(id: Vector2i) -> Vector3:
 func _id(p: Vector3) -> Vector2i:
 	return Vector2i(roundi(p.x/CELL),roundi(p.z/CELL))
 
-func _mark(grid: AStarGrid2D,r: Rect2) -> void:
+func _mark(grid: RKRustNavGrid,r: Rect2) -> void:
 	var lo:=Vector2i(ceilf(r.position.x/CELL),ceilf(r.position.y/CELL))
 	var hi:=Vector2i(floorf(r.end.x/CELL),floorf(r.end.y/CELL))
 	lo=lo.max(REGION.position)
 	hi=hi.min(REGION.end-Vector2i.ONE)
-	for y in range(lo.y,hi.y+1):
-		for x in range(lo.x,hi.x+1):grid.set_point_solid(Vector2i(x,y),true)
+	grid.mark_bounds(lo,hi)
 
-func grid_for(rodent_size: float) -> AStarGrid2D:
+func grid_for(rodent_size: float) -> RKRustNavGrid:
 	var now:=_door_signature()
 	if now!=signature:
 		signature=now
 		grids.clear()
 	var key:=roundi(rodent_size*100.0)
 	if grids.has(key):return grids[key]
-	var grid:=AStarGrid2D.new()
-	grid.region=REGION
-	grid.cell_size=Vector2(CELL,CELL)
-	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
+	var grid:=RKRustNavGrid.new()
+	grid.configure(REGION)
 	var radius:=0.30*rodent_size
 	var height:=0.455*rodent_size
 	if is_instance_valid(house.basement):_mark(grid,RKBasement.APERTURE.grow(radius))
@@ -71,7 +67,7 @@ func segment_clear(a: Vector3,b: Vector3,size: float,predict: bool=false) -> boo
 		if not house.rat_clear_at(a.lerp(b,float(i)/float(n)),size,predict):return false
 	return true
 
-func _nearest(grid: AStarGrid2D,p: Vector3,size: float) -> Variant:
+func _nearest(grid: RKRustNavGrid,p: Vector3,size: float) -> Variant:
 	var base:=_id(p)
 	var best:=INF
 	var closest: Variant=null

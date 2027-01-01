@@ -1,85 +1,166 @@
-use godot::prelude::*;
 use godot::classes::Object;
-use std::collections::{BTreeMap,HashMap};
-pub mod catalog;
+use godot::prelude::*;
+use std::collections::{BTreeMap, HashMap};
+pub mod brain;
 pub mod cargo;
+pub mod catalog;
 pub mod domain;
+pub mod nav;
 pub mod profile;
 pub mod spatial;
-use profile::ProfileState;
 use domain::Career;
+use profile::ProfileState;
 
 struct RkExtension;
 #[gdextension]
 unsafe impl ExtensionLibrary for RkExtension {}
 
-fn read_i(d:&VarDictionary,key:&str)->i64{d.get_or_nil(key).try_to::<i64>().unwrap_or(0)}
-fn read_f(d:&VarDictionary,key:&str)->f64{
-    let v=d.get_or_nil(key);
-    v.try_to::<f64>().or_else(|_|v.try_to::<i64>().map(|n|n as f64)).unwrap_or(0.0)
+fn read_i(d: &VarDictionary, key: &str) -> i64 {
+    d.get_or_nil(key).try_to::<i64>().unwrap_or(0)
 }
-fn read_str(d:&VarDictionary,key:&str)->String{d.get_or_nil(key).try_to::<GString>().unwrap_or_default().to_string()}
-fn read_dict(d:&VarDictionary,key:&str)->VarDictionary{d.get_or_nil(key).try_to::<VarDictionary>().unwrap_or_default()}
-fn read_array(d:&VarDictionary,key:&str)->VarArray{d.get_or_nil(key).try_to::<VarArray>().unwrap_or_default()}
-fn read_career(rows:&VarArray)->Career{
-    let mut result=Career::default();
-    for (i,row) in rows.iter_shared().take(5).enumerate() {
-        if let Ok(row)=row.try_to::<VarArray>() {
-            for (j,n) in row.iter_shared().take(3).enumerate(){result[i][j]=n.try_to::<i64>().unwrap_or(0);}
+fn read_f(d: &VarDictionary, key: &str) -> f64 {
+    let v = d.get_or_nil(key);
+    v.try_to::<f64>()
+        .or_else(|_| v.try_to::<i64>().map(|n| n as f64))
+        .unwrap_or(0.0)
+}
+fn read_str(d: &VarDictionary, key: &str) -> String {
+    d.get_or_nil(key)
+        .try_to::<GString>()
+        .unwrap_or_default()
+        .to_string()
+}
+fn read_dict(d: &VarDictionary, key: &str) -> VarDictionary {
+    d.get_or_nil(key)
+        .try_to::<VarDictionary>()
+        .unwrap_or_default()
+}
+fn read_array(d: &VarDictionary, key: &str) -> VarArray {
+    d.get_or_nil(key).try_to::<VarArray>().unwrap_or_default()
+}
+fn read_career(rows: &VarArray) -> Career {
+    let mut result = Career::default();
+    for (i, row) in rows.iter_shared().take(5).enumerate() {
+        if let Ok(row) = row.try_to::<VarArray>() {
+            for (j, n) in row.iter_shared().take(3).enumerate() {
+                result[i][j] = n.try_to::<i64>().unwrap_or(0);
+            }
         }
     }
     result
 }
-fn to_career(c:&Career)->VarArray{
-    let mut rows=VarArray::new();
+fn to_career(c: &Career) -> VarArray {
+    let mut rows = VarArray::new();
     for row in c {
-        let mut values=VarArray::new();
-        for n in row {values.push(*n);}
+        let mut values = VarArray::new();
+        for n in row {
+            values.push(*n);
+        }
         rows.push(&values);
     }
     rows
 }
-fn read_map(d:&VarDictionary)->BTreeMap<String,i64>{
-    d.iter_shared().filter_map(|(k,v)|Some((k.try_to::<GString>().ok()?.to_string(),v.try_to::<i64>().ok()?))).collect()
+fn read_map(d: &VarDictionary) -> BTreeMap<String, i64> {
+    d.iter_shared()
+        .filter_map(|(k, v)| {
+            Some((
+                k.try_to::<GString>().ok()?.to_string(),
+                v.try_to::<i64>().ok()?,
+            ))
+        })
+        .collect()
 }
-fn to_map(d:&BTreeMap<String,i64>)->VarDictionary{
-    let mut values=VarDictionary::new();
-    for (k,v) in d {values.set(k.as_str(),*v);}
+fn to_map(d: &BTreeMap<String, i64>) -> VarDictionary {
+    let mut values = VarDictionary::new();
+    for (k, v) in d {
+        values.set(k.as_str(), *v);
+    }
     values
 }
-fn read_strings(values:VarArray)->Vec<String>{values.iter_shared().filter_map(|v|v.try_to::<GString>().ok().map(|s|s.to_string())).collect()}
-fn to_strings(values:&[String])->VarArray{
-    let mut array=VarArray::new();for v in values{array.push(v.as_str());} array
+fn read_strings(values: VarArray) -> Vec<String> {
+    values
+        .iter_shared()
+        .filter_map(|v| v.try_to::<GString>().ok().map(|s| s.to_string()))
+        .collect()
 }
-fn decode(d:&VarDictionary)->ProfileState{
-    let helper_slots=read_dict(d,"helper_slots").iter_shared().filter_map(|(k,v)|{
-        let a=v.try_to::<VarArray>().ok()?;
-        Some((k.try_to::<GString>().ok()?.to_string(), [a.get(0)?.try_to::<i64>().ok()?,a.get(1)?.try_to::<i64>().ok()?]))
-    }).collect();
-    ProfileState{
-        coins:read_f(d,"coins"),total_kills:read_i(d,"total_kills"),matches:read_i(d,"matches"),wins:read_i(d,"wins"),
-        career:read_career(&read_array(d,"career")),mastery:read_career(&read_array(d,"mastery")),
-        all_missions_unlocked:d.get_or_nil("all_missions_unlocked").try_to::<bool>().unwrap_or(false),
-        weapon_seals:read_map(&read_dict(d,"weapon_seals")),weapons:read_map(&read_dict(d,"weapons")),
-        equipment:read_map(&read_dict(d,"equipment")),helper_slots,
-        suits:read_strings(read_array(d,"suits")),traps:read_strings(read_array(d,"traps")),
-        equipped_weapon:read_str(d,"equipped_weapon"),equipped_suit:read_str(d,"equipped_suit"),equipped_trap:read_str(d,"equipped_trap"),
-        last_settled_session:read_i(d,"last_settled_session"),cargo_session:read_i(d,"cargo_session"),
-        cargo_reward:read_f(d,"cargo_reward"),cargo_delivered:read_i(d,"cargo_delivered"),
+fn to_strings(values: &[String]) -> VarArray {
+    let mut array = VarArray::new();
+    for v in values {
+        array.push(v.as_str());
+    }
+    array
+}
+fn decode(d: &VarDictionary) -> ProfileState {
+    let helper_slots = read_dict(d, "helper_slots")
+        .iter_shared()
+        .filter_map(|(k, v)| {
+            let a = v.try_to::<VarArray>().ok()?;
+            Some((
+                k.try_to::<GString>().ok()?.to_string(),
+                [
+                    a.get(0)?.try_to::<i64>().ok()?,
+                    a.get(1)?.try_to::<i64>().ok()?,
+                ],
+            ))
+        })
+        .collect();
+    ProfileState {
+        coins: read_f(d, "coins"),
+        total_kills: read_i(d, "total_kills"),
+        matches: read_i(d, "matches"),
+        wins: read_i(d, "wins"),
+        career: read_career(&read_array(d, "career")),
+        mastery: read_career(&read_array(d, "mastery")),
+        all_missions_unlocked: d
+            .get_or_nil("all_missions_unlocked")
+            .try_to::<bool>()
+            .unwrap_or(false),
+        weapon_seals: read_map(&read_dict(d, "weapon_seals")),
+        weapons: read_map(&read_dict(d, "weapons")),
+        equipment: read_map(&read_dict(d, "equipment")),
+        helper_slots,
+        suits: read_strings(read_array(d, "suits")),
+        traps: read_strings(read_array(d, "traps")),
+        equipped_weapon: read_str(d, "equipped_weapon"),
+        equipped_suit: read_str(d, "equipped_suit"),
+        equipped_trap: read_str(d, "equipped_trap"),
+        last_settled_session: read_i(d, "last_settled_session"),
+        cargo_session: read_i(d, "cargo_session"),
+        cargo_reward: read_f(d, "cargo_reward"),
+        cargo_delivered: read_i(d, "cargo_delivered"),
     }
 }
-fn encode(p:&ProfileState,source:&VarDictionary)->VarDictionary{
+fn encode(p: &ProfileState, source: &VarDictionary) -> VarDictionary {
     // Non-domain fields (controls, display, sensitivity, schema) remain exact.
-    let mut d=source.duplicate_deep();
-    d.set("coins",p.coins);d.set("total_kills",p.total_kills);d.set("matches",p.matches);d.set("wins",p.wins);
-    d.set("career",&to_career(&p.career));d.set("mastery",&to_career(&p.mastery));d.set("all_missions_unlocked",p.all_missions_unlocked);
-    d.set("weapon_seals",&to_map(&p.weapon_seals));d.set("weapons",&to_map(&p.weapons));d.set("equipment",&to_map(&p.equipment));
-    let mut slots=VarDictionary::new();
-    for (role,values) in &p.helper_slots {let mut arr=VarArray::new();for value in values{arr.push(*value);}slots.set(role.as_str(),&arr);}
-    d.set("helper_slots",&slots);
-    d.set("suits",&to_strings(&p.suits));d.set("traps",&to_strings(&p.traps));
-    d.set("equipped_weapon",p.equipped_weapon.as_str());d.set("equipped_suit",p.equipped_suit.as_str());d.set("equipped_trap",p.equipped_trap.as_str());
-    d.set("last_settled_session",p.last_settled_session);d.set("cargo_session",p.cargo_session);d.set("cargo_reward",p.cargo_reward);d.set("cargo_delivered",p.cargo_delivered);
+    let mut d = source.duplicate_deep();
+    d.set("coins", p.coins);
+    d.set("total_kills", p.total_kills);
+    d.set("matches", p.matches);
+    d.set("wins", p.wins);
+    d.set("career", &to_career(&p.career));
+    d.set("mastery", &to_career(&p.mastery));
+    d.set("all_missions_unlocked", p.all_missions_unlocked);
+    d.set("weapon_seals", &to_map(&p.weapon_seals));
+    d.set("weapons", &to_map(&p.weapons));
+    d.set("equipment", &to_map(&p.equipment));
+    let mut slots = VarDictionary::new();
+    for (role, values) in &p.helper_slots {
+        let mut arr = VarArray::new();
+        for value in values {
+            arr.push(*value);
+        }
+        slots.set(role.as_str(), &arr);
+    }
+    d.set("helper_slots", &slots);
+    d.set("suits", &to_strings(&p.suits));
+    d.set("traps", &to_strings(&p.traps));
+    d.set("equipped_weapon", p.equipped_weapon.as_str());
+    d.set("equipped_suit", p.equipped_suit.as_str());
+    d.set("equipped_trap", p.equipped_trap.as_str());
+    d.set("last_settled_session", p.last_settled_session);
+    d.set("cargo_session", p.cargo_session);
+    d.set("cargo_reward", p.cargo_reward);
+    d.set("cargo_delivered", p.cargo_delivered);
     d
 }
 
@@ -89,139 +170,620 @@ struct RKRustCore;
 
 #[godot_api]
 impl RKRustCore {
-    #[func] fn native_version()->GString{"rk-native 0.1.0".into()}
-    #[func] fn career_total(career:VarArray,d:i64)->i64{domain::career_total(&read_career(&career),d)}
-    #[func] fn career_goal(d:i64)->i64{domain::career_goal(d)}
-    #[func] fn unlocked_difficulty(career:VarArray)->i64{domain::unlocked(&read_career(&career))}
-    #[func] fn can_play(career:VarArray,bypass:bool,d:i64,mode:i64)->bool{domain::can_play(&read_career(&career),bypass,d,mode)}
-    #[func] fn equipment_license(id:GString,level:i64)->i64{domain::equip_license(&id.to_string(),level)}
-    #[func] fn equipment_value(id:GString,level:i64)->f64{domain::equip_value(&id.to_string(),level).unwrap_or(0.0)}
-    #[func] fn helper_price(id:GString,slot:i64,tier:i64)->i64{domain::helper_price(&id.to_string(),slot,tier)}
-    #[func] fn rank_index(kills:i64)->i64{domain::rank_index(kills)}
-    #[func] fn rank_bonus(before:i64,after:i64)->i64{domain::rank_bonus(before,after)}
-    #[func] fn contract_bonus(value:i64,d:i64)->i64{domain::contract_bonus(value,d)}
-    #[func] fn target(d:i64,m:i64)->i64{domain::target(d,m)}
-    #[func] fn reward_for(id:GString,gold:bool)->f64{domain::reward_for(&id.to_string(),gold)}
-    #[func] fn upgrade_price(id:GString,level:i64)->i64{domain::upgrade_price(&id.to_string(),level)}
-    #[func] fn half(value:f64)->f64{domain::half(value)}
-    #[func] fn roll_species(d:i64,mut rng:Gd<Object>)->GString{
-        domain::species_roll(d,||rng.call("randf",&[]).try_to::<f64>().unwrap_or(1.0)).into()
+    #[func]
+    fn native_version() -> GString {
+        "rk-native 0.1.0".into()
     }
-    #[func] fn weapon_stats(mut data:VarDictionary,level:i64)->VarDictionary{
-        let (damage,cooldown,mag)=domain::upgraded_stats(read_i(&data,"damage"),read_f(&data,"cooldown"),read_i(&data,"mag"),level);
-        data.set("damage",damage);data.set("cooldown",cooldown);data.set("mag",mag);data
+    #[func]
+    fn career_total(career: VarArray, d: i64) -> i64 {
+        domain::career_total(&read_career(&career), d)
     }
-    #[func] fn goals(d:i64,m:i64)->Array<i64>{domain::goals(d,m).into_iter().collect()}
-    #[func] fn medal(d:i64,m:i64,delivered:i64)->i64{domain::medal(d,m,delivered)}
-    #[func] fn stars(records:VarArray)->i64{domain::stars(&read_career(&records))}
-    #[func] fn title(stars:i64)->GString{domain::title(stars).into()}
-    #[func] fn required_personal(d:i64,m:i64)->i64{domain::required_personal(d,m)}
-    #[func] fn seal_bit(d:i64,m:i64)->i64{domain::seal_bit(d,m)}
-    #[func] fn seals(mask:i64)->i64{domain::seals(mask)}
-    #[func] fn field_rank(mask:i64)->i64{domain::field_rank(mask)}
-    #[func] fn field_text(mask:i64)->GString{GString::from(&domain::field_text(mask))}
-    #[func] fn apply_field(mut data:VarDictionary,mask:i64)->VarDictionary{
-        let (damage,cooldown,reload)=domain::mastery_stats(read_i(&data,"damage"),read_f(&data,"cooldown"),read_f(&data,"reload"),mask);
-        data.set("damage",damage);data.set("cooldown",cooldown);data.set("reload",reload);data
+    #[func]
+    fn career_goal(d: i64) -> i64 {
+        domain::career_goal(d)
     }
-    #[func] fn equipment_lock(p:VarDictionary,id:GString,level:i64)->GString{
-        GString::from(&decode(&p).equipment_lock(&id.to_string(),level))
+    #[func]
+    fn unlocked_difficulty(career: VarArray) -> i64 {
+        domain::unlocked(&read_career(&career))
     }
-    #[func] fn helper_lock(p:VarDictionary,id:GString,slot:i64)->GString{
-        GString::from(&decode(&p).helper_lock(&id.to_string(),slot))
+    #[func]
+    fn can_play(career: VarArray, bypass: bool, d: i64, mode: i64) -> bool {
+        domain::can_play(&read_career(&career), bypass, d, mode)
     }
-    #[func] fn change_profile(p:VarDictionary,action:GString,id:GString,slot:i64,expected:i64,active:i64)->VarDictionary{
-        let mut state=decode(&p);
-        if state.action(&action.to_string(),&id.to_string(),slot,expected,active).is_ok(){encode(&state,&p)}else{VarDictionary::new()}
+    #[func]
+    fn equipment_license(id: GString, level: i64) -> i64 {
+        domain::equip_license(&id.to_string(), level)
     }
-    #[func] fn redeem(p:VarDictionary,code:GString)->VarDictionary{
-        let mut state=decode(&p);
-        if state.redeem(&code.to_string()).is_ok(){encode(&state,&p)}else{VarDictionary::new()}
+    #[func]
+    fn equipment_value(id: GString, level: i64) -> f64 {
+        domain::equip_value(&id.to_string(), level).unwrap_or(0.0)
     }
-    #[func] fn working_bag(hand:Array<i64>,bags:VarDictionary,volume:i64,capacity:i64,limit:i64)->i64 {
-        let entries:Vec<_>=hand.iter_shared().filter_map(|id| {
-            let bag=bags.get(id)?.try_to::<VarDictionary>().ok()?;
-            Some((id,read_i(&bag,"units")))
-        }).collect();
-        if entries.len()!=hand.len(){return 0;}
-        cargo::working_bag(&entries,volume,capacity,limit)
+    #[func]
+    fn helper_price(id: GString, slot: i64, tier: i64) -> i64 {
+        domain::helper_price(&id.to_string(), slot, tier)
     }
-    #[func] fn plan_deposit(ids:Array<i64>,bags:VarDictionary,records:VarDictionary,source:GString,free:i64)->VarDictionary {
-        let ids:Vec<_>=ids.iter_shared().collect();
-        let mut inputs=HashMap::new();let mut rodents=HashMap::new();
-        for id in &ids {
-            let Some(bag)=bags.get(*id).and_then(|v|v.try_to::<VarDictionary>().ok()) else{return VarDictionary::new();};
-            let manifest:Vec<i64>=read_array(&bag,"ids").iter_shared().filter_map(|v|v.try_to::<i64>().ok()).collect();
-            if manifest.len()!=read_array(&bag,"ids").len(){return VarDictionary::new();}
-            for rodent in &manifest {
-                let Some(rec)=records.get(*rodent).and_then(|v|v.try_to::<VarDictionary>().ok()) else{return VarDictionary::new();};
-                rodents.insert(*rodent,cargo::Record{state:read_str(&rec,"state"),reward:read_f(&rec,"reward")});
-            }
-            inputs.insert(*id,cargo::Bag{state:read_str(&bag,"state"),ids:manifest});
+    #[func]
+    fn rank_index(kills: i64) -> i64 {
+        domain::rank_index(kills)
+    }
+    #[func]
+    fn rank_bonus(before: i64, after: i64) -> i64 {
+        domain::rank_bonus(before, after)
+    }
+    #[func]
+    fn contract_bonus(value: i64, d: i64) -> i64 {
+        domain::contract_bonus(value, d)
+    }
+    #[func]
+    fn target(d: i64, m: i64) -> i64 {
+        domain::target(d, m)
+    }
+    #[func]
+    fn reward_for(id: GString, gold: bool) -> f64 {
+        domain::reward_for(&id.to_string(), gold)
+    }
+    #[func]
+    fn upgrade_price(id: GString, level: i64) -> i64 {
+        domain::upgrade_price(&id.to_string(), level)
+    }
+    #[func]
+    fn half(value: f64) -> f64 {
+        domain::half(value)
+    }
+    #[func]
+    fn roll_species(d: i64, mut rng: Gd<Object>) -> GString {
+        domain::species_roll(d, || rng.call("randf", &[]).try_to::<f64>().unwrap_or(1.0)).into()
+    }
+    #[func]
+    fn weapon_stats(mut data: VarDictionary, level: i64) -> VarDictionary {
+        let (damage, cooldown, mag) = domain::upgraded_stats(
+            read_i(&data, "damage"),
+            read_f(&data, "cooldown"),
+            read_i(&data, "mag"),
+            level,
+        );
+        data.set("damage", damage);
+        data.set("cooldown", cooldown);
+        data.set("mag", mag);
+        data
+    }
+    #[func]
+    fn goals(d: i64, m: i64) -> Array<i64> {
+        domain::goals(d, m).into_iter().collect()
+    }
+    #[func]
+    fn medal(d: i64, m: i64, delivered: i64) -> i64 {
+        domain::medal(d, m, delivered)
+    }
+    #[func]
+    fn stars(records: VarArray) -> i64 {
+        domain::stars(&read_career(&records))
+    }
+    #[func]
+    fn title(stars: i64) -> GString {
+        domain::title(stars).into()
+    }
+    #[func]
+    fn required_personal(d: i64, m: i64) -> i64 {
+        domain::required_personal(d, m)
+    }
+    #[func]
+    fn seal_bit(d: i64, m: i64) -> i64 {
+        domain::seal_bit(d, m)
+    }
+    #[func]
+    fn seals(mask: i64) -> i64 {
+        domain::seals(mask)
+    }
+    #[func]
+    fn field_rank(mask: i64) -> i64 {
+        domain::field_rank(mask)
+    }
+    #[func]
+    fn field_text(mask: i64) -> GString {
+        GString::from(&domain::field_text(mask))
+    }
+    #[func]
+    fn apply_field(mut data: VarDictionary, mask: i64) -> VarDictionary {
+        let (damage, cooldown, reload) = domain::mastery_stats(
+            read_i(&data, "damage"),
+            read_f(&data, "cooldown"),
+            read_f(&data, "reload"),
+            mask,
+        );
+        data.set("damage", damage);
+        data.set("cooldown", cooldown);
+        data.set("reload", reload);
+        data
+    }
+    #[func]
+    fn equipment_lock(p: VarDictionary, id: GString, level: i64) -> GString {
+        GString::from(&decode(&p).equipment_lock(&id.to_string(), level))
+    }
+    #[func]
+    fn helper_lock(p: VarDictionary, id: GString, slot: i64) -> GString {
+        GString::from(&decode(&p).helper_lock(&id.to_string(), slot))
+    }
+    #[func]
+    fn change_profile(
+        p: VarDictionary,
+        action: GString,
+        id: GString,
+        slot: i64,
+        expected: i64,
+        active: i64,
+    ) -> VarDictionary {
+        let mut state = decode(&p);
+        if state
+            .action(&action.to_string(), &id.to_string(), slot, expected, active)
+            .is_ok()
+        {
+            encode(&state, &p)
+        } else {
+            VarDictionary::new()
         }
-        let Some(plan)=cargo::plan_deposit(&ids,&inputs,&rodents,&source.to_string(),free) else{return VarDictionary::new();};
-        let mut result=VarDictionary::new();
-        let bags:Array<i64>=plan.bags.into_iter().collect();
-        let manifest:Array<i64>=plan.manifest.into_iter().collect();
-        result.set("count",manifest.len() as i64);result.set("manifest",&manifest);result.set("unique",&bags);result.set("amount",plan.reward);
+    }
+    #[func]
+    fn redeem(p: VarDictionary, code: GString) -> VarDictionary {
+        let mut state = decode(&p);
+        if state.redeem(&code.to_string()).is_ok() {
+            encode(&state, &p)
+        } else {
+            VarDictionary::new()
+        }
+    }
+    #[func]
+    fn escape_history(point: Vector3, recent: Array<Vector3>) -> f64 {
+        recent
+            .iter_shared()
+            .map(|p| (1.6 - p.distance_to(point) as f64).max(0.0) * 0.65)
+            .sum()
+    }
+    #[func]
+    fn explore_memory(point: Vector3, recent: Array<Vector3>, failed: Array<Vector3>) -> f64 {
+        let recent_len = recent.len() as f64;
+        let a = recent
+            .iter_shared()
+            .enumerate()
+            .map(|(i, p)| {
+                (2.6 - p.distance_to(point) as f64).max(0.0)
+                    * 0.8
+                    * (0.45 + 0.55 * (i + 1) as f64 / recent_len)
+            })
+            .sum::<f64>();
+        let b = failed
+            .iter_shared()
+            .map(|p| (1.65 - p.distance_to(point) as f64).max(0.0) * 2.1)
+            .sum::<f64>();
+        a + b
+    }
+    #[func]
+    fn escape_score(distance: f64, travel: f64, bonus: f64, history: f64, repeated: bool) -> f64 {
+        brain::escape_score(distance, travel, bonus, history, repeated)
+    }
+    #[func]
+    fn explore_score(
+        distance: f64,
+        heading: f64,
+        visits: i64,
+        new_room: bool,
+        passage: bool,
+        memory: f64,
+        jitter: f64,
+        cross: bool,
+        portal_distance: f64,
+    ) -> f64 {
+        brain::explore_score(
+            distance,
+            heading,
+            visits,
+            new_room,
+            passage,
+            memory,
+            jitter,
+            cross,
+            portal_distance,
+        )
+    }
+    #[func]
+    fn calm_pace(
+        previous: f64,
+        delta: f64,
+        normal: f64,
+        species: GString,
+        damage: i64,
+        active: bool,
+        last_waypoint: bool,
+        distance: f64,
+        paused: bool,
+    ) -> f64 {
+        brain::calm_pace(
+            previous,
+            delta,
+            normal,
+            &species.to_string(),
+            damage,
+            active,
+            last_waypoint,
+            distance,
+            paused,
+        )
+    }
+    #[func]
+    fn pace_multiplier(frantic: bool, panic: f64, gold: bool) -> f64 {
+        brain::pace_multiplier(frantic, panic, gold)
+    }
+    #[func]
+    fn local_direction(
+        mut house: Gd<Object>,
+        from: Vector3,
+        desired: Vector3,
+        current: Vector3,
+        size: f64,
+        speed: f64,
+        threat: Vector3,
+        frantic: bool,
+        recent: Array<Vector3>,
+    ) -> Vector3 {
+        let stride = (0.50 + speed * 0.09).clamp(0.65, 1.0) as f32;
+        let separation =
+            |a: Vector3, b: Vector3| Vector2::new(a.x - b.x, a.z - b.z).length() as f64;
+        let mut options = Vec::with_capacity(8);
+        for angle in [
+            0.0_f32,
+            0.65,
+            -0.65,
+            1.32,
+            -1.32,
+            2.15,
+            -2.15,
+            std::f32::consts::PI,
+        ] {
+            let direction = desired.rotated(Vector3::UP, angle).normalized();
+            let near = from + direction * stride;
+            let mut score =
+                direction.dot(desired) as f64 * 1.2 + direction.dot(current) as f64 * 0.38;
+            if frantic {
+                score += (separation(near, threat) - separation(from, threat)) * 1.8;
+            }
+            score -= Self::escape_history(near, recent.clone()) * 0.16;
+            options.push((score, direction, near));
+        }
+        options.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, direction, near) in options {
+            let clear = house
+                .call("rat_clear_at", &[near.to_variant(), size.to_variant()])
+                .try_to::<bool>()
+                .unwrap_or(false);
+            if clear
+                && house
+                    .call(
+                        "rat_clear_at",
+                        &[(from + direction * 0.34).to_variant(), size.to_variant()],
+                    )
+                    .try_to::<bool>()
+                    .unwrap_or(false)
+            {
+                return direction;
+            }
+        }
+        -current
+    }
+    #[func]
+    fn working_bag(
+        hand: Array<i64>,
+        bags: VarDictionary,
+        volume: i64,
+        capacity: i64,
+        limit: i64,
+    ) -> i64 {
+        let entries: Vec<_> = hand
+            .iter_shared()
+            .filter_map(|id| {
+                let bag = bags.get(id)?.try_to::<VarDictionary>().ok()?;
+                Some((id, read_i(&bag, "units")))
+            })
+            .collect();
+        if entries.len() != hand.len() {
+            return 0;
+        }
+        cargo::working_bag(&entries, volume, capacity, limit)
+    }
+    #[func]
+    fn plan_deposit(
+        ids: Array<i64>,
+        bags: VarDictionary,
+        records: VarDictionary,
+        source: GString,
+        free: i64,
+    ) -> VarDictionary {
+        let ids: Vec<_> = ids.iter_shared().collect();
+        let mut inputs = HashMap::new();
+        let mut rodents = HashMap::new();
+        for id in &ids {
+            let Some(bag) = bags.get(*id).and_then(|v| v.try_to::<VarDictionary>().ok()) else {
+                return VarDictionary::new();
+            };
+            let manifest: Vec<i64> = read_array(&bag, "ids")
+                .iter_shared()
+                .filter_map(|v| v.try_to::<i64>().ok())
+                .collect();
+            if manifest.len() != read_array(&bag, "ids").len() {
+                return VarDictionary::new();
+            }
+            for rodent in &manifest {
+                let Some(rec) = records
+                    .get(*rodent)
+                    .and_then(|v| v.try_to::<VarDictionary>().ok())
+                else {
+                    return VarDictionary::new();
+                };
+                rodents.insert(
+                    *rodent,
+                    cargo::Record {
+                        state: read_str(&rec, "state"),
+                        reward: read_f(&rec, "reward"),
+                    },
+                );
+            }
+            inputs.insert(
+                *id,
+                cargo::Bag {
+                    state: read_str(&bag, "state"),
+                    ids: manifest,
+                },
+            );
+        }
+        let Some(plan) = cargo::plan_deposit(&ids, &inputs, &rodents, &source.to_string(), free)
+        else {
+            return VarDictionary::new();
+        };
+        let mut result = VarDictionary::new();
+        let bags: Array<i64> = plan.bags.into_iter().collect();
+        let manifest: Array<i64> = plan.manifest.into_iter().collect();
+        result.set("count", manifest.len() as i64);
+        result.set("manifest", &manifest);
+        result.set("unique", &bags);
+        result.set("amount", plan.reward);
         result
     }
-    #[func] fn checkpoint(p:VarDictionary,active:i64,session:i64,reward:f64,delivered:i64)->VarDictionary {
-        let mut state=decode(&p);
-        if state.checkpoint(active,session,reward,delivered).is_ok(){encode(&state,&p)}else{VarDictionary::new()}
+    #[func]
+    fn checkpoint(
+        p: VarDictionary,
+        active: i64,
+        session: i64,
+        reward: f64,
+        delivered: i64,
+    ) -> VarDictionary {
+        let mut state = decode(&p);
+        if state.checkpoint(active, session, reward, delivered).is_ok() {
+            encode(&state, &p)
+        } else {
+            VarDictionary::new()
+        }
     }
-    #[func] fn settle(p:VarDictionary,active:i64,session:i64,earned:f64,kills:i64,success:bool,d:i64,m:i64,weapon:GString,personal:i64)->VarDictionary {
-        let mut state=decode(&p);
-        if state.settle(active,session,earned,kills,success,d,m,&weapon.to_string(),personal).is_ok(){encode(&state,&p)}else{VarDictionary::new()}
+    #[func]
+    fn settle(
+        p: VarDictionary,
+        active: i64,
+        session: i64,
+        earned: f64,
+        kills: i64,
+        success: bool,
+        d: i64,
+        m: i64,
+        weapon: GString,
+        personal: i64,
+    ) -> VarDictionary {
+        let mut state = decode(&p);
+        if state
+            .settle(
+                active,
+                session,
+                earned,
+                kills,
+                success,
+                d,
+                m,
+                &weapon.to_string(),
+                personal,
+            )
+            .is_ok()
+        {
+            encode(&state, &p)
+        } else {
+            VarDictionary::new()
+        }
     }
 }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 struct RKRustSpatialIndex {
-    index:spatial::Index,
-    rects:Vec<Rect2>,
-    bottoms:Vec<f64>,
-    tops:Vec<f64>,
-    all:Array<i64>,
-    small:HashMap<(i32,i32),Array<i64>>,
-    wide:HashMap<(i32,i32),Array<i64>>,
+    index: spatial::Index,
+    rects: Vec<Rect2>,
+    bottoms: Vec<f64>,
+    tops: Vec<f64>,
+    all: Array<i64>,
+    small: HashMap<(i32, i32), Array<i64>>,
+    wide: HashMap<(i32, i32), Array<i64>>,
 }
 #[godot_api]
 impl RKRustSpatialIndex {
-    #[func] fn rebuild(&mut self,rects:Array<Rect2>,bottoms:PackedFloat64Array,tops:PackedFloat64Array){
-        self.rects=rects.iter_shared().collect();
-        self.bottoms=bottoms.as_slice().to_vec();
-        self.tops=tops.as_slice().to_vec();
-        let rects:Vec<_>=self.rects.iter().map(|r|spatial::Rect{x:r.position.x,y:r.position.y,w:r.size.x,h:r.size.y}).collect();
-        self.index=spatial::Index::rebuild(&rects);
-        self.all=self.index.all.iter().copied().collect();
-        self.small=self.index.small.iter().map(|(k,v)|(*k,v.iter().copied().collect())).collect();
-        self.wide=self.index.wide.iter().map(|(k,v)|(*k,v.iter().copied().collect())).collect();
+    #[func]
+    fn rebuild(
+        &mut self,
+        rects: Array<Rect2>,
+        bottoms: PackedFloat64Array,
+        tops: PackedFloat64Array,
+    ) {
+        self.rects = rects.iter_shared().collect();
+        self.bottoms = bottoms.as_slice().to_vec();
+        self.tops = tops.as_slice().to_vec();
+        let rects: Vec<_> = self
+            .rects
+            .iter()
+            .map(|r| spatial::Rect {
+                x: r.position.x,
+                y: r.position.y,
+                w: r.size.x,
+                h: r.size.y,
+            })
+            .collect();
+        self.index = spatial::Index::rebuild(&rects);
+        self.all = self.index.all.iter().copied().collect();
+        self.small = self
+            .index
+            .small
+            .iter()
+            .map(|(k, v)| (*k, v.iter().copied().collect()))
+            .collect();
+        self.wide = self
+            .index
+            .wide
+            .iter()
+            .map(|(k, v)| (*k, v.iter().copied().collect()))
+            .collect();
     }
-    #[func] fn blocks_rect(&self,point:Vector2,radius:f64,optimized:bool)->bool{
-        self.index.candidates(point.x,point.y,radius,optimized).iter().any(|i|{
-            self.rects[*i as usize].grow(radius as f32).contains_point(point)
-        })
+    #[func]
+    fn blocks_rect(&self, point: Vector2, radius: f64, optimized: bool) -> bool {
+        self.index
+            .candidates(point.x, point.y, radius, optimized)
+            .iter()
+            .any(|i| {
+                self.rects[*i as usize]
+                    .grow(radius as f32)
+                    .contains_point(point)
+            })
     }
-    #[func] fn blocks_height(&self,point:Vector2,radius:f64,height:f64,optimized:bool)->bool{
-        self.index.candidates(point.x,point.y,radius,optimized).iter().any(|i|{
-            let i=*i as usize;
-            self.bottoms.get(i).copied().unwrap_or(f64::NEG_INFINITY)<height+0.015
-                && self.tops.get(i).copied().unwrap_or(f64::INFINITY)>=0.015
-                && self.rects[i].grow(radius as f32).contains_point(point)
-        })
+    #[func]
+    fn blocks_height(&self, point: Vector2, radius: f64, height: f64, optimized: bool) -> bool {
+        self.index
+            .candidates(point.x, point.y, radius, optimized)
+            .iter()
+            .any(|i| {
+                let i = *i as usize;
+                self.bottoms.get(i).copied().unwrap_or(f64::NEG_INFINITY) < height + 0.015
+                    && self.tops.get(i).copied().unwrap_or(f64::INFINITY) >= 0.015
+                    && self.rects[i].grow(radius as f32).contains_point(point)
+            })
     }
-    #[func] fn blocks_overhead(&self,point:Vector2,radius:f64,height:f64,optimized:bool)->bool{
-        self.index.candidates(point.x,point.y,radius,optimized).iter().any(|i|{
-            let i=*i as usize;
-            height>self.tops.get(i).copied().unwrap_or(f64::INFINITY)
-                && self.rects[i].grow(radius as f32).contains_point(point)
-        })
+    #[func]
+    fn blocks_overhead(&self, point: Vector2, radius: f64, height: f64, optimized: bool) -> bool {
+        self.index
+            .candidates(point.x, point.y, radius, optimized)
+            .iter()
+            .any(|i| {
+                let i = *i as usize;
+                height > self.tops.get(i).copied().unwrap_or(f64::INFINITY)
+                    && self.rects[i].grow(radius as f32).contains_point(point)
+            })
     }
-    #[func] fn candidates(&self,point:Vector2,radius:f64,optimized:bool)->Array<i64>{
-        if !optimized||radius>1.5{return self.all.clone();}
-        let map=if radius<=0.60{&self.small}else{&self.wide};
-        map.get(&spatial::Index::locate(point.x,point.y)).cloned().unwrap_or_default()
+    #[func]
+    fn candidates(&self, point: Vector2, radius: f64, optimized: bool) -> Array<i64> {
+        if !optimized || radius > 1.5 {
+            return self.all.clone();
+        }
+        let map = if radius <= 0.60 {
+            &self.small
+        } else {
+            &self.wide
+        };
+        map.get(&spatial::Index::locate(point.x, point.y))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct RKRustNavGrid {
+    grid: nav::Grid,
+}
+#[godot_api]
+impl RKRustNavGrid {
+    #[func]
+    fn configure(&mut self, region: Rect2i) {
+        self.grid.configure(
+            region.position.x,
+            region.position.y,
+            region.size.x,
+            region.size.y,
+        );
+    }
+    #[func]
+    fn set_point_solid(&mut self, pos: Vector2i, value: bool) {
+        self.grid.set((pos.x, pos.y), value);
+    }
+    #[func]
+    fn mark_bounds(&mut self, lo: Vector2i, hi: Vector2i) {
+        self.grid.mark((lo.x, lo.y), (hi.x, hi.y));
+    }
+    #[func]
+    fn is_point_solid(&self, pos: Vector2i) -> bool {
+        self.grid.solid((pos.x, pos.y))
+    }
+    #[func]
+    fn get_id_path(&self, start: Vector2i, end: Vector2i) -> Array<Vector2i> {
+        self.grid
+            .path((start.x, start.y), (end.x, end.y))
+            .into_iter()
+            .map(|(x, y)| Vector2i::new(x, y))
+            .collect()
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct RKRustServiceGraph {
+    graph: nav::Graph,
+}
+fn nav_point(v: Vector3) -> nav::Point {
+    nav::Point {
+        x: v.x,
+        y: v.y,
+        z: v.z,
+    }
+}
+fn godot_point(p: nav::Point) -> Vector3 {
+    Vector3::new(p.x, p.y, p.z)
+}
+#[godot_api]
+impl RKRustServiceGraph {
+    #[func]
+    fn get_available_point_id(&self) -> i64 {
+        self.graph.available()
+    }
+    #[func]
+    fn add_point(&mut self, id: i64, p: Vector3) {
+        self.graph.add(id, nav_point(p))
+    }
+    #[func]
+    fn get_point_ids(&self) -> PackedInt64Array {
+        self.graph.ids().into_iter().collect()
+    }
+    #[func]
+    fn get_point_connections(&self, id: i64) -> PackedInt64Array {
+        self.graph.connections(id).into_iter().collect()
+    }
+    #[func]
+    fn get_point_position(&self, id: i64) -> Vector3 {
+        godot_point(self.graph.position(id))
+    }
+    #[func]
+    fn connect_points(&mut self, a: i64, b: i64) {
+        self.graph.connect(a, b)
+    }
+    #[func]
+    fn is_point_disabled(&self, id: i64) -> bool {
+        self.graph.disabled(id)
+    }
+    #[func]
+    fn set_point_disabled(&mut self, id: i64, disabled: bool) {
+        self.graph.set_disabled(id, disabled)
+    }
+    #[func]
+    fn get_point_path(&self, a: i64, b: i64) -> PackedVector3Array {
+        self.graph.path(a, b).into_iter().map(godot_point).collect()
     }
 }

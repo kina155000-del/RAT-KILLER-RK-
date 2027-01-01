@@ -27,6 +27,8 @@ final escrita enteramente en Rust.
 - `rust/src/spatial.rs`: índice espacial conservador en Rust. Pruebas exactas
   de ocupación y altura en el puente nativo. Las puertas móviles, escaleras,
   física y A* del motor conservan su comportamiento original.
+- `rust/src/nav.rs`: A* nativo de cuadrícula (roedores) y grafo 3D (ayudantes), pruebas de misma alcanzabilidad/coste y de esquinas bloqueadas.
+- `rust/src/brain.rs`: puntuación de huida/exploración, memoria de lugares y velocidad de patrulla. Los cuerpos, animación, reservas físicas y estados temporales complejos siguen en adaptadores GDScript.
 - `rust/src/lib.rs`: frontera de integración tipada. No existe una ruta
   silenciosa que vuelva a GDScript si falla la biblioteca; el juego debe
   cargar `rk_native` para arrancar.
@@ -73,7 +75,7 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 | Etapa | Sistemas | Estado |
 | --- | --- | --- |
 | 1 | Motor nativo, reglas, economía/progresión, carga/journal, índice espacial | Implementados; regresión y builds experimentales |
-| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | Pendiente; migrar sin degradar trayectorias ni colisiones |
+| 2 | AI roedores, navegación de ayudantes, control de estados, movimiento y animación | En curso: A* y grafos de rutas, scoring y dirección local nativos; estados, reservas y locomoción física por migrar |
 | 3 | Controlador de misiones, jugador y vehículo, trampas virtuales, interacción y lógica del HUD | Pendiente |
 | 4 | Guardado/recuperación, controles, tienda/catálogo, selección, menús | Migrar adaptadores restantes; preservación de datos |
 | 5 | Construcción de mapa y recursos de render, efectos estilizados y lobby | Migrar los generadores y mantener los activos |
@@ -81,7 +83,7 @@ Las bibliotecas compiladas no se guardan en Git. El arranque correcto imprime
 
 Cada etapa conserva los tests originales. Las pruebas de paridad comparan
 25.000 selecciones de especie con semilla idéntica, curvas de progresión,
-20.000 decisiones de obstáculos y manifiestos de carga. La suite original
+20.000 decisiones de obstáculos y manifiestos de carga. Adicionalmente 1.600 rutas de cuadrícula y 300 consultas del grafo de servicio se contrastan con AStarGrid2D/AStar3D del motor. La suite original
 verifica las 15 misiones, 200 roedores, 9 ayudantes, escaleras, decoración,
 luces, cortinas, controles, guardado y economía. Una compilación exitosa no
 demuestra FPS en un dispositivo físico; comparar ambas versiones con la

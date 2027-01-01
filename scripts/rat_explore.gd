@@ -66,11 +66,7 @@ func remember_point(points:Array[Vector3],p:Vector3,limit:int)->void:
 	if points.size()>limit:points.pop_front()
 
 func memory_penalty(p:Vector3)->float:
-	var penalty:=0.0
-	for i in recent.size():
-		penalty+=maxf(0.0,2.6-recent[i].distance_to(p))*.8*(.45+.55*float(i+1)/recent.size())
-	for point in failed:penalty+=maxf(0.0,1.65-point.distance_to(p))*2.1
-	return penalty
+	return RKRustCore.explore_memory(p,recent,failed)
 
 func add_candidate(items:Array[Dictionary],p:Vector3,id:String,passage:bool=false,cross_floor:bool=false)->void:
 	if not cross_floor:p.y=floor_y()
@@ -79,13 +75,8 @@ func add_candidate(items:Array[Dictionary],p:Vector3,id:String,passage:bool=fals
 	if not rat.house.rat_clear_at(p,float(rat.data.size),true):return
 	var room:=room_of(p)
 	var heading:float=rat.direction.dot((p-rat.global_position).normalized())
-	var novelty:=.95/(1.0+float(rooms.get(room,0)))
-	var score:=novelty+(.85 if room!=last_room else 0.0)+(.42 if passage else 0.0)
-	score+=heading*.28-absf(distance-3.1)*.25-memory_penalty(p)+rat.rng.randf_range(-.25,.25)
-	if cross_floor:
-		# A nearby stair is another interesting path, not a mandatory trip
-		# for the entire population. Per-rat cooldown and history avoid ping-pong.
-		score+=2.45-maxf(0.0,rat.global_position.distance_to(rat.stairs.own_portal())-2.5)*.30
+	var portal_distance:=rat.global_position.distance_to(rat.stairs.own_portal()) if cross_floor else 0.0
+	var score:float=RKRustCore.explore_score(distance,heading,int(rooms.get(room,0)),room!=last_room,passage,memory_penalty(p),rat.rng.randf_range(-.25,.25),cross_floor,portal_distance)
 	items.append({"p":p,"id":id,"passage":passage,"score":score})
 
 func pick_path()->bool:
@@ -203,13 +194,5 @@ func finish()->void:
 		planning_clock=rat.rng.randf_range(.18,.42)
 
 func pace(delta:float,normal:float)->float:
-	# Keep virtual characteristics distinct without changing stats: mice and
-	# ordinary rats trot, heavy mutants patrol more deliberately.
-	var factor:=.56 if rat.data.damage==0 else .48
-	if rat.species=="fast" or rat.species=="gold":factor=.60
-	var requested:=normal*factor
-	if active_route and rat.refuge_path.size()<=1:
-		requested*=clampf(rat.global_position.distance_to(goal)*1.45,.34,1.0)
-	if pause>0.0:requested=0.0
-	movement_speed=move_toward(movement_speed,requested,delta*5.0)
+	movement_speed=RKRustCore.calm_pace(movement_speed,delta,normal,rat.species,int(rat.data.damage),active_route,rat.refuge_path.size()<=1,rat.global_position.distance_to(goal),pause>0)
 	return movement_speed

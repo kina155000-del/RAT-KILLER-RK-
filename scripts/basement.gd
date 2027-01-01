@@ -304,14 +304,11 @@ func segment_clear(a:Vector3,b:Vector3,size:float)->bool:
 func nav_point(id:Vector2i)->Vector3:
 	return Vector3(float(id.x)*NAV_CELL,FLOOR_Y,float(id.y)*NAV_CELL)
 
-func grid_for(size:float)->AStarGrid2D:
+func grid_for(size:float)->RKRustNavGrid:
 	var key:=roundi(size*100)
 	if nav_grids.has(key):return nav_grids[key]
-	var grid:=AStarGrid2D.new()
-	grid.region=NAV_REGION
-	grid.cell_size=Vector2(NAV_CELL,NAV_CELL)
-	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
+	var grid:=RKRustNavGrid.new()
+	grid.configure(NAV_REGION)
 	for y in range(NAV_REGION.position.y,NAV_REGION.end.y):
 		for x in range(NAV_REGION.position.x,NAV_REGION.end.x):
 			var id:=Vector2i(x,y)
@@ -319,7 +316,7 @@ func grid_for(size:float)->AStarGrid2D:
 	nav_grids[key]=grid
 	return grid
 
-func nearest(grid:AStarGrid2D,p:Vector3,size:float)->Variant:
+func nearest(grid:RKRustNavGrid,p:Vector3,size:float)->Variant:
 	var base:=Vector2i(roundi(p.x/NAV_CELL),roundi(p.z/NAV_CELL))
 	var winner:Variant=null
 	var best:=INF
