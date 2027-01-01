@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, HashMap};
 pub mod brain;
 pub mod cargo;
 pub mod catalog;
+pub mod controls;
+mod controls_bridge;
 pub mod domain;
 pub mod mission;
 pub mod nav;
@@ -11,6 +13,8 @@ pub mod player;
 pub mod profile;
 pub mod save_normalize;
 pub mod spatial;
+pub mod storage;
+mod storage_bridge;
 pub mod vehicle;
 use domain::Career;
 use profile::ProfileState;
@@ -573,6 +577,57 @@ impl RKRustCore {
         result.set("unique", &bags);
         result.set("amount", plan.reward);
         result
+    }
+    #[func]
+    fn sanitize_controls(
+        raw: Variant,
+        rows: VarArray,
+        button_max: i64,
+        axis_max: i64,
+    ) -> VarDictionary {
+        controls_bridge::sanitize(raw, rows, button_max, axis_max)
+    }
+    #[func]
+    fn valid_input_spec(raw: Variant, family: GString, button_max: i64, axis_max: i64) -> bool {
+        controls_bridge::valid(raw, &family.to_string(), button_max, axis_max)
+    }
+    #[func]
+    fn normalize_input_spec(raw: VarDictionary) -> VarDictionary {
+        controls_bridge::normalize(raw)
+    }
+    #[func]
+    fn input_identity(raw: VarDictionary) -> GString {
+        controls_bridge::identity(raw)
+    }
+    #[func]
+    fn input_conflict(
+        overrides: VarDictionary,
+        defaults: VarDictionary,
+        rows: VarArray,
+        id: GString,
+        family: GString,
+        spec: VarDictionary,
+    ) -> GString {
+        controls_bridge::conflict(overrides, defaults, rows, id, family, spec)
+    }
+    #[func]
+    fn verify_profile_snapshot(
+        profile: Gd<Object>,
+        path: GString,
+        encoded: GString,
+        data: VarDictionary,
+        write_error: i64,
+    ) -> VarDictionary {
+        storage_bridge::verify(profile, path, encoded, data, write_error)
+    }
+    #[func]
+    fn commit_profile_snapshot(
+        profile: Gd<Object>,
+        path: GString,
+        encoded: GString,
+        data: VarDictionary,
+    ) -> VarDictionary {
+        storage_bridge::commit(profile, path, encoded, data)
     }
     #[func]
     fn normalize_profile(

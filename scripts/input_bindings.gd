@@ -51,57 +51,23 @@ static func row_for(id:String)->Array:
 	return []
 
 static func valid_spec(value:Variant,family:String)->bool:
-	if not value is Dictionary or not value.get("type") is String or not (value.get("code") is int or value.get("code") is float):return false
-	var n:float=float(value.code)
-	if not is_finite(n) or floorf(n)!=n:return false
-	var code:=int(n)
-	match value.type:
-		"key":return family=="keyboard" and code>0 and code<=0x7FFFFFFF and not OS.get_keycode_string(code).is_empty()
-		"mouse":return family=="keyboard" and code in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]
-		"pad":return family=="gamepad" and code>=0 and code<JOY_BUTTON_MAX
-		"axis":return family=="gamepad" and code>=0 and code<JOY_AXIS_MAX and value.get("dir",0) in [-1,1]
-	return false
+	return RKRustCore.valid_input_spec(value,family,JOY_BUTTON_MAX,JOY_AXIS_MAX)
 
 static func normalize(value:Dictionary)->Dictionary:
-	var spec={"type":String(value.type),"code":int(value.code)}
-	if value.type=="axis":spec.dir=int(value.dir)
-	return spec
+	return RKRustCore.normalize_input_spec(value)
 
 static func identity(value:Dictionary)->String:
-	return "%s:%d:%d" % [value.type,int(value.code),int(value.get("dir",0))]
+	return RKRustCore.input_identity(value)
 
 static func sanitize(raw:Variant)->Dictionary:
-	var result:Dictionary={}
-	if not raw is Dictionary:return result
-	for row in ROWS:
-		var id:String=row[0]
-		if not raw.get(id) is Dictionary:continue
-		for family in ["keyboard","gamepad"]:
-			var values:Variant=raw[id].get(family)
-			if not values is Array:continue
-			var clean:Array=[]
-			var seen:Dictionary={}
-			for item in values.slice(0,4):
-				if not valid_spec(item,family):continue
-				var spec:=normalize(item)
-				if seen.has(identity(spec)):continue
-				seen[identity(spec)]=true
-				clean.append(spec)
-			if not values.is_empty() and clean.is_empty():continue
-			if not result.has(id):result[id]={}
-			result[id][family]=clean
-	return result
+	return RKRustCore.sanitize_controls(raw,ROWS,JOY_BUTTON_MAX,JOY_AXIS_MAX)
 
 static func bindings(overrides:Dictionary,id:String,family:String)->Array:
 	if overrides.has(id) and overrides[id].has(family):return overrides[id][family]
 	return defaults()[id][family]
 
 static func conflict(overrides:Dictionary,id:String,family:String,spec:Dictionary)->String:
-	for row in ROWS:
-		if row[0]==id:continue
-		for item in bindings(overrides,row[0],family):
-			if identity(item)==identity(spec):return row[1]
-	return ""
+	return RKRustCore.input_conflict(overrides,defaults(),ROWS,id,family,spec)
 
 static func event_for(spec:Dictionary)->InputEvent:
 	match spec.type:

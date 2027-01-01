@@ -172,70 +172,17 @@ func _remove(path: String) -> Error:
 # Only that sub-picounit camera sensitivity difference is normalized; currency,
 # inventory, controls, career, journal and all other fields remain exact.
 func _verify_written_snapshot(path:String,encoded:String,data:Dictionary,write_error:Error) -> Dictionary:
-	if write_error!=OK or FileAccess.get_file_as_string(path)!=encoded:
-		return {}
-	var verified:=_read_candidate(path)
-	if verified.status!="valid":
-		return {}
-	var candidate:Dictionary=verified.data
-	var restored_sensitivity:float=candidate.sensitivity
-	var expected_sensitivity:float=data.sensitivity
-	if not is_finite(expected_sensitivity) or absf(restored_sensitivity-expected_sensitivity)>0.000000000001:
-		return {}
-	candidate.sensitivity=expected_sensitivity
-	if candidate!=data:
-		return {}
-	return {"sensitivity":restored_sensitivity}
+	return RKRustCore.verify_profile_snapshot(self,ProjectSettings.globalize_path(path),encoded,data,write_error)
 
 func save_profile() -> bool:
-	if write_blocked:
-		return _fail(profile_warning)
+	if write_blocked:return _fail(profile_warning)
 	var data:=_snapshot()
-	var primary:=_read_candidate(SAVE_PATH)
-	var backup:=_read_candidate(SAVE_PATH+".bak")
-	var pending:=_read_candidate(SAVE_PATH+".tmp")
-	if primary.status=="future" or backup.status=="future" or pending.status=="future":
-		write_blocked=true
-		return _fail("Perfil de una versión más reciente. No se sobrescribirá.")
-	# Preserve a recovered temp as the last good copy before reusing its path.
-	if primary.status!="valid" and pending.status=="valid":
-		if _remove(SAVE_PATH+".bak")!=OK or _rename(SAVE_PATH+".tmp",SAVE_PATH+".bak")!=OK:
-			return _fail("No se pudo conservar la copia recuperada.")
-	var temporary:=SAVE_PATH+".tmp"
-	var file:=FileAccess.open(temporary,FileAccess.WRITE)
-	if file==null:
-		return _fail("No se pudo escribir el perfil temporal.")
 	var encoded:=JSON.stringify(data,"",true,true)
-	file.store_string(encoded)
-	file.flush()
-	var error:=file.get_error()
-	file.close()
-	var verified:=_verify_written_snapshot(temporary,encoded,data,error)
-	if verified.is_empty():
-		_remove(temporary)
-		return _fail("No se pudo verificar el perfil temporal.")
-	# Keep the previous valid profile until its replacement is safely written.
-	if primary.status=="valid":
-		if _remove(SAVE_PATH+".bak")!=OK or _rename(SAVE_PATH,SAVE_PATH+".bak")!=OK:
-			_remove(temporary)
-			return _fail("No se pudo conservar la copia del perfil.")
-	elif primary.status=="invalid":
-		# Retain corrupt bytes separately; don't replace a usable backup with them.
-		var damaged:=SAVE_PATH+".damaged"
-		var suffix:=0
-		while FileAccess.file_exists(damaged):
-			suffix+=1
-			damaged=SAVE_PATH+".damaged."+str(suffix)
-		if _rename(SAVE_PATH,damaged)!=OK:
-			_remove(temporary)
-			return _fail("No se pudo conservar el archivo de perfil dañado.")
-	if _rename(temporary,SAVE_PATH)!=OK:
-		_remove(temporary)
-		if not FileAccess.file_exists(SAVE_PATH) and _read_candidate(SAVE_PATH+".bak").status=="valid":
-			_rename(SAVE_PATH+".bak",SAVE_PATH)
-		return _fail("No se pudo confirmar el guardado. Inténtalo de nuevo.")
-	# Keep memory in sync with the confirmed on-disk representation.
-	sensitivity=verified.sensitivity
+	var result:Dictionary=RKRustCore.commit_profile_snapshot(self,ProjectSettings.globalize_path(SAVE_PATH),encoded,data)
+	if not result.ok:
+		if result.get("future",false):write_blocked=true
+		return _fail(String(result.message))
+	sensitivity=result.sensitivity
 	save_error=""
 	profile_warning=""
 	return true
