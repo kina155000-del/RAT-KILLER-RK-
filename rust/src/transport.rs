@@ -169,8 +169,7 @@ impl RKLogisticsAssistant {
     ) {
         let tier = level.clamp(1, 3);
         let slot = position_slot.clamp(0, 2);
-        let spec = script("res://scripts/rules.gd")
-            .get_script_constant_map()
+        let spec = crate::rules_native::constants()
             .get_or_nil("ASSISTANTS")
             .to::<godot::builtin::AnyArray>()
             .at(tier as usize)

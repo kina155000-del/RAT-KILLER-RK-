@@ -65,7 +65,7 @@ func run() -> void:
 	game.mode=1;game.update_hud();check(h.info.text.contains("/") and h.kill_label.text=="BAJAS","contract objective switches")
 	game.mode=2;game.update_hud();check(h.info.text==str(game.active_rats) and h.kill_label.text=="FALTAN","extermination remaining objective switches")
 	game.mode=0
-	check(h.weapon.text.contains("Pistola") and h.trap.text.contains(RKRules.TRAPS[game.trap_kit.selected].name),"real current weapon and selected trap labels")
+	check(h.weapon.text.contains("Pistola") and h.trap.text.contains(RKRules.traps()[game.trap_kit.selected].name),"real current weapon and selected trap labels")
 	var aim:=h.find_child("AimReticle",true,false) as Label
 	check(is_instance_valid(aim) and aim.get_global_rect().get_center().distance_to(screen.get_center())<1,"reticle exactly centered")
 	await start(true,true);h=game.hud_ui
@@ -101,7 +101,7 @@ func run() -> void:
 	var old_trap: String=game.trap_kit.selected
 	await touch(4,game.trap_next_control.get_global_rect().get_center(),true)
 	game.update_hud()
-	check(game.trap_kit.selected!=old_trap and h.cycle.held and h.trap.text.contains(RKRules.TRAPS[game.trap_kit.selected].name),"trap cycle shows actual selected trap")
+	check(game.trap_kit.selected!=old_trap and h.cycle.held and h.trap.text.contains(RKRules.traps()[game.trap_kit.selected].name),"trap cycle shows actual selected trap")
 	await touch(4,fire,false)
 	check(not h.cycle.held,"trap cycle release clears visual state")
 	p.position=Vector3(0,0,7.5)

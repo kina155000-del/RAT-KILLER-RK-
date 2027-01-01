@@ -172,7 +172,7 @@ impl RKPlayer{
  }
  #[func(gd_self)] fn add_gloved_arm(this:Gd<Self>,grip:Vector3,elbow:Vector3,label:GString){
   let weapon=get!(this,weapon_model).unwrap();let glove=Color::from_rgb(0.12,0.15,0.15);
-  let id=profile().get("equipped_suit").to::<GString>();let suits=script("res://scripts/rules.gd").get_script_constant_map().get_or_nil("SUITS").to::<VarDictionary>();
+  let id=profile().get("equipped_suit").to::<GString>();let suits=crate::rules_native::constants().get_or_nil("SUITS").to::<VarDictionary>();
   let cloth=suits.get_or_nil(&id).to::<VarDictionary>().get_or_nil("color").to::<Color>();let wrist=grip.lerp(elbow,0.25);
   let mut hand=shape(&weapon,"sphere",grip,Vector3::new(0.17,0.18,0.23),glove,0.);hand.set_name(&GString::from(&format!("ViewGrip{label}")));hand.set_cast_shadows_setting(ShadowCastingSetting::OFF);
   let mut cuff=shape(&weapon,"sphere",wrist,Vector3::new(0.15,0.15,0.18),glove,0.);cuff.set_cast_shadows_setting(ShadowCastingSetting::OFF);

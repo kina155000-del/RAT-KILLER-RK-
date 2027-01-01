@@ -80,4 +80,4 @@ static func pending_reward(game: Node) -> float:
 # contracts, not a production unlock path. The career suite tests actual wins.
 static func certify_qa_licenses()->void:
 	Profile.career=RKRules.career_empty()
-	for d in 4:Profile.career[d][1]=RKRules.CAREER_REQUIRED[d]
+	for d in 4:Profile.career[d][1]=RKRules.career_required()[d]

@@ -15,7 +15,7 @@ static func build(parent:Node3D,id:String)->Node3D:
 	var metal:=Color(.19,.24,.28)
 	var dark:=Color(.075,.10,.12)
 	var light:=Color(.52,.60,.63)
-	var accent:Color=RKRules.WEAPONS[id].color
+	var accent:Color=RKRules.weapons()[id].color
 	marker(w,"GripPrimary",Vector3.ZERO)
 	if id=="shock_baton":
 		piece(w,"cylinder",Vector3(0,0,-.10),Vector3(.095,.31,.095),dark,Vector3(PI/2,0,0))

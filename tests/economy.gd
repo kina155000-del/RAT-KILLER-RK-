@@ -45,20 +45,20 @@ func run() -> void:
 		return
 	check(not FileAccess.file_exists(PATH),"isolated empty profile")
 	# Harder progression: verify exact published prices and the increasing curve.
-	check(RKRules.WEAPONS.broom.price==0 and RKRules.WEAPONS.pistol.price==200 and RKRules.WEAPONS.shotgun.price==700,"current weapon acquisition prices")
-	check(RKRules.SUITS.basic.price==0 and RKRules.SUITS.reinforced.price==600 and RKRules.SUITS.elite.price==3500,"current suit acquisition prices")
+	check(RKRules.weapons().broom.price==0 and RKRules.weapons().pistol.price==200 and RKRules.weapons().shotgun.price==700,"current weapon acquisition prices")
+	check(RKRules.suits().basic.price==0 and RKRules.suits().reinforced.price==600 and RKRules.suits().elite.price==3500,"current suit acquisition prices")
 	check(RKRules.upgrade_price("broom",1)==15 and RKRules.upgrade_price("pistol",1)==30 and RKRules.upgrade_price("shotgun",1)==105,"accessible starter and more expensive firearm improvements")
-	for id in RKRules.WEAPON_ORDER:
+	for id in RKRules.weapon_order():
 		var increasing:=true
 		for level in range(1,RKRules.MAX_WEAPON_LEVEL-1):
 			increasing=increasing and RKRules.upgrade_price(id,level+1)>RKRules.upgrade_price(id,level)
 		check(increasing,"progressive improvement prices "+id)
 	for id in ["pistol","shotgun"]:
-		Profile.coins=int(RKRules.WEAPONS[id].price)-1
+		Profile.coins=int(RKRules.weapons()[id].price)-1
 		var short_balance:float =Profile.coins
 		check(not Profile.buy_weapon(id) and Profile.coins==short_balance and not Profile.weapons.has(id),"one coin short never buys "+id)
 	for id in ["reinforced","elite"]:
-		Profile.coins=int(RKRules.SUITS[id].price)-1
+		Profile.coins=int(RKRules.suits()[id].price)-1
 		var short_balance:float =Profile.coins
 		check(not Profile.buy_suit(id) and Profile.coins==short_balance and id not in Profile.suits,"one coin short never buys "+id)
 	Profile.coins=RKRules.upgrade_price("broom",1)-1
@@ -80,10 +80,10 @@ func run() -> void:
 	check(Profile.upgrade_weapon("pistol",4) and Profile.coins==12000-price and Profile.weapons.pistol==5,"upgrade removes exactly displayed price")
 	var before:float =Profile.coins
 	check(not Profile.upgrade_weapon("pistol",4) and Profile.coins==before and Profile.weapons.pistol==5,"stale queued upgrade cannot buy next level")
-	check(Profile.buy_weapon("shotgun") and Profile.coins==before-RKRules.WEAPONS.shotgun.price,"weapon purchase exact cost")
+	check(Profile.buy_weapon("shotgun") and Profile.coins==before-RKRules.weapons().shotgun.price,"weapon purchase exact cost")
 	check(not Profile.buy_weapon("shotgun"),"duplicate weapon purchase rejected")
 	before=Profile.coins
-	check(Profile.buy_suit("elite") and Profile.coins==before-RKRules.SUITS.elite.price,"suit purchase exact cost")
+	check(Profile.buy_suit("elite") and Profile.coins==before-RKRules.suits().elite.price,"suit purchase exact cost")
 	check(not Profile.buy_suit("elite"),"duplicate suit purchase rejected")
 	check(Profile.equip_weapon("pistol") and Profile.equip_suit("reinforced"),"owned gear equip persists")
 	var saved:float =Profile.coins
@@ -148,13 +148,13 @@ func run() -> void:
 	check(game.kills==1 and game.earned==0 and Mission.pending_reward(game)==1 and game.gold_time==0,"duplicate hit and signal count once; no non-gold bonus")
 	var gold:=rat(game,"gold")
 	gold.hit(9999)
-	check(game.earned==0 and Mission.pending_reward(game)==501 and game.gold_time==RKRules.GOLD_DURATION,"gold gives exactly 500 and activates")
+	check(game.earned==0 and Mission.pending_reward(game)==501 and game.gold_time==RKRules.gold_duration(),"gold gives exactly 500 and activates")
 	rat(game,"fast").hit(9999)
 	check(game.earned==0 and Mission.pending_reward(game)==505,"fast base 2 doubled only by active gold")
 	game.gold_time=5
 	rat(game,"gold").hit(9999)
 	rat(game,"tank").hit(9999)
-	check(game.earned==0 and Mission.pending_reward(game)==1045 and game.gold_time==RKRules.GOLD_DURATION,"second gold pays 500, resets not stacks")
+	check(game.earned==0 and Mission.pending_reward(game)==1045 and game.gold_time==RKRules.gold_duration(),"second gold pays 500, resets not stacks")
 	game.gold_time=0.01
 	game._process(0.02)
 	rat(game,"radio").hit(9999)
@@ -208,7 +208,7 @@ func run() -> void:
 		var expected: float=0.0
 		for id in ["mouse","common","fast","mutant","radio","tank","gold"]:
 			rat(game,id).hit(9999)
-			expected+=float(RKRules.SPECIES[id].reward)
+			expected+=float(RKRules.species()[id].reward)
 			check(game.earned==0 and Mission.pending_reward(game)==expected,"difficulty "+str(difficulty)+": base "+id)
 		await Mission.depart(game)
 	# Actual WM close (playing and paused variants are exercised in separate

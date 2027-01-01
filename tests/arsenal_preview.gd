@@ -80,7 +80,7 @@ func orbit_one(id:String)->void:
 	var product:=catalog.display_model.find_child("Weapon_"+id,true,false)
 	check(catalog.entries[catalog.selected_index].id==id and catalog.display_model.name=="Model_"+id and is_instance_valid(product) and str(product.get_meta("rk_weapon_asset",""))=="res://assets/arsenal/weapon_%s.glb"%id and product.find_children("*","MeshInstance3D",true,false).size()>0,"exact original in-game GLB "+id)
 	check(catalog.title.text==stats.name and catalog.stats.text.contains("NIVEL    1 / %d"%RKRules.MAX_WEAPON_LEVEL) and catalog.stats.text.contains("DAÑO    %d"%stats.damage) and catalog.stats.text.contains("CADENCIA    %.2fs"%stats.cooldown),"actual game-only stats "+id)
-	check(id=="broom" or catalog.price_label.text=="%d MONEDAS"%RKRules.WEAPONS[id].price,"actual virtual price "+id)
+	check(id=="broom" or catalog.price_label.text=="%d MONEDAS"%RKRules.weapons()[id].price,"actual virtual price "+id)
 	var scroll:=catalog.find_child("ProductDetailsScroll",true,false) as ScrollContainer
 	# Return to top using actual mouse wheel so the title and cost enter the
 	# frame, then show all data instead of silently clipping it.
@@ -139,13 +139,13 @@ func run()->void:
 	check(is_instance_valid(catalog) and game.state=="menu","real lobby opens live shop")
 	if not is_instance_valid(catalog):get_tree().quit(1);return
 	await tick(6)
-	check(RKRules.WEAPON_ORDER.size()==13 and catalog.entries.size()>=13,"all thirteen fictional weapon entries")
+	check(RKRules.weapon_order().size()==13 and catalog.entries.size()>=13,"all thirteen fictional weapon entries")
 	print("ARSENAL_CLIP_START process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())
-	for index in RKRules.WEAPON_ORDER.size():
+	for index in RKRules.weapon_order().size():
 		if index>0:
 			await pad(JOY_BUTTON_DPAD_DOWN)
 			await tick(5)
-		await orbit_one(RKRules.WEAPON_ORDER[index])
+		await orbit_one(RKRules.weapon_order()[index])
 	check(Profile.coins==10000 and Profile.weapons=={"broom":1} and Profile.equipped_weapon=="broom","no purchases, upgrades, or wallet changes")
 	print("ARSENAL_CLIP_END process_frame=",Engine.get_process_frames()," rendered_frame=",Engine.get_frames_drawn())
 	print("RK ARSENAL MOVIE ",checks-fails,"/",checks)

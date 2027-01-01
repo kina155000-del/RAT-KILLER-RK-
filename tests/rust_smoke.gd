@@ -8,14 +8,14 @@ func check(ok:bool,description:String)->void:
 	print("PASS: " if ok else "FAIL: ",description)
 	if not ok:failures+=1
 func reference_species(difficulty:int,rng:RandomNumberGenerator)->String:
-	if rng.randf()<RKRules.GOLD_CHANCE:return "gold"
-	if rng.randf()<RKRules.DIFFICULTIES[difficulty].mutants:
+	if rng.randf()<RKRules.gold_chance():return "gold"
+	if rng.randf()<RKRules.difficulties()[difficulty].mutants:
 		var n:=rng.randf()
 		if difficulty>=3 and n<.24:return "tank"
 		if difficulty>=2 and n<.48:return "radio"
 		return "mutant"
 	if rng.randf()<.12+difficulty*.035:return "fast"
-	return "mouse" if rng.randf()<RKRules.MOUSE_CHANCE else "common"
+	return "mouse" if rng.randf()<RKRules.mouse_chance() else "common"
 func run()->void:
 	if OS.get_environment("RK_ISOLATED_TEST")!="1":get_tree().quit(2);return
 	check(RKRustCore.native_version()=="rk-native 0.1.0","native extension loaded, no GDScript fallback")
@@ -50,9 +50,9 @@ func run()->void:
 	check(RKRustCore.normalize_profile(future,Profile._defaults(),{}).status=="future" and RKRustCore.normalize_profile(bad,Profile._defaults(),{}).status=="invalid","Rust save validator rejects future schemas and corrupt value types")
 
 	var same:=true
-	for id in RKRules.WEAPON_ORDER:
+	for id in RKRules.weapon_order():
 		for level in range(1,11):
-			var old:Dictionary=RKRules.WEAPONS[id]
+			var old:Dictionary=RKRules.weapons()[id]
 			var got:=RKRules.weapon_stats(id,level)
 			var n:=level-1
 			same=same and int(got.damage)==roundi(old.damage*(1+n*.12)) and is_equal_approx(got.cooldown,old.cooldown*pow(.965,n))
@@ -61,8 +61,8 @@ func run()->void:
 			same=same and RKRules.upgrade_price(id,level)==expected
 	check(same,"all 13 item level curves and prices have exact stable parity")
 	same=true
-	for id in RKRules.EQUIPMENT_UPGRADES:
-		var values:Array=RKRules.EQUIPMENT_UPGRADES[id].values
+	for id in RKRules.equipment_upgrades():
+		var values:Array=RKRules.equipment_upgrades()[id].values
 		for level in range(1,values.size()+1):
 			same=same and is_equal_approx(float(RKRules.equipment_value(id,level)),float(values[level-1]))
 	check(same,"all twenty progression tracks preserve values")

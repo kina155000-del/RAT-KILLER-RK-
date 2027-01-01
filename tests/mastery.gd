@@ -73,7 +73,7 @@ func run()->void:
 	var trap:=RKTrap.new()
 	add_child(trap)
 	trap.setup("snap")
-	check(is_equal_approx(float(trap.data.lure),float(RKRules.TRAPS.snap.lure)*1.08) and trap.data.radius==RKRules.TRAPS.snap.radius and trap.data.damage==RKRules.TRAPS.snap.damage,"trap attraction increases without enlarging hit radius or damage")
+	check(is_equal_approx(float(trap.data.lure),float(RKRules.traps().snap.lure)*1.08) and trap.data.radius==RKRules.traps().snap.radius and trap.data.damage==RKRules.traps().snap.damage,"trap attraction increases without enlarging hit radius or damage")
 	trap.free()
 	var session:int =Profile.begin_mission()
 	check(Profile.checkpoint_cargo(session,0.0,30),"journal stores pending medium delivery")

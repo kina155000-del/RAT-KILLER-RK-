@@ -254,7 +254,7 @@ func refresh() -> void:
 	var in_driver:bool=game.state=="driver"
 	for node in [objective_tag,info,kill_label,health_tag,health_label,health,weapon,ammo,ammo_tag,trap,gold,notice,reticle_container]:
 		node.visible=not in_driver
-	objective_tag.text=RKRules.DIFFICULTIES[game.difficulty].name.to_upper()+"  /  "+RKRules.MODES[game.mode].to_upper()
+	objective_tag.text=RKRules.difficulties()[game.difficulty].name.to_upper()+"  /  "+RKRules.modes()[game.mode].to_upper()
 	match game.mode:
 		0:
 			var t:=ceili(game.remaining_time)

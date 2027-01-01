@@ -23,8 +23,8 @@ func crew()->Array[Node3D]:
 func begin(tier:int,capacity_max:bool=false)->void:
 	for id in ["assistant","collector","combat_assistant"]:Profile.equipment[id]=tier+1
 	if capacity_max:
-		Profile.equipment["bag"]=RKRules.EQUIPMENT_UPGRADES.bag.values.size()
-		Profile.equipment["truck"]=RKRules.EQUIPMENT_UPGRADES.truck.values.size()
+		Profile.equipment["bag"]=RKRules.equipment_upgrades().bag.values.size()
+		Profile.equipment["truck"]=RKRules.equipment_upgrades().truck.values.size()
 	game.mode=0;game.duration=600;game.difficulty=0
 	game.open_match_setup()
 	game.request_match()

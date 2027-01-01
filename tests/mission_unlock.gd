@@ -60,7 +60,7 @@ func run()->void:
 		check(Profile.can_play(4,2) and not Profile.can_play(5,2),"fresh process bounds still valid")
 		var access_only:Dictionary =Profile._snapshot()
 		check(Profile.redeem_secret_code("RKMAX").ok and Profile.available_difficulty()==4 and Profile.unlocked_difficulty()==0,"RKMAX independently combines with existing RKALL access")
-		check(Profile.helper_levels("collector")==[3,3,3] and Profile.helper_levels("assistant")==[3,3,3] and Profile.helper_levels("combat_assistant")==[3,3,3] and Profile.equipment_level("armor_padding")==RKRules.EQUIPMENT_UPGRADES.armor_padding.values.size() and Profile.equipment_level("reload_training")==RKRules.EQUIPMENT_UPGRADES.reload_training.values.size(),"RKMAX includes all three independent helper roles and new academy upgrades")
+		check(Profile.helper_levels("collector")==[3,3,3] and Profile.helper_levels("assistant")==[3,3,3] and Profile.helper_levels("combat_assistant")==[3,3,3] and Profile.equipment_level("armor_padding")==RKRules.equipment_upgrades().armor_padding.values.size() and Profile.equipment_level("reload_training")==RKRules.equipment_upgrades().reload_training.values.size(),"RKMAX includes all three independent helper roles and new academy upgrades")
 		check(Profile.career==access_only.career and Profile.mastery==access_only.mastery and Profile.weapon_seals==access_only.weapon_seals and Profile.coins==access_only.coins and Profile.total_kills==access_only.total_kills and Profile.matches==access_only.matches and Profile.wins==access_only.wins,"combined codes still preserve legitimate history and wallet")
 		var combined:Dictionary =Profile._snapshot()
 		check(Profile.redeem_secret_code("RKALL").ok and Profile.load_profile() and Profile._snapshot()==combined,"both access and new helper upgrades survive repeated redemption and reload")
@@ -127,8 +127,8 @@ func run()->void:
 	check(field.text.is_empty() and result.text.contains("misiones desbloqueadas") and Profile._snapshot()==unlocked,"real redemption changes only persisted mission access flag")
 	check(Profile.available_difficulty()==4 and Profile.unlocked_difficulty()==0 and not Profile.equipment_lock("combat_assistant",1).is_empty() and not Profile.buy_weapon("nova_launcher"),"genuine career and equipment licences remain independent")
 	var allowed:=true
-	for d in RKRules.DIFFICULTIES.size():
-		for m in RKRules.MODES.size():allowed=allowed and Profile.can_play(d,m)
+	for d in RKRules.difficulties().size():
+		for m in RKRules.modes().size():allowed=allowed and Profile.can_play(d,m)
 	check(allowed and not Profile.can_play(-1,0) and not Profile.can_play(5,0) and not Profile.can_play(4,3),"all fifteen valid combinations and no invalid ones accessible")
 	check(Profile.redeem_secret_code(" rkall ").ok and Profile._snapshot()==unlocked,"case insensitive repeated redemption idempotent")
 	check(Profile.load_profile() and Profile._snapshot()==unlocked,"all access stored and reloaded")

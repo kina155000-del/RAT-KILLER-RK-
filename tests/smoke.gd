@@ -22,7 +22,7 @@ func triangle_count(root: Node) -> int:
 	return count
 
 func has_suit_tint(root: Node, suit_id: String) -> bool:
-	var expected: Color = RKRules.SUITS[suit_id].color
+	var expected: Color = RKRules.suits()[suit_id].color
 	for mesh_node in root.find_children("*","MeshInstance3D",true,false):
 		for surface in mesh_node.mesh.get_surface_count():
 			var tint: Material = mesh_node.get_surface_override_material(surface)
@@ -33,7 +33,7 @@ func has_suit_tint(root: Node, suit_id: String) -> bool:
 func check_character_models() -> void:
 	var holder := Node3D.new()
 	add_child(holder)
-	for id in RKRules.SPECIES:
+	for id in RKRules.species():
 		var full := RKVisuals.rat_model(id,false)
 		var lite := RKVisuals.rat_model(id,true)
 		holder.add_child(full)
@@ -47,7 +47,7 @@ func check_character_models() -> void:
 		check(full_triangles>100 and lite_triangles>100 and lite_triangles<full_triangles,"lighter geometry "+id)
 		full.free()
 		lite.free()
-	for id in RKRules.SUIT_ORDER:
+	for id in RKRules.suit_order():
 		var avatar := RKVisuals.exterminator(holder,id,"broom")
 		check(avatar.find_child("Head",true,false)!=null and avatar.find_child("ForearmR",true,false)!=null and avatar.find_child("ShinL",true,false)!=null and avatar.find_child("EquippedWeapon",true,false)!=null,"exterminator articulated model and equipped weapon "+id)
 		check(has_suit_tint(avatar,id),"equipped suit tint "+id)
@@ -69,9 +69,9 @@ func run() -> void:
 		var rolled:=RKRules.roll_species(0,random)
 		gold_count+=int(rolled=="gold")
 		mouse_count+=int(rolled=="mouse")
-	check(RKRules.GOLD_CHANCE==0.0005 and gold_count>20 and gold_count<90,"gold chance 0.05 percent per spawn")
+	check(RKRules.gold_chance()==0.0005 and gold_count>20 and gold_count<90,"gold chance 0.05 percent per spawn")
 	check(mouse_count>20000 and mouse_count<24000,"mice appear in ordinary population")
-	check(RKRules.SPECIES.mouse.size<RKRules.SPECIES.fast.size and is_equal_approx(float(RKRules.SPECIES.common.size),.72*.70),"small rodents have smaller gameplay scale")
+	check(RKRules.species().mouse.size<RKRules.species().fast.size and is_equal_approx(float(RKRules.species().common.size),.72*.70),"small rodents have smaller gameplay scale")
 	var mutant_counts := []
 	for difficulty in 5:
 		var count := 0

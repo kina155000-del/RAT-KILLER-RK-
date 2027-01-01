@@ -18,7 +18,7 @@ fn script(path: &str) -> Gd<Script> {
         .cast()
 }
 fn rules() -> VarDictionary {
-    script("res://scripts/rules.gd").get_script_constant_map()
+    crate::rules_native::constants()
 }
 fn traps() -> VarDictionary {
     rules().get_or_nil("TRAPS").to::<VarDictionary>()

@@ -79,7 +79,7 @@ func reduce_floor_detail() -> void:
 			add_child(proxy)
 			proxy.global_position=rec.position
 			proxy.rotation.y=rec.rat.rotation.y
-			var data:Dictionary=RKRules.SPECIES[rec.species]
+			var data:Dictionary=RKRules.species()[rec.species]
 			var scale_body:=float(data.size)
 			# Even the budget proxy remains a recognisable stylized exterior
 			# silhouette. Avoid recreating a previously detached tail.
@@ -143,7 +143,7 @@ func aimed_item() -> Dictionary:
 	for id in records:
 		var rec: Dictionary=records[id]
 		if rec.state!="floor" or player_position.distance_to(rec.position)>reach or absf(player_position.y-rec.position.y)>1.45:continue
-		var size_body:=float(RKRules.SPECIES[rec.species].size)
+		var size_body:=float(RKRules.species()[rec.species].size)
 		var t:=_ray_volume(origin,direction,rec.position+Vector3(0,.13*size_body,0),Vector3(.30,.22,.55)*size_body)
 		if t<best:
 			best=t
@@ -321,7 +321,7 @@ func collect(id: int, require_aim: bool=false) -> bool:
 		return false
 	if hand.size()!=previous_count:refresh_hand()
 	_collect_record_into(id,id_bag)
-	notice.emit("Recogido: "+str(RKRules.SPECIES[rec.species].name))
+	notice.emit("Recogido: "+str(RKRules.species()[rec.species].name))
 	changed.emit()
 	return true
 

@@ -70,9 +70,9 @@ func run()->void:
 	feedback=await redeem_ui("RKMAX")
 	check(feedback.text.contains("máximo") and Profile.save_error.is_empty() and Profile.coins==10000.0,"RKMAX succeeds after sensitivity 1.4, no coin change")
 	var all_max:=true
-	for id in RKRules.WEAPON_ORDER:all_max=all_max and Profile.weapons.get(id,0)==RKRules.MAX_WEAPON_LEVEL
-	for id in RKRules.EQUIPMENT_UPGRADES:all_max=all_max and Profile.equipment_level(id)==RKRules.EQUIPMENT_UPGRADES[id].values.size()
-	check(all_max and Profile.suits==RKRules.SUIT_ORDER and Profile.traps==RKRules.TRAP_ORDER,"expanded arsenal and logistics maxed")
+	for id in RKRules.weapon_order():all_max=all_max and Profile.weapons.get(id,0)==RKRules.MAX_WEAPON_LEVEL
+	for id in RKRules.equipment_upgrades():all_max=all_max and Profile.equipment_level(id)==RKRules.equipment_upgrades()[id].values.size()
+	check(all_max and Profile.suits==RKRules.suit_order() and Profile.traps==RKRules.trap_order(),"expanded arsenal and logistics maxed")
 	check(Profile.career==RKRules.career_empty() and Profile.unlocked_difficulty()==0 and Profile.total_kills==0 and Profile.wins==0 and Profile.matches==0,"no fabricated career progress")
 	await slider_value(1.7)
 	feedback=await redeem_ui("RK10000")

@@ -78,7 +78,7 @@ func run()->void:
 	var far_triangles:=0
 	var all_equivalent:=true
 	var all_shared:=true
-	for id in RKRules.SPECIES:
+	for id in RKRules.species():
 		var full:=RKVisuals.rat_model(id,false)
 		var lite:=RKVisuals.rat_model(id,true)
 		var distant:=RKVisuals.rat_distant_model(id)

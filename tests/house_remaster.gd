@@ -77,11 +77,11 @@ func run() -> void:
 		var corner:=crest+lateral*float(hole.width)*.46
 		ck(ray(crest-across*.6,crest+across*.6).is_empty() and ray(crest+across*.6,crest-across*.6).is_empty(),"open physical arch crown both ways "+str(hole.id))
 		ck(not ray(corner-across*.6,corner+across*.6).is_empty() and not ray(corner+across*.6,corner-across*.6).is_empty(),"curved upper corner is solid masonry both ways "+str(hole.id))
-		ck(stage.rat_clear_at(center,float(RKRules.SPECIES.mouse.size)),"mouse collision fits "+str(hole.id))
+		ck(stage.rat_clear_at(center,float(RKRules.species().mouse.size)),"mouse collision fits "+str(hole.id))
 		if hole.height<0.30:
-			ck(not stage.rat_clear_at(center,float(RKRules.SPECIES.common.size)),"normal rat cannot fit narrow mouse hole")
+			ck(not stage.rat_clear_at(center,float(RKRules.species().common.size)),"normal rat cannot fit narrow mouse hole")
 		else:
-			ck(stage.rat_clear_at(center,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(center,float(RKRules.SPECIES.tank.size)) and not stage.rat_clear_at(center,1.16),"all adult variants fit standard opening; old oversized dimensions blocked")
+			ck(stage.rat_clear_at(center,float(RKRules.species().common.size)) and stage.rat_clear_at(center,float(RKRules.species().tank.size)) and not stage.rat_clear_at(center,1.16),"all adult variants fit standard opening; old oversized dimensions blocked")
 		ck(not stage.clear_at(center),"generic body/trap map never treats hole as player doorway")
 	# Closed ordinary door forces height-aware route via adjacent wall opening.
 	var door: RKDoor=stage.doors.dormitorio
@@ -90,7 +90,7 @@ func run() -> void:
 	var passage: Dictionary=stage.rat_passages[1]
 	var from:Vector3=passage.a
 	var goal:Vector3=passage.b
-	var path:=stage.rat_navigation.route(from,goal,float(RKRules.SPECIES.common.size))
+	var path:=stage.rat_navigation.route(from,goal,float(RKRules.species().common.size))
 	ck(not path.is_empty(),"cached route finds valid floor path through hole beside closed door")
 	var common:=make_rat("common",passage.a)
 	common.set_physics_process(false)
@@ -156,7 +156,7 @@ func run() -> void:
 				var start: Vector3=hole.b if reverse else hole.a
 				var offset_goal: Vector3=hole.a if reverse else hole.b
 				var spawn:=start+lateral*float(offset)
-				var species_size: float=RKRules.SPECIES[species].size
+				var species_size: float=RKRules.species()[species].size
 				# Do not instantiate inside furniture: the original sala mouth is
 				# close to a bookcase. Test that same lateral offset at the first
 				# clear position towards the real hole if needed.
@@ -180,7 +180,7 @@ func run() -> void:
 				off_axis_rat.queue_free()
 				await ticks(2)
 	var bed: Dictionary=stage.rat_hideouts[0]
-	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.common.size)) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.mutant.size)) and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.tank.size)),"all current adult variants fit physical bed refuge")
+	ck(is_equal_approx(float(bed.height),0.44) and stage.rat_clear_at(bed.point,float(RKRules.species().common.size)) and stage.rat_clear_at(bed.point,float(RKRules.species().mutant.size)) and stage.rat_clear_at(bed.point,float(RKRules.species().tank.size)),"all current adult variants fit physical bed refuge")
 	ck(ray(Vector3(-5.95,.30,-.80),Vector3(-7.35,.30,-.80)).is_empty() and not ray(Vector3(-5.95,.50,-.80),Vector3(-7.35,.50,-.80)).is_empty(),"actual low bed opening and solid frame")
 	var small:=make_rat("common",Vector3(-5.95,0,-.80))
 	await ticks(2)
@@ -189,7 +189,7 @@ func run() -> void:
 		await ticks(1)
 		if small.hiding:break
 	ck(small.hiding and small.position.distance_to(bed.point)<0.45,"actual rat moves underneath bed and hides")
-	ck(small.visible and small.collision_layer==4 and stage.rat_clear_at(bed.point,float(RKRules.SPECIES.common.size)) and not stage.clear_at(bed.point),"hidden rat remains physical, visible, hittable; bed blocks player")
+	ck(small.visible and small.collision_layer==4 and stage.rat_clear_at(bed.point,float(RKRules.species().common.size)) and not stage.clear_at(bed.point),"hidden rat remains physical, visible, hittable; bed blocks player")
 	var hp:=small.hp
 	small.hit(1)
 	ck(small.hp==hp-1 and not small.hiding,"hiding never creates invulnerability")
@@ -209,8 +209,8 @@ func run() -> void:
 		var start: Vector3=fixture.from
 		var point: Vector3=fixture.point
 		ck(ray(start+Vector3.UP*0.30,point+Vector3.UP*0.30).is_empty() and not ray(start+Vector3.UP*0.55,point+Vector3.UP*0.55).is_empty(),"floor remains open beneath actual overhead "+str(fixture.id))
-		var mutant_fits:=stage.rat_clear_at(point,float(RKRules.SPECIES.mutant.size))
-		ck(stage.rat_clear_at(point,float(RKRules.SPECIES.common.size)) and mutant_fits and stage.rat_clear_at(point,float(RKRules.SPECIES.tank.size)) and not stage.clear_at(point),"same-sized adults fit physical furniture cover "+str(fixture.id))
+		var mutant_fits:=stage.rat_clear_at(point,float(RKRules.species().mutant.size))
+		ck(stage.rat_clear_at(point,float(RKRules.species().common.size)) and mutant_fits and stage.rat_clear_at(point,float(RKRules.species().tank.size)) and not stage.clear_at(point),"same-sized adults fit physical furniture cover "+str(fixture.id))
 		var shelter_rat:=make_rat("common",start)
 		await ticks(2)
 		ck(command_rat(shelter_rat,point,fixture.id,false),"route to new cover "+str(fixture.id))
@@ -220,8 +220,8 @@ func run() -> void:
 		ck(shelter_rat.hiding and shelter_rat.position.distance_to(point)<.45,"physical rat hides beneath "+str(fixture.id))
 		shelter_rat.queue_free()
 		await ticks(2)
-	ck(stage.rat_clear_at(Vector3(-9.83,0,3.7),float(RKRules.SPECIES.common.size)),"behind wider sofa remains genuine rodent hideout")
-	ck(stage.rat_clear_at(Vector3(-4.95,0,.55),float(RKRules.SPECIES.common.size)),"writing desk underside is traversable")
+	ck(stage.rat_clear_at(Vector3(-9.83,0,3.7),float(RKRules.species().common.size)),"behind wider sofa remains genuine rodent hideout")
+	ck(stage.rat_clear_at(Vector3(-4.95,0,.55),float(RKRules.species().common.size)),"writing desk underside is traversable")
 	var shelf:=Vector3(3.15,0,-8.15)
 	ck(ray(Vector3(4.2,0.35,-8.15),shelf+Vector3(0,0.35,0)).is_empty() and not ray(Vector3(4.2,.54,-8.15),shelf+Vector3(0,.54,0)).is_empty(),"entry bench has real low crawl clearance")
 	var safe:=true

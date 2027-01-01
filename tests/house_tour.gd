@@ -46,7 +46,7 @@ func roam_shots()->void:
 func start_roam(item:Dictionary)->void:
 	var point:Vector3=item.a
 	var species:String=item.species
-	var size:float=RKRules.SPECIES[species].size
+	var size:float=RKRules.species()[species].size
 	if not stage.rat_clear_at(point,size):
 		for angle in 16:
 			var try_point:=point+Vector3(cos(angle*TAU/16),0,sin(angle*TAU/16))*.55

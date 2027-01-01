@@ -56,7 +56,7 @@ func run()->void:
 		for level in range(1,4):
 			catalog.action.pressed.emit()
 			await get_tree().process_frame
-			wallet-=RKRules.EQUIPMENT_UPGRADES[id].costs[level-1]
+			wallet-=RKRules.equipment_upgrades()[id].costs[level-1]
 			check(Profile.equipment_level(id)==level+1 and Profile.coins==wallet,"real catalog button buys tier "+id+" "+str(level))
 		check(catalog.action.disabled and not Profile.upgrade_equipment(id),"purchase cap "+id)
 	check(Profile.load_profile() and Profile.equipment_value("collector")==3 and Profile.equipment_value("assistant")==3,"independent upgrades persist")

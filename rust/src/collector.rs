@@ -256,7 +256,7 @@ impl RKCollectorRobot {
     ) {
         let tier = level.clamp(1, 3);
         let slot = position_slot.clamp(0, 2);
-        let constants = script("res://scripts/rules.gd").get_script_constant_map();
+        let constants = crate::rules_native::constants();
         let spec = constants
             .get_or_nil("COLLECTORS")
             .to::<godot::builtin::AnyArray>()

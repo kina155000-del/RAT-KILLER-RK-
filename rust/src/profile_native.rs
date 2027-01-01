@@ -3,6 +3,7 @@
 //! atomic persistence remain in the same Rust modules used by prior builds.
 use crate::{RKRustCore, domain, read_array, read_dict, read_f, read_i, to_career};
 use crate::input_bindings_native::RKInputBindings;
+use crate::rules_native::RKRules;
 use godot::classes::{
     DirAccess, DisplayServer, FileAccess, INode, Node, Os, ProjectSettings, ResourceLoader, Script,
 };
@@ -28,9 +29,6 @@ fn script(path: &str) -> Gd<Script> {
         .load(path)
         .expect("RK resource")
         .cast()
-}
-fn rules_script() -> Gd<Script> {
-    script("res://scripts/rules.gd")
 }
 fn rows() -> VarArray { RKInputBindings::rows() }
 fn limits() -> (i64, i64) {
@@ -732,9 +730,7 @@ impl RKProfile {
     }
     #[func]
     fn effective_weapon_stats(&self, id: GString, level: i64) -> VarDictionary {
-        let base = rules_script()
-            .call("weapon_stats", &[id.to_variant(), level.to_variant()])
-            .to::<VarDictionary>();
+        let base = RKRules::weapon_stats(id.clone(),level);
         let mut stats = RKRustCore::apply_field(base, self.field_mask(id));
         if stats.get_or_nil("type").to::<GString>() == GString::from("melee") {
             let v = read_f(&stats, "cooldown")
@@ -749,10 +745,7 @@ impl RKProfile {
     }
     #[func]
     fn effective_health(&self, id: GString) -> i64 {
-        let suits = rules_script()
-            .get_script_constant_map()
-            .get_or_nil("SUITS")
-            .to::<VarDictionary>();
+        let suits = RKRules::suits();
         let item = suits.get_or_nil(&id).to::<VarDictionary>();
         read_i(&item, "health") + self.equipment_value("armor_padding".into()).to::<i64>()
     }
@@ -765,10 +758,7 @@ impl RKProfile {
     }
     #[func]
     fn equipment_value(&self, id: GString) -> Variant {
-        rules_script().call(
-            "equipment_value",
-            &[id.to_variant(), self.equipment_level(id).to_variant()],
-        )
+        RKRules::equipment_value(id.clone(),self.equipment_level(id))
     }
     #[func]
     fn helper_level(&self, role: GString, slot: i64) -> i64 {

@@ -48,7 +48,7 @@ func run()->void:
 	for i in range(1,5):check(Profile.upgrade_equipment("carry",i),"carry purchase "+str(i))
 	check(Profile.equipment_value("carry")==5 and not Profile.upgrade_equipment("carry"),"hard carry limit five")
 	for i in range(1,4):check(Profile.upgrade_equipment("assistant",i),"assistant evolution "+str(i))
-	check(RKRules.ASSISTANTS[1].bags==1 and RKRules.ASSISTANTS[2].bags==2 and RKRules.ASSISTANTS[3].bags==5 and RKRules.ASSISTANTS[3].speed>RKRules.ASSISTANTS[2].speed and RKRules.ASSISTANTS[2].speed>RKRules.ASSISTANTS[1].speed,"three distinct speed and batch tiers")
+	check(RKRules.assistants()[1].bags==1 and RKRules.assistants()[2].bags==2 and RKRules.assistants()[3].bags==5 and RKRules.assistants()[3].speed>RKRules.assistants()[2].speed and RKRules.assistants()[2].speed>RKRules.assistants()[1].speed,"three distinct speed and batch tiers")
 	check(not Profile.upgrade_equipment("assistant") and Profile.upgrade_equipment("handling") and Profile.upgrade_equipment("reach"),"staff cap and additional logistics upgrades")
 	var saved:Dictionary =Profile.equipment.duplicate()
 	var wallet:float =Profile.coins

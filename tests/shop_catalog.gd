@@ -116,14 +116,14 @@ func run() -> void:
 		get_tree().quit(2)
 		return
 	var initial_coins:=100000.5
-	var pistol_cost: int=RKRules.WEAPONS.pistol.price
-	var shotgun_cost: int=RKRules.WEAPONS.shotgun.price
-	var reinforced_cost: int=RKRules.SUITS.reinforced.price
-	var elite_cost: int=RKRules.SUITS.elite.price
+	var pistol_cost: int=RKRules.weapons().pistol.price
+	var shotgun_cost: int=RKRules.weapons().shotgun.price
+	var reinforced_cost: int=RKRules.suits().reinforced.price
+	var elite_cost: int=RKRules.suits().elite.price
 	var expected_balance:=initial_coins
 	Profile.coins=expected_balance
 	Profile.total_kills=1000
-	Profile.career[0][1]=RKRules.CAREER_REQUIRED[0]
+	Profile.career[0][1]=RKRules.career_required()[0]
 	Profile.quality=0
 	Profile.save_profile()
 	game=load("res://main.tscn").instantiate()
@@ -238,7 +238,7 @@ func run() -> void:
 	# New fantasy tools follow the same real shop purchase/equip/save path.
 	for new_id in RKVisuals.VIRTUAL_TRAP_IDS:
 		await select_item_by_pad(new_id)
-		var cost: int=RKRules.TRAPS[new_id].price
+		var cost: int=RKRules.traps()[new_id].price
 		check(catalog.entries[catalog.selected_index].id==new_id and catalog.display_model.name=="Model_"+new_id and catalog.action.text==("COMPRAR · %d" % cost),"new virtual tool offered "+new_id)
 		var model:=catalog.display_model.get_child(0)
 		check(model.get_meta("rk_arcade_trap","")==new_id and model.find_children("*","MeshInstance3D",true,false).size()>=10 and load("res://assets/traps/icon_%s.png" % new_id)!=null,"distinct new 3D exterior and icon "+new_id)

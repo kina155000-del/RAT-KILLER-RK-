@@ -182,9 +182,9 @@ func run()->void:
 	await tap(KEY_E)
 	check(game.stage.room_lights.sotano.on and game.stage.room_lights.sotano.lights[0].visible,"switch restores cellar light")
 	var shelter:Vector3=b.hideouts[0].point
-	check(b.clear_at(shelter,float(RKRules.SPECIES.common.size)*.35,true,float(RKRules.SPECIES.common.size)*.455) and b.clear_at(shelter,float(RKRules.SPECIES.tank.size)*.35,true,float(RKRules.SPECIES.tank.size)*.455) and not b.clear_at(shelter,1.52*.35,true,1.52*.455),"smaller common and tank fit shelf; former tank dimensions blocked")
-	var nav:=b.grid_for(float(RKRules.SPECIES.common.size))
-	check(not nav.is_point_solid(Vector2i(roundi(shelter.x/b.NAV_CELL),roundi(shelter.z/b.NAV_CELL))) and b.grid_for(float(RKRules.SPECIES.common.size))==nav,"independent basement grid cache, shelter on correct floor")
+	check(b.clear_at(shelter,float(RKRules.species().common.size)*.35,true,float(RKRules.species().common.size)*.455) and b.clear_at(shelter,float(RKRules.species().tank.size)*.35,true,float(RKRules.species().tank.size)*.455) and not b.clear_at(shelter,1.52*.35,true,1.52*.455),"smaller common and tank fit shelf; former tank dimensions blocked")
+	var nav:=b.grid_for(float(RKRules.species().common.size))
+	check(not nav.is_point_solid(Vector2i(roundi(shelter.x/b.NAV_CELL),roundi(shelter.z/b.NAV_CELL))) and b.grid_for(float(RKRules.species().common.size))==nav,"independent basement grid cache, shelter on correct floor")
 	var fleeing:=rat("common",Vector3(2.65,RKBasement.FLOOR_Y,-7.15))
 	fleeing.set_physics_process(true)
 	check(fleeing.seek_refuge(),"actual lower rodent chooses a cellar refuge")

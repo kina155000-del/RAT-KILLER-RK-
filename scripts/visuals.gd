@@ -182,7 +182,7 @@ static func trap_model(id: String) -> Node3D:
 # unchanged. Keep a wrapper so cage previews can scale the whole rig safely.
 const COMMON_TORSO_EXTENT=Vector3(.524,.42304435,.78)
 static func rat_model(species: String, low_detail: bool) -> Node3D:
-	var id := species if RKRules.SPECIES.has(species) else "common"
+	var id := species if RKRules.species().has(species) else "common"
 	var suffix := "_lite" if low_detail else ""
 	var scene := character_scene("res://assets/characters/rat_%s%s.glb" % [id, suffix])
 	if scene == null:
@@ -329,7 +329,7 @@ static func apply_suit_color(node: Node, suit_id: String) -> void:
 				var key: String = suit_id + ":" + original.resource_name
 				if not suit_materials.has(key):
 					var tinted := original.duplicate() as StandardMaterial3D
-					tinted.albedo_color = RKRules.SUITS[suit_id].color
+					tinted.albedo_color = RKRules.suits()[suit_id].color
 					tinted.vertex_color_use_as_albedo = true
 					suit_materials[key] = tinted
 				node.set_surface_override_material(i, suit_materials[key])

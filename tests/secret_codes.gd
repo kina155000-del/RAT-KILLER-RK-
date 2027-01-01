@@ -123,11 +123,11 @@ func run()->void:
 	await click(redeem)
 	check(Profile.coins==20050.5 and field.text.is_empty() and result.text.contains("máximo"),"max code spends no coins")
 	var all_max:=true
-	for id in RKRules.WEAPON_ORDER:all_max=all_max and Profile.weapons.get(id,0)==RKRules.MAX_WEAPON_LEVEL
+	for id in RKRules.weapon_order():all_max=all_max and Profile.weapons.get(id,0)==RKRules.MAX_WEAPON_LEVEL
 	check(all_max,"all weapons including current arsenal maxed")
-	check(Profile.suits==RKRules.SUIT_ORDER and Profile.traps==RKRules.TRAP_ORDER,"all suits and traps unlocked")
+	check(Profile.suits==RKRules.suit_order() and Profile.traps==RKRules.trap_order(),"all suits and traps unlocked")
 	all_max=true
-	for id in RKRules.EQUIPMENT_UPGRADES:all_max=all_max and Profile.equipment_level(id)==RKRules.EQUIPMENT_UPGRADES[id].values.size()
+	for id in RKRules.equipment_upgrades():all_max=all_max and Profile.equipment_level(id)==RKRules.equipment_upgrades()[id].values.size()
 	check(all_max,"all equipment upgrades reach individual caps")
 	check(Profile.helper_levels("assistant")==[3,3,3] and Profile.helper_levels("collector")==[3,3,3] and Profile.helper_levels("combat_assistant")==[3,3,3] and Profile.equipment_value("carry")==5 and Profile.equipment_value("bag")==48,"transport and collection robots, five bags and 24 units each")
 	check(Profile.total_kills==27 and Profile.matches==4 and Profile.wins==2 and Profile.equipped_weapon=="pistol","career history and equipment selection preserved")

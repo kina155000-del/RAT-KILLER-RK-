@@ -89,7 +89,7 @@ func run()->void:
 	var price_ok:=true
 	for role in ROLES:
 		for tier in 3:
-			var base:int=RKRules.EQUIPMENT_UPGRADES[role].costs[tier]
+			var base:int=RKRules.equipment_upgrades()[role].costs[tier]
 			price_ok=price_ok and RKRules.helper_price(role,0,tier)==base and RKRules.helper_price(role,1,tier)==ceili(base*1.6) and RKRules.helper_price(role,2,tier)==ceili(base*2.4)
 	check(price_ok,"all three tiers and roles retain original slot-zero costs with exact increasing extra-slot prices")
 	var before:Dictionary =Profile._snapshot()

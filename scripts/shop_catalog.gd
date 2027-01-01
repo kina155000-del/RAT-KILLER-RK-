@@ -58,14 +58,14 @@ func open(owner: Node, previous_id: String = "") -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	offset_left=24;offset_top=102;offset_right=-24;offset_bottom=-16
-	for id in RKRules.WEAPON_ORDER:
+	for id in RKRules.weapon_order():
 		entries.append({"id":id,"kind":"weapon"})
-	for id in RKRules.SUIT_ORDER:
+	for id in RKRules.suit_order():
 		entries.append({"id":id,"kind":"suit"})
-	for id in RKRules.TRAP_ORDER:
+	for id in RKRules.trap_order():
 		entries.append({"id":id,"kind":"trap"})
 	entries.append({"id":"slot","kind":"slot"})
-	for role in RKRules.HELPER_ROLES:
+	for role in RKRules.helper_roles():
 		for slot in RKRules.HELPER_SLOT_COUNT:
 			var id:String=role if slot==0 else role+"_slot"+str(slot+1)
 			entries.append({"id":id,"kind":"robot","role":role,"slot":slot})
@@ -146,9 +146,9 @@ func _build() -> void:
 	list=column(scroll,7)
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for i in entries.size():
-		if i==0 or i==RKRules.WEAPON_ORDER.size():
+		if i==0 or i==RKRules.weapon_order().size():
 			text(list,"01   ARMAS" if i==0 else "02   TRAJES",13,GOLD)
-		elif i==RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size():
+		elif i==RKRules.weapon_order().size()+RKRules.suit_order().size():
 			text(list,"03   TRAMPAS",13,GOLD)
 		elif entries[i].kind=="robot" and (entries[i-1].kind!="robot" or entries[i-1].get("role","")!=entries[i].role):
 			var names:Dictionary={"collector":"04   RECOLECTORES","assistant":"05   TRANSPORTE","combat_assistant":"06   COMBATE"}
@@ -287,10 +287,10 @@ func _slots() -> int:
 	return int(Profile.equipment_value("trap_slots"))
 
 func _slot_limit() -> int:
-	return int(RKRules.EQUIPMENT_UPGRADES.trap_slots.values.back())
+	return int(RKRules.equipment_upgrades().trap_slots.values.back())
 
 func _slot_price() -> int:
-	var costs: Array=RKRules.EQUIPMENT_UPGRADES.trap_slots.costs
+	var costs: Array=RKRules.equipment_upgrades().trap_slots.costs
 	var level:int =Profile.equipment_level("trap_slots")
 	return costs[level-1] if level<=costs.size() else 0
 
@@ -313,8 +313,8 @@ func _entry_data(item: Dictionary) -> Dictionary:
 	if item.kind=="slot":
 		return {"name":"Trampa adicional","price":_slot_price(),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
 	if item.kind=="trap":
-		return RKRules.TRAPS[item.id]
-	return RKRules.WEAPONS[item.id] if item.kind=="weapon" else RKRules.SUITS[item.id]
+		return RKRules.traps()[item.id]
+	return RKRules.weapons()[item.id] if item.kind=="weapon" else RKRules.suits()[item.id]
 
 func _owned(item: Dictionary) -> bool:
 	if item.kind=="robot":return Profile.helper_level(str(item.role),int(item.slot))>=3
@@ -444,7 +444,7 @@ func _refresh() -> void:
 		description.text=item_data.description
 		var tier:int =Profile.helper_level(str(item.role),int(item.slot))
 		var display_tier:=mini(tier+1,3)
-		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.role=="collector" else (RKRules.COMBAT_ASSISTANTS[display_tier] if item.role=="combat_assistant" else RKRules.ASSISTANTS[display_tier])
+		var worker:Dictionary=RKRules.collectors()[display_tier] if item.role=="collector" else (RKRules.combat_assistants()[display_tier] if item.role=="combat_assistant" else RKRules.assistants()[display_tier])
 		stats.text="EVOLUCIÓN    %d / 3\n%s    %s\nVELOCIDAD    %.2f m/s" % [tier,"ACTUAL" if tier==3 else "SIGUIENTE",worker.name,worker.speed]
 		if item.role=="collector":
 			stats.text+="\nRECOGIDA    %.2f s\nBOLSAS    AL SUELO" % worker.delay

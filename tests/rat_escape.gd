@@ -102,7 +102,7 @@ func run()->void:
 	# Actual imported full/lite models have shared organic maps; emissive
 	# mutation accents and gold remain recognizable. No per-instance materials.
 	var art_ok:=true
-	for id in RKRules.SPECIES:
+	for id in RKRules.species():
 		for lite in [false,true]:
 			var first:=RKVisuals.rat_model(id,lite)
 			var second:=RKVisuals.rat_model(id,lite)

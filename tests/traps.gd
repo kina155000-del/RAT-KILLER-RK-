@@ -83,7 +83,7 @@ func run() -> void:
 	Profile.total_kills = 400
 	check(Profile.buy_suit("elite") and Profile.buy_suit("reinforced"), "suits bought out of order")
 	Profile.total_kills = 0
-	for id in RKRules.TRAP_ORDER:
+	for id in RKRules.trap_order():
 		var visual:=RKVisuals.trap_model(id)
 		check(visual != null and visual.find_children("*","MeshInstance3D",true,false).size()>0 and load("res://assets/traps/icon_%s.png" % id) != null, "model and icon " + id)
 		visual.free()
@@ -98,7 +98,7 @@ func run() -> void:
 			catalog._select(i)
 			await ticks()
 			var id: String=catalog.entries[i].id
-			var expected: String=("EQUIPADO" if Profile.equipped_trap==id else "EQUIPAR") if id in Profile.traps else "COMPRAR · %d" % RKRules.TRAPS[id].price
+			var expected: String=("EQUIPADO" if Profile.equipped_trap==id else "EQUIPAR") if id in Profile.traps else "COMPRAR · %d" % RKRules.traps()[id].price
 			check(catalog.display_model.find_children("*","MeshInstance3D",true,false).size() > 0 and catalog.action.text==expected, "catalogue shows trap " + id)
 	game.show_armory()
 	await ticks()
@@ -239,12 +239,12 @@ func run() -> void:
 	Profile.total_kills = 50
 	check(Profile.buy_weapon("pistol") and Profile.coins == 99800, "the same weapon sells once the rank is reached")
 	var ladder := true
-	for i in range(1, RKRules.WEAPON_ORDER.size()):
-		var low: Dictionary = RKRules.WEAPONS[RKRules.WEAPON_ORDER[i - 1]]
-		var high: Dictionary = RKRules.WEAPONS[RKRules.WEAPON_ORDER[i]]
+	for i in range(1, RKRules.weapon_order().size()):
+		var low: Dictionary = RKRules.weapons()[RKRules.weapon_order()[i - 1]]
+		var high: Dictionary = RKRules.weapons()[RKRules.weapon_order()[i]]
 		ladder = ladder and high.price > low.price and high.rank >= low.rank
 	check(ladder, "weapon prices and ranks never go down the catalogue")
-	check(RKRules.locked_by(RKRules.WEAPONS.pulse_launcher, 999) == "Rango Jefe de plagas: faltan 1 bajas", "locked item says what is missing")
+	check(RKRules.locked_by(RKRules.weapons().pulse_launcher, 999) == "Rango Jefe de plagas: faltan 1 bajas", "locked item says what is missing")
 	Profile.total_kills = 0
 	Profile.equipment = {}
 

@@ -40,7 +40,7 @@ func run()->void:
 	await ticks(32)
 	var rats:Array[RKRat]=[]
 	var origin:Array[bool]=[]
-	for species in RKRules.SPECIES:
+	for species in RKRules.species():
 		for lower in [false,true]:
 			var r:=rat_at(species,Vector3(9.23,-3.25,-5.22) if lower else Vector3(4.35,0,-6.95),rats.size())
 			rats.append(r);origin.append(lower)
@@ -85,7 +85,7 @@ func run()->void:
 	print("STAIR METRICS changes=",changes," physical_frames=",slope_frames," max_step=",max_step," support_errors=",support_errors," collision_errors=",collision_errors," layer_errors=",layer_errors)
 	# A closed bodega door still prevents a route from the adjacent room.
 	var nav:RefCounted=game.stage.rat_navigation
-	var size:float=RKRules.SPECIES.common.size
+	var size:float=RKRules.species().common.size
 	var before:Array=nav.cross_floor_route(Vector3(.35,0,-6.95),nav.other_floor_goal(false),size)
 	var store:Node=game.stage.doors.get("storage")
 	if store==null:
@@ -130,7 +130,7 @@ func run()->void:
 			bot.destination="truck";bot.target_id=0;bot.path_index=0;bot.blocked_time=0;bot.action_delay=0
 		robot_goals.append(route[-1])
 		bot.set_physics_process(true)
-	for species in RKRules.SPECIES:
+	for species in RKRules.species():
 		for lower in [false,true]:
 			var pos:=Vector3(9.5,-3.25,-5.55) if lower else Vector3(4.4,0,-6.95)
 			var r:=rat_at(species,pos,rats.size())

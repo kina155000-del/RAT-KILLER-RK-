@@ -242,7 +242,7 @@ impl RKRat {
         factor: f64,
         #[opt(default = false)] adaptive: bool,
     ) {
-        let dict = constants("res://scripts/rules.gd")
+        let dict = crate::rules_native::constants()
             .get_or_nil("SPECIES")
             .to::<VarDictionary>();
         let data = dict.get_or_nil(&id).to::<VarDictionary>();
@@ -750,7 +750,7 @@ impl RKRat {
             let mut badge = MeshInstance3D::new_alloc();
             let mut mesh = PrismMesh::new_gd();
             let ratio =
-                number(constants("res://scripts/rules.gd").get_or_nil("RODENT_SCALE_RATIO")) as f32;
+                number(crate::rules_native::constants().get_or_nil("RODENT_SCALE_RATIO")) as f32;
             mesh.set_size(Vector3::new(0.13, 0.19, 0.09) * ratio);
             badge.set_mesh(&mesh);
             badge.set_position(Vector3::UP * 0.54 * (Self::size(&this) as f32));

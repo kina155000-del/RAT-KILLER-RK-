@@ -68,7 +68,7 @@ func run()->void:
 	var low_detail_fits:=true
 	for id in BASE:
 		var prev:Array=BASE[id]
-		var stats:Dictionary=RKRules.SPECIES[id]
+		var stats:Dictionary=RKRules.species()[id]
 		var size:float=stats.size
 		var expected:float=.37*.70 if id=="mouse" else .72*.70
 		check(is_equal_approx(size,expected),"same adult body size; mouse smaller "+id)
@@ -114,7 +114,7 @@ func run()->void:
 	await ticks()
 	var stage:RKHouse=game.stage
 	var old:float=float(BASE.tank[0])*.70
-	var current:float=RKRules.SPECIES.common.size
+	var current:float=RKRules.species().common.size
 	var expanded:=0
 	var monotonic:=true
 	var physically_new:=false
@@ -130,7 +130,7 @@ func run()->void:
 			if after and not physically_new and free_shape(p,current) and not free_shape(p,old):physically_new=true
 	check(monotonic and expanded>0 and physically_new,"smaller clearance opens real navigable and physical floor positions")
 	print("RK SIZE NEW CLEAR POSITIONS ",expanded," monotonic=",monotonic," physical_gain=",physically_new)
-	var mouse_size:float=RKRules.SPECIES.mouse.size
+	var mouse_size:float=RKRules.species().mouse.size
 	var hole:Dictionary=stage.rat_passages[0]
 	check(stage.rat_clear_at(hole.center,mouse_size) and not stage.clear_at(hole.center),"smaller mouse can use authored arch, player still blocked")
 	check(not stage.rat_navigation.route(hole.a,hole.b,mouse_size).is_empty(),"actual size-aware navigation route")
