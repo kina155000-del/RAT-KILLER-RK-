@@ -1,0 +1,51 @@
+name: RK combat robot showcase only
+on:
+  push:
+    branches: ['qa/rk-combat-showcase']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare exact Godot and display
+        shell: bash
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          mkdir -p preview
+          touch preview/.gdignore
+          godot --version
+          godot --headless --editor --import --quit > preview/import.log 2>&1
+          if grep -E 'SCRIPT ERROR|Parse Error' preview/import.log; then exit 1; fi
+      - name: Real three evolution robot showcase and helper choice
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa="$(mktemp -d)"
+          RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa" LIBGL_ALWAYS_SOFTWARE=1 timeout -k 20s 540s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/preview/combat.avi" --path . res://tests/combat_showcase.tscn 2>&1 | tee preview/showcase.log
+          for i in 1 2 3; do grep -Fx "RK COMBAT SHOWCASE actual catalog tier $i" preview/showcase.log; done
+          grep -Fx 'RK COMBAT SHOWCASE actual per-contract chooser' preview/showcase.log
+          grep -E '^RK COMBAT SHOWCASE actual pulse visuals [3-9][0-9]*$' preview/showcase.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' preview/showcase.log; then exit 1; fi
+          ffmpeg -hide_banner -loglevel error -y -i preview/combat.avi -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart -an preview/RK_Robot_Combate.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=width,height,avg_frame_rate,nb_frames -of json preview/RK_Robot_Combate.mp4 | tee preview/metadata.json
+          ffmpeg -loglevel error -y -ss 3.9 -i preview/RK_Robot_Combate.mp4 -frames:v 1 preview/Combat_Catalog.png
+          ffmpeg -loglevel error -y -ss 6.4 -i preview/RK_Robot_Combate.mp4 -frames:v 1 preview/Mission_Helpers.png
+          ffmpeg -loglevel error -y -ss 9.3 -i preview/RK_Robot_Combate.mp4 -frames:v 1 preview/Combat_Job.png
+          rm preview/combat.avi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-combat-real-preview
+          path: |
+            preview/*.mp4
+            preview/*.png
+            preview/*.log
+            preview/*.json
+          if-no-files-found: warn
