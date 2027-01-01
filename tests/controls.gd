@@ -144,7 +144,7 @@ func run() -> void:
 				robot_cards.append(str(showroom.entries[index].id))
 		if f=="ABRIR ARMERÍA": break
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
-	check("ABRIR ARMERÍA" in seen and seen.size()>=4 and "collector" in robot_cards and "assistant" in robot_cards and "combat_assistant" in robot_cards,"TV traverses all three service robots and reaches armory link")
+	check("ABRIR ARMERÍA" in seen and seen.size()>=4 and robot_cards.size()==9 and "collector" in robot_cards and "assistant" in robot_cards and "combat_assistant" in robot_cards,"TV traverses all nine distinct service cards and reaches armory link")
 	var shop_scroll: ScrollContainer
 	for node in game.screen.find_children("*","ScrollContainer",true,false):
 		if node.name=="CatalogScroll": shop_scroll=node

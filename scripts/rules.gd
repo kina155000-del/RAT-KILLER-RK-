@@ -66,6 +66,16 @@ const TRAPS = {
 const TRAP_ORDER = ["snap", "glue", "cage", "shock", "arcade_bomb", "toxic_bait", "toxic_cloud"]
 const MAX_ACTIVE_TRAPS = 3
 # One upgrade table for every permanent improvement; level 1 is free.
+# Independent helper instances use the same tier costs and virtual roles.
+const HELPER_ROLES=["collector","assistant","combat_assistant"]
+const HELPER_SLOT_COUNT=3
+const HELPER_SLOT_PRICE_PERCENT=[100,160,240]
+
+static func helper_price(role:String,slot:int,tier:int)->int:
+	if role not in HELPER_ROLES or slot<0 or slot>=HELPER_SLOT_COUNT or tier<0 or tier>=3:return 0
+	var base:int=EQUIPMENT_UPGRADES[role].costs[tier]
+	return ceili(float(base*HELPER_SLOT_PRICE_PERCENT[slot])/100.0)
+
 const EQUIPMENT_UPGRADES = {
 	"bounty":{"name":"Tarifa por rata","values":[0.0,0.5,1.0,1.5,2.0,3.0],"costs":[100,250,500,900,1600]},
 	"contract":{"name":"Prima de contrato","values":[0,10,25,50,90,150],"costs":[80,200,450,900,1700]},

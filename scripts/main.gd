@@ -378,15 +378,18 @@ func options(parent: Node,items: Array,selected: int,change: Callable) -> Option
 	parent.add_child(opt)
 	return opt
 
-func helper_available(id:String)->bool:
-	return id in MISSION_HELPER_IDS and int(Profile.equipment_value(id))>0
+func helper_available(id:String,slot:int=0)->bool:
+	return id in MISSION_HELPER_IDS and slot>=0 and slot<RKRules.HELPER_SLOT_COUNT and Profile.helper_level(id,slot)>0
 
-func helper_selected(id:String)->bool:
-	return helper_available(id) and bool(helper_selection.get(id,true))
+func helper_slot_key(id:String,slot:int)->String:
+	return id if slot==0 else "%s:%d" % [id,slot]
 
-func set_helper_selection(id:String,enabled:bool)->bool:
-	if not helper_available(id):return false
-	helper_selection[id]=enabled
+func helper_selected(id:String,slot:int=0)->bool:
+	return helper_available(id,slot) and bool(helper_selection.get(helper_slot_key(id,slot),true))
+
+func set_helper_selection(id:String,enabled:bool,slot:int=0)->bool:
+	if not helper_available(id,slot):return false
+	helper_selection[helper_slot_key(id,slot)]=enabled
 	return true
 
 func open_match_setup()->void:
@@ -402,25 +405,28 @@ func repeat_match_setup()->void:
 
 func build_helper_chooser(list:VBoxContainer)->void:
 	label(list,"AYUDANTES PARA ESTA MISIÓN",18,GOLD)
-	var hint:=label(list,"Activa solo los que quieras llevar. No afecta tus compras ni mejoras.",15,MUTED)
+	var hint:=label(list,"Elige hasta tres de cada tipo. Los comprados empiezan activos; tus compras no cambian.",15,MUTED)
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var data:Dictionary={
-		"combat_assistant":{"name":"Ayudante de combate","tiers":RKRules.COMBAT_ASSISTANTS},
-		"collector":{"name":"Robot recolector","tiers":RKRules.COLLECTORS},
-		"assistant":{"name":"Asistente de transporte","tiers":RKRules.ASSISTANTS}
+		"combat_assistant":{"name":"Combate","tiers":RKRules.COMBAT_ASSISTANTS},
+		"collector":{"name":"Recolector","tiers":RKRules.COLLECTORS},
+		"assistant":{"name":"Transporte","tiers":RKRules.ASSISTANTS}
 	}
-	for id:String in MISSION_HELPER_IDS:
-		var tier:=int(Profile.equipment_value(id))
-		var toggle:=CheckButton.new()
-		toggle.name="MissionHelper_"+id
-		toggle.text="%s  ·  %s" % [data[id].name,data[id].tiers[tier].name if tier>0 else "NO CONTRATADO"]
-		toggle.custom_minimum_size.y=48
-		toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		toggle.disabled=not helper_available(id)
-		toggle.focus_mode=Control.FOCUS_NONE if toggle.disabled else Control.FOCUS_ALL
-		toggle.button_pressed=helper_selected(id)
-		toggle.toggled.connect(func(value:bool):set_helper_selection(id,value))
-		list.add_child(toggle)
+	# Keep the first three legacy controls in their established keyboard/TV order.
+	# Extra slots are shown by number; every owned helper has its own toggle.
+	for slot in RKRules.HELPER_SLOT_COUNT:
+		for id:String in MISSION_HELPER_IDS:
+			var tier:=Profile.helper_level(id,slot)
+			var toggle:=CheckButton.new()
+			toggle.name="MissionHelper_"+id+("" if slot==0 else "_"+str(slot))
+			toggle.text="%s #%d  ·  %s" % [data[id].name,slot+1,data[id].tiers[tier].name if tier>0 else "NO CONTRATADO"]
+			toggle.custom_minimum_size.y=48
+			toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			toggle.disabled=not helper_available(id,slot)
+			toggle.focus_mode=Control.FOCUS_NONE if toggle.disabled else Control.FOCUS_ALL
+			toggle.button_pressed=helper_selected(id,slot)
+			toggle.toggled.connect(func(value:bool):set_helper_selection(id,value,slot))
+			list.add_child(toggle)
 
 func show_match_setup() -> void:
 	var list := page("PREPARAR CONTRATO","La casa · Cocina, sala, dormitorio, cuarto de servicio y jardín")
@@ -506,9 +512,26 @@ func show_equipment_upgrades() -> void:
 	button(list,"ACADEMIA RK · ESPECIALIZACIONES",show_specializations,true)
 	for id in RKRules.EQUIPMENT_UPGRADES:
 		if RKRules.EQUIPMENT_UPGRADES[id].get("academy",false):continue
-		equipment_upgrade_row(list,id,show_equipment_upgrades)
+		if id in RKRules.HELPER_ROLES:
+			for slot in RKRules.HELPER_SLOT_COUNT:helper_upgrade_row(list,id,slot,show_equipment_upgrades)
+		else:equipment_upgrade_row(list,id,show_equipment_upgrades)
 	button(list,"VOLVER A ARMERÍA",show_armory)
 	focus_menu(list)
+
+func helper_upgrade_row(list:Node,role:String,slot:int,refresh:Callable)->void:
+	var tier:=Profile.helper_level(role,slot)
+	var price:=Profile.helper_upgrade_price(role,slot)
+	var lock:=Profile.helper_lock(role,slot)
+	var suffix:="%s #%d" % [RKRules.EQUIPMENT_UPGRADES[role].name,slot+1]
+	var desc:="Evolución %d/3 · %s" % [tier,RKRules.equipment_description(role,tier+1)]
+	if tier<3:desc+=" → "+RKRules.equipment_description(role,tier+2)
+	if not lock.is_empty():desc+=" · "+lock
+	var row:=item_row(list,suffix,desc)
+	var verb:="ADQUIRIR" if tier==0 else "EVOLUCIONAR"
+	var purchase:=button(row,"MÁXIMO" if tier>=3 else "%s · %d" % [verb,price],func(): Profile.upgrade_helper(role,slot,tier); refresh.call(),true)
+	purchase.name="Equipment_"+role+("" if slot==0 else "_"+str(slot))
+	RKCoin.mark_button(purchase,tier<3)
+	purchase.disabled=tier>=3 or Profile.coins<price or Profile.write_blocked or not lock.is_empty()
 
 func equipment_upgrade_row(list:Node,id:String,refresh:Callable)->void:
 	var data: Dictionary=RKRules.EQUIPMENT_UPGRADES[id]

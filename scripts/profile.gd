@@ -1,7 +1,7 @@
 extends Node
 
 const SAVE_PATH = "user://rk_profile_v1.json"
-const SCHEMA_VERSION = 10
+const SCHEMA_VERSION = 11
 const MAX_COUNTER = 9007199254740991 # Exact JSON integer range.
 var coins: float = 0.0
 var total_kills: int = 0
@@ -13,6 +13,8 @@ var all_missions_unlocked:=false
 var mastery:Array=RKMastery.empty() # best certified deliveries per difficulty/mode
 var weapon_seals:Dictionary={} # 15 distinct field endorsements per owned weapon
 var equipment: Dictionary = {}
+# Slot zero retains legacy equipment[role]. Only extra slot tiers are stored here.
+var helper_slots:Dictionary={}
 var weapons: Dictionary = {"broom":1}
 var suits: Array = ["basic"]
 var equipped_weapon: String = "broom"
@@ -44,7 +46,7 @@ func _ready() -> void:
 func _defaults() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":0.0,"total_kills":0,"matches":0,"wins":0,"career":RKRules.career_empty(),"all_missions_unlocked":false,"mastery":RKMastery.empty(),"weapon_seals":{},
 		"weapons":{"broom":1},"suits":["basic"],"equipped_weapon":"broom","equipped_suit":"basic",
-		"traps":["snap"],"equipped_trap":"snap","equipment":{},
+		"traps":["snap"],"equipped_trap":"snap","equipment":{},"helper_slots":{},
 		"controls":{},"performance_mode":true,"fps_limit":60,"render_percent":0,"performance_overlay":false,"vsync_enabled":true,"violence":2,"sensitivity":1.0,"quality":0 if OS.has_feature("mobile") else 1,
 		"touch":DisplayServer.is_touchscreen_available() and not OS.has_feature("android_tv"),"last_settled_session":0,"cargo_session":0,"cargo_reward":0.0,"cargo_delivered":0}
 
@@ -62,7 +64,7 @@ func _half(value: float) -> float:
 func _snapshot() -> Dictionary:
 	return {"schema_version":SCHEMA_VERSION,"coins":coins,"total_kills":total_kills,"matches":matches,"wins":wins,"career":career.duplicate(true),"all_missions_unlocked":all_missions_unlocked,"mastery":mastery.duplicate(true),"weapon_seals":weapon_seals.duplicate(true),
 		"weapons":weapons.duplicate(true),"suits":suits.duplicate(true),"equipped_weapon":equipped_weapon,"equipped_suit":equipped_suit,
-		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),
+		"traps":traps.duplicate(),"equipped_trap":equipped_trap,"equipment":equipment.duplicate(),"helper_slots":helper_slots.duplicate(true),
 		"controls":controls.duplicate(true),"performance_mode":performance_mode,"fps_limit":fps_limit,"render_percent":render_percent,"performance_overlay":performance_overlay,"vsync_enabled":vsync_enabled,"violence":violence,"sensitivity":sensitivity,"quality":quality,"touch":touch,"last_settled_session":last_settled_session,"cargo_session":cargo_session,"cargo_reward":cargo_reward,"cargo_delivered":cargo_delivered}
 
 func _apply(data: Dictionary) -> void:
@@ -80,6 +82,7 @@ func _apply(data: Dictionary) -> void:
 	equipped_suit=data.equipped_suit
 	traps=data.traps.duplicate()
 	equipment=data.get("equipment",{}).duplicate()
+	helper_slots=data.get("helper_slots",{}).duplicate(true)
 	equipped_trap=data.equipped_trap
 	sensitivity=data.sensitivity
 	quality=data.quality
@@ -165,6 +168,18 @@ func _read_candidate(path: String) -> Dictionary:
 		for id in RKRules.EQUIPMENT_UPGRADES:
 			if saved_equipment.has(id):
 				data.equipment[id]=_whole(saved_equipment[id],1,1,RKRules.EQUIPMENT_UPGRADES[id].values.size())
+	# Schema 10 and earlier only owned the legacy slot zero. Never fabricate extra helpers.
+	var saved_helpers:Variant=raw.get("helper_slots",{})
+	if version>=11 and saved_helpers is Dictionary:
+		for role in RKRules.HELPER_ROLES:
+			if int(data.equipment.get(role,1))<=1:continue
+			var raw_slots:Variant=saved_helpers.get(role,[])
+			if not raw_slots is Array:continue
+			var extra:Array[int]=[0,0]
+			for i in mini(2,raw_slots.size()):
+				if i>0 and extra[i-1]==0:break
+				extra[i]=_whole(raw_slots[i],0,0,3)
+			if extra[0]>0:data.helper_slots[role]=extra
 	var loaded_suits: Variant=raw.get("suits",[])
 	if loaded_suits is Array:
 		for id in RKRules.SUIT_ORDER:
@@ -406,6 +421,43 @@ func equipment_level(id: String) -> int:
 func equipment_value(id: String) -> Variant:
 	return RKRules.equipment_value(id,equipment_level(id))
 
+func helper_level(role:String,slot:int)->int:
+	if role not in RKRules.HELPER_ROLES or slot<0 or slot>=RKRules.HELPER_SLOT_COUNT:return 0
+	if slot==0:return clampi(equipment_level(role)-1,0,3)
+	var extra:Array=helper_slots.get(role,[0,0])
+	return clampi(int(extra[slot-1]),0,3) if extra.size()>=slot else 0
+
+func helper_levels(role:String)->Array[int]:
+	var levels:Array[int]=[]
+	for slot in RKRules.HELPER_SLOT_COUNT:levels.append(helper_level(role,slot))
+	return levels
+
+func helper_upgrade_price(role:String,slot:int)->int:
+	return RKRules.helper_price(role,slot,helper_level(role,slot))
+
+func helper_lock(role:String,slot:int)->String:
+	if role not in RKRules.HELPER_ROLES or slot<0 or slot>=RKRules.HELPER_SLOT_COUNT:return "Ayudante no válido."
+	var tier:=helper_level(role,slot)
+	if tier>=3:return ""
+	if slot>0 and helper_level(role,slot-1)==0:return "Adquiere primero el ayudante #%d." % slot
+	var license:=maxi(slot,RKRules.equipment_license(role,tier+1))
+	if unlocked_difficulty()<license:return "Requiere licencia "+RKRules.DIFFICULTIES[license].name
+	return equipment_lock(role,tier+1)
+
+func upgrade_helper(role:String,slot:int,expected_tier:int=-1)->bool:
+	if role not in RKRules.HELPER_ROLES or slot<0 or slot>=RKRules.HELPER_SLOT_COUNT or active_session!=0:return false
+	var tier:=helper_level(role,slot)
+	if tier>=3 or (expected_tier!=-1 and expected_tier!=tier) or not helper_lock(role,slot).is_empty():return false
+	var cost:=helper_upgrade_price(role,slot)
+	if cost<=0 or coins<cost:return false
+	if slot==0:return upgrade_equipment(role,tier+1)
+	var before:=_snapshot()
+	var extra:Array[int]=[helper_level(role,1),helper_level(role,2)]
+	extra[slot-1]=tier+1
+	helper_slots[role]=extra
+	coins-=cost
+	return _commit(before)
+
 func upgrade_equipment(id: String, expected_level: int=-1) -> bool:
 	if not RKRules.EQUIPMENT_UPGRADES.has(id):return false
 	var level:=equipment_level(id)
@@ -560,6 +612,7 @@ func redeem_secret_code(raw_code: String) -> Dictionary:
 		traps=RKRules.TRAP_ORDER.duplicate()
 		for id in RKRules.EQUIPMENT_UPGRADES:
 			equipment[id]=RKRules.EQUIPMENT_UPGRADES[id].values.size()
+		for role in RKRules.HELPER_ROLES:helper_slots[role]=[3,3]
 	if not _commit(before):
 		return {"ok":false,"message":save_error if not save_error.is_empty() else "No se pudo guardar el canje."}
 	if code=="RKALL":

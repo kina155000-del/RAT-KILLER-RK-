@@ -14,6 +14,8 @@ var entries: Array[Dictionary]=[]
 var cards: Array[Button]=[]
 var selected_index:=0
 var selection_locked:=false
+var robot_buy_frame:int=-1
+var robot_buy_id:String=""
 var scroll: ScrollContainer
 var preview: SubViewport
 var preview_container: SubViewportContainer
@@ -63,8 +65,10 @@ func open(owner: Node, previous_id: String = "") -> void:
 	for id in RKRules.TRAP_ORDER:
 		entries.append({"id":id,"kind":"trap"})
 	entries.append({"id":"slot","kind":"slot"})
-	for id in ["collector","assistant","combat_assistant"]:
-		entries.append({"id":id,"kind":"robot"})
+	for role in RKRules.HELPER_ROLES:
+		for slot in RKRules.HELPER_SLOT_COUNT:
+			var id:String=role if slot==0 else role+"_slot"+str(slot+1)
+			entries.append({"id":id,"kind":"robot","role":role,"slot":slot})
 	for i in entries.size():
 		if entries[i].id==previous_id:
 			selected_index=i
@@ -146,8 +150,9 @@ func _build() -> void:
 			text(list,"01   ARMAS" if i==0 else "02   TRAJES",13,GOLD)
 		elif i==RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size():
 			text(list,"03   TRAMPAS",13,GOLD)
-		elif entries[i].kind=="robot" and entries[i-1].kind!="robot":
-			text(list,"04   ROBOTS DE SERVICIO",13,GOLD)
+		elif entries[i].kind=="robot" and (entries[i-1].kind!="robot" or entries[i-1].get("role","")!=entries[i].role):
+			var names:Dictionary={"collector":"04   RECOLECTORES","assistant":"05   TRANSPORTE","combat_assistant":"06   COMBATE"}
+			text(list,names[entries[i].role],13,GOLD)
 		var item:=entries[i]
 		var b:=btn(list,"",func(): _select(i))
 		b.name="Catalog_"+item.id
@@ -289,21 +294,22 @@ func _slot_price() -> int:
 	var level:=Profile.equipment_level("trap_slots")
 	return costs[level-1] if level<=costs.size() else 0
 
-func _robot_price(id:String)->int:
-	var costs:Array=RKRules.EQUIPMENT_UPGRADES[id].costs
-	var level:=Profile.equipment_level(id)
-	return costs[level-1] if level<=costs.size() else 0
+func _robot_price(item:Dictionary)->int:
+	return Profile.helper_upgrade_price(str(item.role),int(item.slot))
 
 func _lock(item: Dictionary) -> String:
-	if item.kind=="robot":return Profile.equipment_lock(item.id,Profile.equipment_level(item.id)) if _robot_price(item.id)>0 else ""
+	if item.kind=="robot":return Profile.helper_lock(str(item.role),int(item.slot)) if _robot_price(item)>0 else ""
 	if item.kind in ["weapon","suit"]:
 		return RKRules.locked_by(_entry_data(item),Profile.total_kills,Profile.unlocked_difficulty())
 	return ""
 
 func _entry_data(item: Dictionary) -> Dictionary:
 	if item.kind=="robot":
-		if item.id=="combat_assistant":return {"name":"Robot de combate RK-T","price":_robot_price(item.id),"description":"Tanque robot ficticio: avanza sobre ruedas y emite pulsos de energía contra roedores activos. No recoge ni entrega bolsas."}
-		return {"name":"Robot recolector RK-C" if item.id=="collector" else "Robot logístico RK-L3","price":_robot_price(item.id),"description":"Recoge los roedores ya abatidos, llena bolsas y las deja en el suelo. No genera monedas sin entrega." if item.id=="collector" else "Evolución final del asistente de logística. Recoge bolsas del suelo y las transporta a la camioneta. No recoge roedores."}
+		var role:String=item.role
+		var number:=int(item.slot)+1
+		var suffix:=" #%d" % number
+		if role=="combat_assistant":return {"name":"Robot de combate RK-T"+suffix,"price":_robot_price(item),"description":"Ayudante ficticio individual: pulsa energía contra roedores activos. No recoge ni entrega bolsas."}
+		return {"name":("Robot recolector RK-C" if role=="collector" else "Robot logístico RK-L")+suffix,"price":_robot_price(item),"description":"Recoge los roedores ya abatidos, llena bolsas y las deja en el suelo. No genera monedas sin entrega." if role=="collector" else "Recoge bolsas del suelo y las transporta a la camioneta. No recoge roedores."}
 	if item.kind=="slot":
 		return {"name":"Trampa adicional","price":_slot_price(),"description":"Lleva una trampa más a la casa, del tipo que quieras. Cada una cuesta igual o más que la anterior."}
 	if item.kind=="trap":
@@ -311,7 +317,7 @@ func _entry_data(item: Dictionary) -> Dictionary:
 	return RKRules.WEAPONS[item.id] if item.kind=="weapon" else RKRules.SUITS[item.id]
 
 func _owned(item: Dictionary) -> bool:
-	if item.kind=="robot":return _robot_price(item.id)==0
+	if item.kind=="robot":return Profile.helper_level(str(item.role),int(item.slot))>=3
 	if item.kind=="slot":
 		return _slots()>=_slot_limit()
 	if item.kind=="trap":
@@ -353,8 +359,8 @@ func _show_model(item: Dictionary) -> void:
 		product=Node3D.new()
 		display_model.add_child(product)
 		var art=preload("res://scripts/robot_art.gd")
-		if item.id=="collector":art.collector(product)
-		elif item.id=="combat_assistant":art.combat(product,mini(Profile.equipment_level(item.id),3))
+		if item.role=="collector":art.collector(product)
+		elif item.role=="combat_assistant":art.combat(product,mini(Profile.helper_level(str(item.role),int(item.slot))+1,3))
 		else:art.logistics(product)
 		product.rotation.y=PI*.78
 	elif item.kind in ["trap","slot"]:
@@ -403,7 +409,7 @@ func _refresh() -> void:
 		if x.kind=="slot":
 			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · LLEVAS %d" % [data.price,_slots()]
 		elif x.kind=="robot":
-			indicator="MÁXIMO" if _owned(x) else "%d MONEDAS · NIVEL %d/3" % [data.price,Profile.equipment_level(x.id)-1]
+			indicator="MÁXIMO" if _owned(x) else ("%d MONEDAS · NIVEL %d/3" % [data.price,Profile.helper_level(str(x.role),int(x.slot))] if _lock(x).is_empty() else "BLOQUEADO · %d MONEDAS" % data.price)
 		cards[i].text="%s\n%s%s" % [data.name,(">  " if i==selected_index else ""),indicator]
 		var frame:=StyleBoxFlat.new()
 		frame.bg_color=Color(0.19,0.22,0.17) if i==selected_index else Color(0.095,0.145,0.15)
@@ -436,13 +442,13 @@ func _refresh() -> void:
 		stats.text="LLEVAS    %d\nLÍMITE    %d" % [_slots(),_slot_limit()]
 	elif item.kind=="robot":
 		description.text=item_data.description
-		var tier:=Profile.equipment_level(item.id)-1
+		var tier:=Profile.helper_level(str(item.role),int(item.slot))
 		var display_tier:=mini(tier+1,3)
-		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.id=="collector" else (RKRules.COMBAT_ASSISTANTS[display_tier] if item.id=="combat_assistant" else RKRules.ASSISTANTS[display_tier])
+		var worker:Dictionary=RKRules.COLLECTORS[display_tier] if item.role=="collector" else (RKRules.COMBAT_ASSISTANTS[display_tier] if item.role=="combat_assistant" else RKRules.ASSISTANTS[display_tier])
 		stats.text="EVOLUCIÓN    %d / 3\n%s    %s\nVELOCIDAD    %.2f m/s" % [tier,"ACTUAL" if tier==3 else "SIGUIENTE",worker.name,worker.speed]
-		if item.id=="collector":
+		if item.role=="collector":
 			stats.text+="\nRECOGIDA    %.2f s\nBOLSAS    AL SUELO" % worker.delay
-		elif item.id=="combat_assistant":
+		elif item.role=="combat_assistant":
 			stats.text+="\nDAÑO    %d\nINTERVALO    %.2f s" % [worker.damage,worker.interval]
 		else:
 			stats.text+="\nCARGA    %d bolsas" % worker.bags
@@ -461,15 +467,15 @@ func _refresh() -> void:
 		action.text="MÁXIMO" if owned else "COMPRAR · %d" % item_data.price
 		action.disabled=owned or Profile.coins<item_data.price or Profile.write_blocked
 	if item.kind=="robot":
-		var tier:=Profile.equipment_level(item.id)-1
-		ownership.text="EVOLUCIÓN %d / 3" % tier if tier>0 else "DISPONIBLE"
+		var tier:=Profile.helper_level(str(item.role),int(item.slot))
+		ownership.text="AYUDANTE #%d · EVOLUCIÓN %d / 3" % [int(item.slot)+1,tier] if tier>0 else "AYUDANTE #%d · SIN ADQUIRIR" % (int(item.slot)+1)
 		price_label.text="MÁXIMO" if owned else "%d MONEDAS" % item_data.price
-		action.text="MÁXIMO" if owned else ("%s · %d" % [("ADQUIRIR" if item.id=="collector" else "CONTRATAR") if tier==0 else "EVOLUCIONAR",item_data.price])
+		action.text="MÁXIMO" if owned else ("%s · %d" % [("ADQUIRIR" if item.role=="collector" else "CONTRATAR") if tier==0 else "EVOLUCIONAR",item_data.price])
 		action.disabled=owned or Profile.coins<item_data.price or Profile.write_blocked
 	var lock:=_lock(item)
 	if not owned and not lock.is_empty():
 		ownership.text="BLOQUEADO"
-		action.text="BLOQUEADO"
+		action.text="BLOQUEADO · %d" % item_data.price if item.kind=="robot" else "BLOQUEADO"
 		action.disabled=true
 	upgrade_action.visible=item.kind=="weapon" and owned
 	var upgrade_cost:=0
@@ -514,7 +520,13 @@ func _buy_or_equip() -> void:
 	if item.kind=="slot":
 		result=Profile.upgrade_equipment("trap_slots",Profile.equipment_level("trap_slots"))
 	elif item.kind=="robot":
-		result=Profile.upgrade_equipment(item.id,Profile.equipment_level(item.id))
+		# A queued duplicate press from the same UI frame must not buy the next tier.
+		var frame:=Engine.get_process_frames()
+		if robot_buy_frame==frame and robot_buy_id==item.id:
+			selection_locked=false
+			return
+		robot_buy_frame=frame;robot_buy_id=item.id
+		result=Profile.upgrade_helper(str(item.role),int(item.slot),Profile.helper_level(str(item.role),int(item.slot)))
 	elif item.kind=="trap":
 		result=Profile.equip_trap(item.id) if _owned(item) else Profile.buy_trap(item.id)
 	elif item.kind=="weapon":
@@ -523,7 +535,7 @@ func _buy_or_equip() -> void:
 		result=Profile.equip_suit(item.id) if _owned(item) else Profile.buy_suit(item.id)
 	if result:
 		game.refresh_avatar()
-		if item.kind=="robot" and item.id=="combat_assistant":_show_model(item)
+		if item.kind=="robot" and item.role=="combat_assistant":_show_model(item)
 	_refresh()
 	if result:
 		notice.text="Equipo listo. Guardado en tu perfil."

@@ -14,8 +14,8 @@ func check(ok:bool,label:String)->void:
 func _ready()->void:call_deferred("run")
 func tick(n:int=3)->void:
 	for i in n:await get_tree().process_frame
-func toggle(id:String)->CheckButton:
-	return game.screen.find_child("MissionHelper_"+id,true,false) as CheckButton
+func toggle(id:String,slot:int=0)->CheckButton:
+	return game.screen.find_child("MissionHelper_"+id+("" if slot==0 else "_"+str(slot)),true,false) as CheckButton
 func btn(text_value:String)->Button:
 	for button:Button in game.screen.find_children("*","Button",true,false):
 		if button.text==text_value:return button
@@ -44,12 +44,14 @@ func click(control:Control)->void:
 		await tick(2)
 func all_on()->bool:
 	for id in IDS:
-		var b:=toggle(id)
-		if b==null or b.disabled or not b.button_pressed or not game.helper_selected(id):return false
+		for slot in RKRules.HELPER_SLOT_COUNT:
+			var b:=toggle(id,slot)
+			if b==null or b.disabled or not b.button_pressed or not game.helper_selected(id,slot):return false
 	return true
 func all_off()->bool:
 	for id in IDS:
-		if toggle(id).button_pressed or game.helper_selected(id):return false
+		for slot in RKRules.HELPER_SLOT_COUNT:
+			if toggle(id,slot).button_pressed or game.helper_selected(id,slot):return false
 	return true
 
 func start_selected()->void:
@@ -60,6 +62,9 @@ func start_selected()->void:
 	assert(game.state=="arrival")
 	await Helper.arrival(game)
 func actual_subset(expected:Array)->bool:
+	for id in IDS:
+		var expected_slots:Array=[0] if id in expected else []
+		if game.active_helper_slots.get(id,[])!=expected_slots:return false
 	return is_instance_valid(game.combat_helper)==("combat_assistant" in expected) and is_instance_valid(game.cleanup.collector)==("collector" in expected) and is_instance_valid(game.cleanup.assistant)==("assistant" in expected)
 func finish_and_repeat()->void:
 	# Use the real board/departure and retry controls; keep a deterministic
@@ -88,9 +93,10 @@ func run()->void:
 	await tick()
 	var disabled:=true
 	for id in IDS:
-		var b:=toggle(id)
-		disabled=disabled and b!=null and b.disabled and b.focus_mode==Control.FOCUS_NONE and not b.button_pressed and b.text.contains("NO CONTRATADO")
-	check(disabled,"all three unowned helpers are disabled and clearly labelled")
+		for slot in RKRules.HELPER_SLOT_COUNT:
+			var b:=toggle(id,slot)
+			disabled=disabled and b!=null and b.disabled and b.focus_mode==Control.FOCUS_NONE and not b.button_pressed and b.text.contains("NO CONTRATADO")
+	check(disabled,"all nine unowned helper slots are disabled and clearly labelled")
 	check(not game.set_helper_selection("collector",true) and not game.set_helper_selection("assistant",true) and not game.set_helper_selection("combat_assistant",true),"direct attempt cannot select unowned helpers")
 	await start_selected()
 	check(actual_subset([]),"unowned helpers never spawn through actual mission entry")
@@ -99,6 +105,7 @@ func run()->void:
 	game.show_lobby()
 	check(Profile.redeem_secret_code("RKMAX").ok,"existing upgrade code buys all helpers")
 	var equipment:=Profile.equipment.duplicate()
+	var extra_slots:=Profile.helper_slots.duplicate(true)
 	game.open_match_setup()
 	await tick()
 	check(all_on(),"fresh prepare contract enables all owned helpers by default")
@@ -111,7 +118,10 @@ func run()->void:
 	await pad(JOY_BUTTON_A)
 	check(not toggle("collector").button_pressed and not game.helper_selected("collector"),"TV A toggles collector")
 	await click(toggle("assistant"))
-	check(all_off(),"touch-emulated mouse click independently toggles transport")
+	var transport_off:=not game.helper_selected("assistant",0)
+	for id in IDS:
+		for slot in range(1,RKRules.HELPER_SLOT_COUNT):toggle(id,slot).button_pressed=false
+	check(transport_off and all_off(),"touch-emulated click and independent extra-slot toggles opt out all nine")
 	var opts:Array=game.screen.find_children("*","OptionButton",true,false)
 	opts[1].select(1)
 	opts[1].item_selected.emit(1)
@@ -120,15 +130,16 @@ func run()->void:
 	# Opt out of the assisted contract entirely.
 	await start_selected()
 	check(actual_subset([]),"all-off opted-out mission spawns neither robot nor combat assistant")
-	check(Profile.equipment==equipment,"mission options never sell or downgrade equipment")
+	check(Profile.equipment==equipment and Profile.helper_slots==extra_slots,"mission options never sell or downgrade any helper")
 	await finish_and_repeat()
 	check(all_on(),"repeat opens fresh selectable contract with default owned crew")
 	# Each independent selection must produce exactly one mission helper.
 	for only in IDS:
 		for id in IDS:
-			toggle(id).button_pressed=id==only
+			for slot in RKRules.HELPER_SLOT_COUNT:toggle(id,slot).button_pressed=id==only and slot==0
 		var exact:=true
-		for id in IDS:exact=exact and game.helper_selected(id)==(id==only)
+		for id in IDS:
+			for slot in RKRules.HELPER_SLOT_COUNT:exact=exact and game.helper_selected(id,slot)==(id==only and slot==0)
 		check(exact,"selected exactly "+only)
 		await start_selected()
 		check(actual_subset([only]),"actual mission spawns only "+only)
