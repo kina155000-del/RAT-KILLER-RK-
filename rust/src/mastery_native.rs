@@ -3,7 +3,7 @@ use crate::{RKRustCore,domain,to_career};
 use godot::prelude::*;
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
-struct RKMastery{}
+pub(crate) struct RKMastery{}
 #[godot_api]
 impl RKMastery{
     #[constant] const MAX_FIELD_MASK:i64=(1<<15)-1;
@@ -19,6 +19,6 @@ impl RKMastery{
     #[func] fn seal_bit(d:i64,m:i64)->i64{RKRustCore::seal_bit(d,m)}
     #[func] fn seals(mask:i64)->i64{RKRustCore::seals(mask)}
     #[func] fn field_rank(mask:i64)->i64{RKRustCore::field_rank(mask)}
-    #[func] fn field_text(mask:i64)->GString{RKRustCore::field_text(mask)}
+    #[func] pub(crate) fn field_text(mask:i64)->GString{RKRustCore::field_text(mask)}
     #[func] fn apply_field(stats:VarDictionary,mask:i64)->VarDictionary{RKRustCore::apply_field(stats,mask)}
 }

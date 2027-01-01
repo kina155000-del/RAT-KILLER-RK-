@@ -416,7 +416,7 @@ impl RKCoin {
             .cast()
     }
     #[func]
-    fn wrap(mut label: Gd<Label>, #[opt(default = 24)] pixels: i64) -> Gd<TextureRect> {
+    pub(crate) fn wrap(mut label: Gd<Label>, #[opt(default = 24)] pixels: i64) -> Gd<TextureRect> {
         let mut parent = label.get_parent().expect("attached label");
         let index = label.get_index();
         let mut row = HBoxContainer::new_alloc();
@@ -440,7 +440,7 @@ impl RKCoin {
         icon
     }
     #[func]
-    fn mark_button(mut button: Gd<Button>, monetary: bool, #[opt(default = 25)] pixels: i64) {
+    pub(crate) fn mark_button(mut button: Gd<Button>, monetary: bool, #[opt(default = 25)] pixels: i64) {
         if monetary {
             button.set_button_icon(&Self::texture());
         } else {

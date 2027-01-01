@@ -127,8 +127,8 @@ impl RKRules{
  #[func] pub(crate) fn weapon_stats(id:GString,level:i64)->VarDictionary{
     RKRustCore::weapon_stats(Self::weapons().get_or_nil(&id).to::<VarDictionary>().duplicate_shallow(),level)
  }
- #[func] fn upgrade_price(id:GString,level:i64)->i64{RKRustCore::upgrade_price(id,level)}
- #[func] fn locked_by(item:VarDictionary,kills:i64,#[opt(default=-1)] license:i64)->GString{
+ #[func] pub(crate) fn upgrade_price(id:GString,level:i64)->i64{RKRustCore::upgrade_price(id,level)}
+ #[func] pub(crate) fn locked_by(item:VarDictionary,kills:i64,#[opt(default=-1)] license:i64)->GString{
     let needed=read_i(&item,"rank");if Self::rank_index(kills)>=needed{
       let required=read_i(&item,"license");if license>=0&&license<required{let d=Self::difficulties().at(required as usize).to::<VarDictionary>();return GString::from(&format!("Requiere licencia {}",d.get_or_nil("name").to::<GString>()));}return GString::new();
     }

@@ -1275,3 +1275,5 @@ mod house_native;
 mod house_decor_native;
 
 mod neighborhood_native;
+
+mod shop_native;

@@ -28,7 +28,7 @@ pub fn visual_object()->Gd<Object>{RKVisuals::new_gd().upcast()}
 impl RKVisuals{
  #[func] fn character_scenes()->VarDictionary{cache("character_scenes")}
  #[func] fn weapon_scenes()->VarDictionary{cache("weapon_scenes")}
- #[func] fn virtual_trap_ids()->Array<GString>{VIRTUAL_IDS.into_iter().map(GString::from).collect()}
+ #[func] pub(crate) fn virtual_trap_ids()->Array<GString>{VIRTUAL_IDS.into_iter().map(GString::from).collect()}
  #[func] fn common_torso_extent()->Vector3{v(0.524,0.42304435,0.78)}
  #[func] pub(crate) fn material(color:Color,#[opt(default=0.8)] roughness:f64,#[opt(default=0.0)] emission:f64)->Gd<StandardMaterial3D>{
   let key=format!("{}{}{}",color.to_variant().stringify(),roughness.to_variant().stringify(),emission.to_variant().stringify());let mut cache=cache("materials");
@@ -59,7 +59,7 @@ impl RKVisuals{
    _=>{p!("box",v(0.,0.,-0.22),v(0.13,0.13,0.50),c(0.94,0.40,0.08));}
   }w
  }
- #[func] fn character_scene(path:GString)->Option<Gd<PackedScene>>{
+ #[func] pub(crate) fn character_scene(path:GString)->Option<Gd<PackedScene>>{
   let key=path.to_string();let mut cache=Self::character_scenes();if let Some(v)=cache.get(key.as_str()){return Some(v.to::<Gd<PackedScene>>());}
   let scene=asset::<PackedScene>(&key);if let Some(s)=scene.clone(){cache.set(key.as_str(),&s);}else{godot_error!("RK missing character scene: {key}");}scene
  }
@@ -77,7 +77,7 @@ impl RKVisuals{
    _=>{p!(model,"sphere",v(0.,0.23,0.),v(0.55,0.20,0.55),shell);p!(lamp,"sphere",v(0.,0.36,0.),v(0.33,0.25,0.33),accent,Vector3::ZERO,0.95);for i in 0..4{let a=TAU*i as f32/4.;p!(lamp,"sphere",v(a.cos()*0.18,0.45+0.045*a.sin(),a.sin()*0.18),v(0.18,0.16,0.18),c(0.81,0.62,1.),Vector3::ZERO,0.42);}p!(lamp,"sphere",v(0.,0.59,0.),v(0.22,0.16,0.22),c(0.88,0.73,1.),Vector3::ZERO,0.36);}
   }Some(model)
  }
- #[func] fn trap_model(id:GString)->Gd<Node3D>{
+ #[func] pub(crate) fn trap_model(id:GString)->Gd<Node3D>{
   if VIRTUAL_IDS.contains(&id.to_string().as_str()){return Self::virtual_trap_model(id).unwrap();}
   Self::character_scene(format!("res://assets/traps/trap_{id}.glb").as_str().into()).and_then(|s|s.instantiate()).and_then(|n|n.try_cast::<Node3D>().ok()).unwrap_or_else(Node3D::new_alloc)
  }
@@ -123,7 +123,7 @@ impl RKVisuals{
    }
   }
  }
- #[func] fn apply_suit_color(node:Gd<Node>,suit_id:GString){
+ #[func] pub(crate) fn apply_suit_color(node:Gd<Node>,suit_id:GString){
   if let Ok(mut mesh)=node.clone().try_cast::<MeshInstance3D>(){if let Some(data)=mesh.get_mesh(){let mut cache=cache("suit_materials");for index in 0..data.get_surface_count(){let Some(original)=data.surface_get_material(index).and_then(|m|m.try_cast::<StandardMaterial3D>().ok())else{continue;};if original.get_name()!="RK_SuitFabric"{continue;}
    let key=format!("{suit_id}:RK_SuitFabric");let mat=if let Some(m)=cache.get(key.as_str()){m.to::<Gd<StandardMaterial3D>>()}else{let mut m=duplicate(&original);let suit=RKRules::suits().get_or_nil(&suit_id).to::<VarDictionary>();m.set_albedo(suit.get_or_nil("color").to::<Color>());m.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR,true);cache.set(key.as_str(),&m);m};mesh.set_surface_override_material(index,&mat);
   }}}
