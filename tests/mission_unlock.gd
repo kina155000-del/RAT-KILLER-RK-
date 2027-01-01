@@ -124,7 +124,7 @@ func run()->void:
 	game.show_lobby()
 	await tick()
 	await enter(button_text("JUGAR  →"))
-	var setup_options:=game.screen.find_children("*","OptionButton",true,false)
+	var setup_options:Array[Node]=game.screen.find_children("*","OptionButton",true,false)
 	check(setup_options.size()>=2,"actual mission selector opened")
 	if setup_options.size()<2:complete();return
 	var diff_select:=setup_options[0] as OptionButton
