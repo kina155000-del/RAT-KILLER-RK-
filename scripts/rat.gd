@@ -92,8 +92,7 @@ var rng := RandomNumberGenerator.new()
 const Vertical=preload("res://scripts/rat_vertical.gd")
 var vertical:Vertical
 var ground_probe_clock:=0.0
-const Escape=preload("res://scripts/rat_escape.gd")
-var escape:Escape
+var escape:RKRustRatEscape
 var explore:RKRustRatExplore
 
 func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:bool=false) -> void:
@@ -109,7 +108,8 @@ func setup(id: String, stage: RKHouse, target: Node3D, factor: float, adaptive:b
 	stairs.bind_owner(self)
 	speed_factor = factor
 	rng.randomize()
-	escape=Escape.new(self)
+	escape=RKRustRatEscape.new()
+	escape.bind_owner(self)
 	explore=RKRustRatExplore.new()
 	explore.bind_owner(self,RKHouseLayout.ROOMS,RKHouseLayout.GOALS,Profile.performance_mode)
 	vertical.cooldown=rng.randf_range(2.0,4.0)
