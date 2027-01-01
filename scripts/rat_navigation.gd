@@ -57,7 +57,7 @@ func grid_for(rodent_size: float) -> RKRustNavGrid:
 		var tip:=hinge+basis*Vector3(door.leaf_width,0,0)
 		var begin:=Vector2(minf(hinge.x,tip.x),minf(hinge.z,tip.z))
 		var end:=Vector2(maxf(hinge.x,tip.x),maxf(hinge.z,tip.z))
-		_mark(grid,Rect2(begin,end-begin).grow(radius+RKDoor.THICKNESS*0.5))
+		_mark(grid,Rect2(begin,end-begin).grow(radius+RKDoor.thickness()*0.5))
 	grids[key]=grid
 	return grid
 

@@ -1223,3 +1223,5 @@ impl RKRustVehicle {
 }
 
 mod rat_body;
+
+mod scene_helpers;

@@ -172,7 +172,7 @@ func add_door(id: String,title: String,center: Vector3,width: float,yaw: float,s
 	navigation_doors.append(door)
 	# The square encloses the entire swing, including maximum small-query
 	# expansion. Actual pose/leaf clearance is still tested below.
-	var reach:=door.leaf_width+RKDoor.THICKNESS*.5+.6
+	var reach:=door.leaf_width+RKDoor.thickness()*.5+.6
 	var hinge:=Vector2(center.x,center.z)
 	door_footprints.append(Rect2(hinge-Vector2.ONE*reach,Vector2.ONE*reach*2.0))
 
@@ -853,7 +853,7 @@ func rat_clear_at(p: Vector3,rodent_size: float,predict_doors: bool=false) -> bo
 		if Profile.performance_mode and not door.near_footprint(p,radius):continue
 		if predict_doors:
 			var local:=Basis(Vector3.UP,door.closed_y+(door.swing if door.target_open else 0.0)).inverse()*(p-door.global_position)
-			if local.x>=-radius and local.x<=door.leaf_width+radius and absf(local.z)<=RKDoor.THICKNESS*0.5+radius:return false
+			if local.x>=-radius and local.x<=door.leaf_width+radius and absf(local.z)<=RKDoor.thickness()*0.5+radius:return false
 		elif door.blocks_point(p,radius):return false
 	return true
 

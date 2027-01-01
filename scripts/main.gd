@@ -631,7 +631,7 @@ func item_row(parent: Node,title_text: String,description: String,icon: Texture2
 		picture.texture = icon
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size = Vector2(34,34) if icon==RKCoin.TEXTURE else Vector2(104,104)
+		picture.custom_minimum_size = Vector2(34,34) if icon==RKCoin.texture() else Vector2(104,104)
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
 	var holder := vbox(row,3)
@@ -660,7 +660,7 @@ func show_shop() -> void:
 func show_stats() -> void:
 	var list := page("ESTADÍSTICAS","Tu historial local de exterminador.")
 	for pair in [["Monedas disponibles",RKRules.money(Profile.coins)],["Roedores eliminados",Profile.total_kills],["Misiones jugadas",Profile.matches],["Misiones completadas",Profile.wins]]:
-		var row := item_row(list,pair[0],str(pair[1]),RKCoin.TEXTURE if pair[0]=="Monedas disponibles" else null)
+		var row := item_row(list,pair[0],str(pair[1]),RKCoin.texture() if pair[0]=="Monedas disponibles" else null)
 		row.custom_minimum_size.y = 55
 	button(list,"EXPEDIENTE DE MAESTRÍA · %d/45 ESTRELLAS" % Profile.mastery_stars(),show_mastery,true)
 	label(list,"LICENCIAS DE CARRERA",19,GOLD)

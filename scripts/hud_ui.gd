@@ -333,7 +333,7 @@ func _draw() -> void:
 	if objective_rect.size.x<=0:return
 	if game.state=="driver":
 		panel_poly(coins_rect)
-		draw_texture_rect(RKCoin.TEXTURE,Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
+		draw_texture_rect(RKCoin.texture(),Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
 		return
 	panel_poly(objective_rect)
 	panel_poly(coins_rect)
@@ -343,17 +343,17 @@ func _draw() -> void:
 	var hc:=health_rect.position+Vector2(16,20)*scale_ui
 	draw_line(hc-Vector2(7,0)*scale_ui,hc+Vector2(7,0)*scale_ui,Color(0.43,0.86,0.69),2.5*scale_ui,true)
 	draw_line(hc-Vector2(0,7)*scale_ui,hc+Vector2(0,7)*scale_ui,Color(0.43,0.86,0.69),2.5*scale_ui,true)
-	draw_texture_rect(RKCoin.TEXTURE,Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
+	draw_texture_rect(RKCoin.texture(),Rect2(coins_rect.position+Vector2(8,27)*scale_ui,Vector2(35,35)*scale_ui),false)
 	var tc:=trap_rect.position+Vector2(21,24)*scale_ui
 	draw_polyline(PackedVector2Array([tc+Vector2(-10,-7)*scale_ui,tc+Vector2(10,-7)*scale_ui,tc+Vector2(13,6)*scale_ui,tc+Vector2(-13,6)*scale_ui,tc+Vector2(-10,-7)*scale_ui]),GOLD,1.7*scale_ui,true)
 	draw_line(tc+Vector2(0,-10)*scale_ui,tc+Vector2(0,0)*scale_ui,GOLD,1.7*scale_ui,true)
 	if gold!=null and not gold.text.is_empty():
 		panel_poly(gold_rect,GOLD)
-		draw_texture_rect(RKCoin.TEXTURE,Rect2(gold_rect.position+Vector2(3,3)*scale_ui,Vector2(26,26)*scale_ui),false)
+		draw_texture_rect(RKCoin.texture(),Rect2(gold_rect.position+Vector2(3,3)*scale_ui,Vector2(26,26)*scale_ui),false)
 	if notice!=null and not notice.text.is_empty():
 		panel_poly(notice_rect,GOLD)
 		if notice.text.begins_with("+") or notice.text.contains("MONEDAS"):
-			draw_texture_rect(RKCoin.TEXTURE,Rect2(notice_rect.position+Vector2(7,4)*scale_ui,Vector2(29,29)*scale_ui),false)
+			draw_texture_rect(RKCoin.texture(),Rect2(notice_rect.position+Vector2(7,4)*scale_ui,Vector2(29,29)*scale_ui),false)
 	if reload_progress>0.0:
 		var rr:=Rect2(weapon_rect.position+Vector2(13,73)*scale_ui,Vector2(220*reload_progress,3)*scale_ui)
 		draw_rect(rr,GOLD)

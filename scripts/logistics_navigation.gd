@@ -356,7 +356,7 @@ func _door_clear(p:Vector3)->bool:
 		# Plan around the open leaf. The assistant opens a closed door only
 		# when approaching its actual doorway; no remote opening or phasing.
 		var local:=Basis(Vector3.UP,door.closed_y+door.swing).inverse()*(p-door.global_position)
-		if local.x>=-RADIUS and local.x<=door.leaf_width+RADIUS and absf(local.z)<RKDoor.THICKNESS*.5+RADIUS:return false
+		if local.x>=-RADIUS and local.x<=door.leaf_width+RADIUS and absf(local.z)<RKDoor.thickness()*.5+RADIUS:return false
 	return true
 
 # The ramp is a continuous physical slope, not a sideways step. Ground
