@@ -96,7 +96,7 @@ jobs:
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_logistics_tiers_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/logistics_tiers.tscn 2>&1 | tee logs/logistics-tiers.log
           grep -Fx 'RK LOGISTICS TIERS 23/23' logs/logistics-tiers.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_collector_qa" timeout -k 10s 180s godot --headless --fixed-fps 60 --path . res://tests/collector_robot.tscn 2>&1 | tee logs/collector-robot.log
-          grep -Fx 'RK COLLECTOR ROBOT 28/28' logs/collector-robot.log
+          grep -Fx 'RK COLLECTOR ROBOT 31/31' logs/collector-robot.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_vehicle_qa" timeout -k 10s 180s godot --headless --path . res://tests/vehicle_extraction.tscn 2>&1 | tee logs/vehicle.log
           grep -Fx 'RK VEHICLE CHECKS 28/28' logs/vehicle.log
           RK_ISOLATED_TEST=1 XDG_DATA_HOME="$qa/rk_crouch_qa" timeout -k 10s 180s godot --headless --path . res://tests/crouch.tscn 2>&1 | tee logs/crouch.log

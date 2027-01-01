@@ -271,6 +271,7 @@ func collector_pickup(id:int,who:Node3D)->int:
 	return bag_id
 
 func collector_drop_safe(point:Vector3,ignore:int)->bool:
+	if not point.is_finite():return false
 	if not stage.clear_floor_item(point,.29,true) or not bag_space_clear(point,ignore):return false
 	var volume:=SphereShape3D.new()
 	volume.radius=.265

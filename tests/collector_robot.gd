@@ -88,12 +88,40 @@ func run()->void:
 		ids.append(defeated(near+Vector3(float(i%3)*.09,0,float(i/3)*.10)))
 	var first_id:=ids[0]
 	check(clean.collector_pickup(first_id,carrier)==0 and clean.collector_pickup(first_id,game.player)==0,"only dedicated collector can use collector ledger API")
+	check(not clean.collector_drop_safe(Vector3.INF,0),"nonfinite drop query rejected before physics")
 	robot.set_physics_process(true)
 	var saw_flight:=false
-	for i in 1200:
+	var obstruction:StaticBody3D
+	var reserved:=false
+	var recovered:=false
+	var obstacle_added:=false
+	for i in 1600:
 		await get_tree().physics_frame
-		for flight in clean.flying.values():saw_flight=saw_flight or flight.get("collector",false)
+		for id in clean.flying:
+			var flight:Dictionary=clean.flying[id]
+			if not flight.get("collector",false):continue
+			saw_flight=true
+			if not obstacle_added:
+				obstacle_added=true
+				reserved=not clean.bag_space_clear(flight.target)
+				# A new solid obstacle intrudes after release. The real physics
+				# contact must restore the same manifest, then permit a retry.
+				obstruction=StaticBody3D.new()
+				obstruction.collision_layer=1
+				game.world.add_child(obstruction)
+				obstruction.global_position=flight.target+Vector3.UP*.45
+				var shape:=CollisionShape3D.new()
+				var box:=BoxShape3D.new()
+				box.size=Vector3(.54,.90,.54)
+				shape.shape=box
+				obstruction.add_child(shape)
+		if is_instance_valid(obstruction) and robot.active_bag!=0 and robot.pending_bag==0:
+			recovered=clean.bags[robot.active_bag].state=="collector" and clean.bags[robot.active_bag].units==12 and clean.delivered==0
+			obstruction.queue_free()
+			obstruction=null
 		if robot.dropped_bags>=1:break
+	check(reserved,"in-flight target reserved against competing floor bags")
+	check(recovered,"new obstruction restores full manifest and allows real retry")
 	print("COLLECTOR near ",robot.global_position," bags=",clean.bags.size()," collected=",robot.collected_rods," dropped=",robot.dropped_bags)
 	check(robot.collected_rods==6 and saw_flight and robot.dropped_bags==1,"six common rodents packed into one full bag and visibly thrown")
 	check(clean.bags.size()==1 and clean.bags[1].units==12 and clean.bags[1].state=="floor" and clean.bags[1].ids.size()==6,"exact one full reusable manifest")
