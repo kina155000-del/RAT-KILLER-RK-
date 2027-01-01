@@ -1251,3 +1251,5 @@ mod startup_native;
 mod input_bindings_native;
 
 mod rules_native;
+
+mod house_pictures_native;
