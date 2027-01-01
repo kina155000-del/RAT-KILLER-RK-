@@ -31,7 +31,7 @@ func run() -> void:
 	check(overlap_count(district.lots)==0,"residential parcel footprints are not stacked")
 	var placement:=true
 	for r in district.lots:
-		placement=placement and not RKNeighborhood.YARD.intersects(r)
+		placement=placement and not RKNeighborhood.yard().intersects(r)
 		for road in district.roads:
 			if road.intersects(r):
 				var intersection:=road.intersection(r)
@@ -45,7 +45,7 @@ func run() -> void:
 	check(district.pole_count>=24 and district.parked_count>=8 and district.urban_props>=80,"lamps, parked vehicles and populated urban fixtures")
 	var clear:=true
 	for r in district.upright:
-		if r.intersects(RKNeighborhood.EXTRACTION_LANE):
+		if r.intersects(RKNeighborhood.extraction_lane()):
 			clear=false
 			print("Vehicle route obstruction: ",r)
 	check(clear,"extraction travel and parking lane has no upright scenery")

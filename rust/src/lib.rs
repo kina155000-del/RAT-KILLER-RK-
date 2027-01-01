@@ -1273,3 +1273,5 @@ mod robot_art_native;
 mod house_native;
 
 mod house_decor_native;
+
+mod neighborhood_native;
