@@ -220,6 +220,28 @@ func _remove(path: String) -> Error:
 		return OK
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
+# Read back exactly the bytes we attempted to persist, then validate the schema
+# and compare every semantic field. Godot 4.4.1 JSON conversion can alter the
+# final binary digit of the HSlider's floating point value (e.g. 0.900...013
+# -> 0.900...002), which previously rejected any transaction after that change.
+# Only that sub-picounit camera sensitivity difference is normalized; currency,
+# inventory, controls, career, journal and all other fields remain exact.
+func _verify_written_snapshot(path:String,encoded:String,data:Dictionary,write_error:Error) -> Dictionary:
+	if write_error!=OK or FileAccess.get_file_as_string(path)!=encoded:
+		return {}
+	var verified:=_read_candidate(path)
+	if verified.status!="valid":
+		return {}
+	var candidate:Dictionary=verified.data
+	var restored_sensitivity:float=candidate.sensitivity
+	var expected_sensitivity:float=data.sensitivity
+	if not is_finite(expected_sensitivity) or absf(restored_sensitivity-expected_sensitivity)>0.000000000001:
+		return {}
+	candidate.sensitivity=expected_sensitivity
+	if candidate!=data:
+		return {}
+	return {"sensitivity":restored_sensitivity}
+
 func save_profile() -> bool:
 	if write_blocked:
 		return _fail(profile_warning)
@@ -238,12 +260,13 @@ func save_profile() -> bool:
 	var file:=FileAccess.open(temporary,FileAccess.WRITE)
 	if file==null:
 		return _fail("No se pudo escribir el perfil temporal.")
-	file.store_string(JSON.stringify(data))
+	var encoded:=JSON.stringify(data,"",true,true)
+	file.store_string(encoded)
 	file.flush()
 	var error:=file.get_error()
 	file.close()
-	var verified:=_read_candidate(temporary)
-	if error!=OK or verified.status!="valid" or verified.data!=data:
+	var verified:=_verify_written_snapshot(temporary,encoded,data,error)
+	if verified.is_empty():
 		_remove(temporary)
 		return _fail("No se pudo verificar el perfil temporal.")
 	# Keep the previous valid profile until its replacement is safely written.
@@ -266,6 +289,8 @@ func save_profile() -> bool:
 		if not FileAccess.file_exists(SAVE_PATH) and _read_candidate(SAVE_PATH+".bak").status=="valid":
 			_rename(SAVE_PATH+".bak",SAVE_PATH)
 		return _fail("No se pudo confirmar el guardado. Inténtalo de nuevo.")
+	# Keep memory in sync with the confirmed on-disk representation.
+	sensitivity=verified.sensitivity
 	save_error=""
 	profile_warning=""
 	return true

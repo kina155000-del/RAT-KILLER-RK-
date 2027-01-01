@@ -1,4 +1,4 @@
-name: RK Diagnóstico guardado Windows
+name: RK Guardado exacto - QA Windows y Linux
 on:
   push:
     branches: [qa-rk-profile-secret-fix]
@@ -6,29 +6,47 @@ on:
 permissions:
   contents: read
 jobs:
-  linux:
+  linux-regression:
     runs-on: ubuntu-22.04
     container: barichello/godot-ci:4.4.1
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GODOT_VERSION: "4.4.1"
       RK_ISOLATED_TEST: "1"
-      RK_FRESH_QA: "1"
+      RK_PROFILE_FIX_QA: "1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Diagnóstico Linux original
+      - name: Importar y regresiones
         shell: bash
         run: |
           set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
           bash tools/setup_godot_ci.sh
           XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
-          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --path . res://tests/profile_diagnostic.tscn 2>&1 | tee logs/diagnostic.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/import.log; then exit 1; fi
+          qa="$(mktemp -d /tmp/rk_economy_qa.XXXXXX)"
+          for test in profile_save_precision economy progression controls player_controls; do
+            data="$qa/$test"
+            if [ "$test" = profile_save_precision ]; then data="$qa/rk_profile_precision_qa"; fi
+            if [ "$test" = progression ]; then data="$qa/rk_progression_qa"; fi
+            XDG_DATA_HOME="$data" timeout -k 10 180 godot --headless --fixed-fps 60 --path . "res://tests/$test.tscn" 2>&1 | tee "logs/$test.log"
+          done
+          XDG_DATA_HOME="$qa/rk_secret_qa" timeout -k 10 180 xvfb-run -a -s '-screen 0 1280x720x24' godot --resolution 1280x720 --fixed-fps 60 --path . res://tests/secret_codes.tscn 2>&1 | tee logs/secret_codes.log
+          grep -Fx 'RK PROFILE SAVE PRECISION 27/27' logs/profile_save_precision.log
+          grep -Fx 'RK ECONOMY CHECKS 112/112' logs/economy.log
+          grep -Fx 'RK PROGRESSION 34/34' logs/progression.log
+          grep -Fx 'RK controls: 60/60 passed' logs/controls.log
+          grep -Fx 'RK PLAYER CONTROLS 26/26' logs/player_controls.log
+          grep -Fx 'RK SECRET CODES 38/38' logs/secret_codes.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/*.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: RK-profile-linux-diag
+          name: RK-profile-fix-linux
           path: logs/
-  windows:
+  windows-native:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -37,28 +55,79 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $base = "https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable"
-          Invoke-WebRequest "$base/Godot_v4.4.1-stable_win64.exe.zip" -OutFile "$env:RUNNER_TEMP/godot.zip"
+          Invoke-WebRequest "https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_win64.exe.zip" -OutFile "$env:RUNNER_TEMP/godot.zip"
           Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
           $exe = Get-ChildItem "$env:RUNNER_TEMP/godot/*console.exe" | Select-Object -First 1
           if (-not $exe) { throw "No console executable" }
           "GODOT_EXE=$($exe.FullName)" | Out-File $env:GITHUB_ENV -Append
           & $exe.FullName --version
-      - name: Diagnóstico nativo
+      - name: Prueba nativa Windows
         shell: pwsh
         run: |
           $ErrorActionPreference="Stop"
           New-Item -ItemType Directory -Force logs | Out-Null
-          $env:APPDATA=Join-Path $env:RUNNER_TEMP ("rk_diag_"+[guid]::NewGuid())
+          $env:APPDATA=Join-Path $env:RUNNER_TEMP ("rk_profile_precision_qa_"+[guid]::NewGuid())
           New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
           $env:RK_ISOLATED_TEST="1"
-          $env:RK_FRESH_QA="1"
+          $env:RK_PROFILE_FIX_QA="1"
           & $env:GODOT_EXE --headless --editor --path . --import --quit *>&1 | Tee-Object -FilePath logs/import.log
           if ($LASTEXITCODE -ne 0) { throw "Import failed" }
-          & $env:GODOT_EXE --headless --path . res://tests/profile_diagnostic.tscn *>&1 | Tee-Object -FilePath logs/diagnostic.log
-          if ($LASTEXITCODE -ne 0) { throw "Diagnostic failed" }
+          & $env:GODOT_EXE --headless --fixed-fps 60 --path . res://tests/profile_save_precision.tscn *>&1 | Tee-Object -FilePath logs/profile_precision.log
+          if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path logs/profile_precision.log -Pattern 'RK PROFILE SAVE PRECISION 27/27')) { throw "Native test failed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: RK-profile-windows-diag
+          name: RK-profile-fix-windows-native
+          path: logs/
+  windows-export-build:
+    runs-on: ubuntu-22.04
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 12
+    env:
+      GODOT_VERSION: "4.4.1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exportación de prueba con plantilla Windows release
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/setup_godot_ci.sh
+          sed -i 's#run/main_scene="res://startup.tscn"#run/main_scene="res://tests/profile_save_precision.tscn"#' project.godot
+          sed -i 's#tests/\*,tests/\*\*,##g' export_presets.cfg
+          grep -F 'run/main_scene="res://tests/profile_save_precision.tscn"' project.godot
+          XDG_DATA_HOME="$(mktemp -d)" timeout -k 10 180 godot --headless --editor --path . --import --quit 2>&1 | tee logs/import.log
+          timeout -k 10 240 godot --headless --path . --export-release "Windows Desktop" build/RK_QA.exe 2>&1 | tee logs/export.log
+          test -s build/RK_QA.exe
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' logs/*.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK-profile-fix-windows-exe
+          path: build/RK_QA.exe
+          retention-days: 1
+  windows-export-run:
+    needs: windows-export-build
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RK-profile-fix-windows-exe
+          path: fixture
+      - name: Ejecutar el EXE release de prueba
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $env:APPDATA=Join-Path $env:RUNNER_TEMP ("rk_profile_precision_qa_"+[guid]::NewGuid())
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $env:RK_ISOLATED_TEST="1"
+          $env:RK_PROFILE_FIX_QA="1"
+          $log=Join-Path $env:GITHUB_WORKSPACE "logs/windows-release.log"
+          $p=Start-Process -FilePath (Resolve-Path "fixture/RK_QA.exe") -ArgumentList @("--headless","--fixed-fps","60","--log-file",`"$log`") -PassThru -Wait
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'RK PROFILE SAVE PRECISION 27/27')) { throw "Windows release fixture failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RK-profile-fix-windows-release
           path: logs/
