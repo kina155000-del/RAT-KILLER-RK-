@@ -736,7 +736,7 @@ func show_controls(from_pause:bool=false)->void:
 	options(list,["Teclado y ratón","Mando"],0 if binding_family=="keyboard" else 1,func(i:int):binding_family="keyboard" if i==0 else "gamepad";show_controls(controls_paused))
 	controls_status=label(list,"Escape cancela. La captura caduca en 15 segundos; también puedes volver con el ratón al configurar el mando.",15,MUTED)
 	controls_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	for info in RKInputBindings.ROWS:
+	for info in RKInputBindings.rows():
 		var id:String=info[0]
 		var row:=HBoxContainer.new()
 		row.add_theme_constant_override("separation",8)

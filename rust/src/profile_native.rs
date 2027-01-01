@@ -2,6 +2,7 @@
 //! The Godot types are the existing public scene interface; domain, JSON and
 //! atomic persistence remain in the same Rust modules used by prior builds.
 use crate::{RKRustCore, domain, read_array, read_dict, read_f, read_i, to_career};
+use crate::input_bindings_native::RKInputBindings;
 use godot::classes::{
     DirAccess, DisplayServer, FileAccess, INode, Node, Os, ProjectSettings, ResourceLoader, Script,
 };
@@ -28,18 +29,10 @@ fn script(path: &str) -> Gd<Script> {
         .expect("RK resource")
         .cast()
 }
-fn bindings_script() -> Gd<Script> {
-    script("res://scripts/input_bindings.gd")
-}
 fn rules_script() -> Gd<Script> {
     script("res://scripts/rules.gd")
 }
-fn rows() -> VarArray {
-    bindings_script()
-        .get_script_constant_map()
-        .get_or_nil("ROWS")
-        .to::<VarArray>()
-}
+fn rows() -> VarArray { RKInputBindings::rows() }
 fn limits() -> (i64, i64) {
     (JoyButton::MAX.ord() as i64, JoyAxis::MAX.ord() as i64)
 }
@@ -56,7 +49,7 @@ fn response(ok: bool, message: &str) -> VarDictionary {
     result
 }
 fn input_install(controls: &VarDictionary) {
-    bindings_script().call("install", &[controls.to_variant()]);
+    RKInputBindings::install(controls.clone());
 }
 #[derive(GodotClass)]
 #[class(base=Node,init)]
@@ -639,26 +632,9 @@ impl RKProfile {
         spec: VarDictionary,
         #[opt(default = false)] append: bool,
     ) -> GString {
-        let mut bindings = bindings_script();
-        let row = bindings
-            .call("row_for", &[id.to_variant()])
-            .to::<VarArray>();
-        if row.is_empty()
-            || !truth(bindings.call("valid_spec", &[spec.to_variant(), family.to_variant()]))
-        {
-            return "Entrada no válida.".into();
-        }
-        let other = bindings
-            .call(
-                "conflict",
-                &[
-                    self.controls.to_variant(),
-                    id.to_variant(),
-                    family.to_variant(),
-                    spec.to_variant(),
-                ],
-            )
-            .to::<GString>();
+        let row=RKInputBindings::row_for(id.clone());
+        if row.is_empty() || !RKInputBindings::valid_spec(spec.to_variant(),family.clone()) { return "Entrada no válida.".into(); }
+        let other=RKInputBindings::conflict(self.controls.clone(),id.clone(),family.clone(),spec.clone());
         if !other.is_empty() {
             return GString::from(&format!("Ya asignado a: {other}."));
         }
@@ -669,17 +645,7 @@ impl RKProfile {
             .and_then(|v| v.try_to::<VarDictionary>().ok())
             .unwrap_or_default();
         let mut list = if append {
-            bindings
-                .call(
-                    "bindings",
-                    &[
-                        self.controls.to_variant(),
-                        id.to_variant(),
-                        family.to_variant(),
-                    ],
-                )
-                .to::<VarArray>()
-                .duplicate_deep()
+            RKInputBindings::bindings(self.controls.clone(),id.clone(),family.clone()).duplicate_deep()
         } else {
             VarArray::new()
         };
@@ -687,7 +653,7 @@ impl RKProfile {
             return "Máximo cuatro entradas por dispositivo.".into();
         }
         if !list.contains(&spec.to_variant()) {
-            list.push(&bindings.call("normalize", &[spec.to_variant()]));
+            list.push(&RKInputBindings::normalize(spec.clone()).to_variant());
         }
         group.set(&family, &list);
         self.controls.set(&id, &group);
@@ -699,10 +665,7 @@ impl RKProfile {
     }
     #[func]
     fn clear_control(&mut self, id: GString, family: GString) -> bool {
-        if bindings_script()
-            .call("row_for", &[id.to_variant()])
-            .to::<VarArray>()
-            .is_empty()
+        if RKInputBindings::row_for(id.clone()).is_empty()
             || !["keyboard", "gamepad"].contains(&family.to_string().as_str())
         {
             return false;

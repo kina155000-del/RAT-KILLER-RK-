@@ -1247,3 +1247,5 @@ mod player_scene;
 mod house_materials_native;
 mod mastery_native;
 mod startup_native;
+
+mod input_bindings_native;
