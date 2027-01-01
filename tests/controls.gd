@@ -131,12 +131,20 @@ func run() -> void:
 	game.show_shop()
 	await tick(3)
 	var seen: Array[String] = []
-	for i in range(RKRules.WEAPON_ORDER.size()+RKRules.SUIT_ORDER.size()+RKRules.TRAP_ORDER.size()+3):
+	var robot_cards: Array[String] = []
+	var showroom:=game.screen.find_child("ShopCatalog",true,false) as RKShopCatalog
+	var card_count:=showroom.cards.size() if is_instance_valid(showroom) else 0
+	# Traverse actual cards, not the older hard-coded count before new robots.
+	for i in range(card_count+3):
 		var f:=focus_text()
 		if f not in seen: seen.append(f)
+		if is_instance_valid(showroom):
+			var index:=showroom.cards.find(get_viewport().gui_get_focus_owner())
+			if index>=0 and showroom.entries[index].kind=="robot":
+				robot_cards.append(str(showroom.entries[index].id))
 		if f=="ABRIR ARMERÍA": break
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
-	check("ABRIR ARMERÍA" in seen and seen.size()>=4,"TV traverses shop list and reaches armory link")
+	check("ABRIR ARMERÍA" in seen and seen.size()>=4 and "collector" in robot_cards and "assistant" in robot_cards,"TV traverses both service robots and reaches armory link")
 	var shop_scroll: ScrollContainer
 	for node in game.screen.find_children("*","ScrollContainer",true,false):
 		if node.name=="CatalogScroll": shop_scroll=node
